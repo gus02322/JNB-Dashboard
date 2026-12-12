@@ -582,7 +582,10 @@ function loadSchedule(ss, airport, dates, noFetch) {
   if (!noFetch) dates.forEach(function (d) {
     ['00', '12'].forEach(function (half) {
       if (have[d + '|' + half] || error) return;
+      // The cheaper plans allow 1 request per second: wait between windows, and once more after a 429.
+      if (fetchedNow) Utilities.sleep(1100);
       var res = adbFetch(airport, d, half);
+      if (res.error && / 429/.test(res.error)) { Utilities.sleep(2000); res = adbFetch(airport, d, half); }
       if (res.error) { error = res.error; return; }
       fetchedNow++;
       var at = Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd HH:mm');
