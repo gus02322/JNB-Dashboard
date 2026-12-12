@@ -194,6 +194,10 @@ function editSheet(req) {
   } finally { lock.releaseLock(); }
 }
 
+// Column names in edits: same aliases as the dashboard ("Truck Dep" = TRUCK, "H/W" = MEAL).
+var EDIT_ALIASES = { TRUCK: ['TRUCK_DEP', 'TRUCK', 'TRUCK_DEPARTURE'], SEALING: ['SEALING', 'SEAL'], MEAL: ['H_W', 'MEAL', 'MEAL_TYPE'] };
+function canonEdit(k) { for (var c in EDIT_ALIASES) if (EDIT_ALIASES[c].indexOf(k) >= 0) return c; return canon(k); }
+
 // Header row = first row holding keyCol. A missing tab is created only for RULES_<UNIT> and Devices.
 function editTable(ss, name, keyCol, create) {
   var sh = ss.getSheetByName(name);
@@ -204,9 +208,9 @@ function editTable(ss, name, keyCol, create) {
     sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
   }
   var v = sh.getDataRange().getDisplayValues(), hi = -1;
-  v.some(function (r, i) { if (r.map(norm).map(canon).indexOf(keyCol) >= 0) { hi = i; return true; } return false; });
+  v.some(function (r, i) { if (r.map(norm).map(canonEdit).indexOf(keyCol) >= 0) { hi = i; return true; } return false; });
   if (hi < 0) throw new Error('No ' + keyCol + ' column in ' + name);
-  var head2 = v[hi].map(norm).map(canon), col = {};
+  var head2 = v[hi].map(norm).map(canonEdit), col = {};
   head2.forEach(function (h, i) { if (h && col[h] === undefined) col[h] = i; });
   return { sheet: sh, name: name, hi: hi, head: head2, col: col, values: v };
 }
@@ -220,20 +224,20 @@ function sameCell(a, b) {
 }
 // Index (0-based in values) of the one row matching every field; -1 none, -2 several.
 function findRow(t, match) {
-  var keys = Object.keys(match || {}).map(function (k) { return canon(norm(k)); });
+  var keys = Object.keys(match || {}).map(function (k) { return canonEdit(norm(k)); });
   if (!keys.length) return -1;
   var found = [];
   for (var r = t.hi + 1; r < t.values.length; r++) {
     var row = t.values[r];
     if (!row.some(function (x) { return String(x).trim() !== ''; })) continue;
-    var ok = Object.keys(match).every(function (k) { var c = t.col[canon(norm(k))]; return c !== undefined ? sameCell(row[c], match[k]) : String(match[k] || '') === ''; });
+    var ok = Object.keys(match).every(function (k) { var c = t.col[canonEdit(norm(k))]; return c !== undefined ? sameCell(row[c], match[k]) : String(match[k] || '') === ''; });
     if (ok) found.push(r);
   }
   return found.length === 1 ? found[0] : found.length ? -2 : -1;
 }
 // Writes the values in the matching row (or a new row). Unknown columns are added; AUTO_ columns refused.
 function saveEdit(t, match, values, audit, stamp, upsert) {
-  var cols = Object.keys(values).map(function (k) { return canon(norm(k)); }).filter(function (k) { return k && !/^AUTO_/.test(k) && k !== 'STATUS'; });
+  var cols = Object.keys(values).map(function (k) { return canonEdit(norm(k)); }).filter(function (k) { return k && !/^AUTO_/.test(k) && k !== 'STATUS'; });
   if (!cols.length) return 0;
   cols.forEach(function (k) {
     if (!/^[A-Z0-9_]{1,40}$/.test(k)) throw new Error('Bad column ' + k);
@@ -251,7 +255,7 @@ function saveEdit(t, match, values, audit, stamp, upsert) {
   while (row.length < w) row.push('');
   var changed = 0;
   Object.keys(values).forEach(function (k0) {
-    var k = canon(norm(k0)), c = t.col[k];
+    var k = canonEdit(norm(k0)), c = t.col[k];
     if (c === undefined || /^AUTO_/.test(k) || k === 'STATUS') return;
     var val = String(values[k0] === undefined || values[k0] === null ? '' : values[k0]).trim();
     if (String(row[c]) === val) return;

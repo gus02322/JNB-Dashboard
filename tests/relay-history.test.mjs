@@ -464,6 +464,11 @@ test('Settings edits: rule set and added, flight row edited, added and deleted, 
   assert.equal(r.ok, true);
   let row = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
   assert.equal(row.ETA, '10:15'); assert.equal(row.DEADHEAD, 'G1, G4'); assert.equal(row.AUTO_CALLSIGN, '');
+  // dashboard names (TRUCK, SEALING) land in the Sheet columns "Truck Dep" and "Sealing"
+  assert.equal(post(e, { ...k, action: 'saveRow', tab: 'DEMO', match: { FLIGHT: 'ZZ790' }, values: { TRUCK: '09:05', SEALING: '08:05' } }).ok, true);
+  const head = e.sheets.DEMO.rows.find(x => x && x.includes('FLIGHT')), dr = e.sheets.DEMO.rows.find(x => x && x[head.indexOf('FLIGHT')] === 'ZZ790');
+  assert.equal(dr[head.indexOf('Truck Dep')], '09:05'); assert.equal(dr[head.indexOf('Sealing')], '08:05');
+  assert.ok(!head.includes('TRUCK'));
   // ambiguous match refused
   assert.match(post(e, { ...k, action: 'saveRow', tab: 'DEMO', match: { FLIGHT: 'XX123' }, values: { ETA: '11:00' } }).error, /Several/);
   assert.equal(post(e, { ...k, action: 'saveRow', tab: 'DEMO', match: { FLIGHT: 'XX123', ETA: '10:30' }, values: { ETA: '11:00' } }).ok, true);

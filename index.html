@@ -790,6 +790,33 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .cfg-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .cfg-table th { position: sticky; top: 0; background: var(--surface2); text-align: left; font-weight: 600; color: var(--text-dim); padding: 6px 8px; white-space: nowrap; }
 .cfg-table td { padding: 5px 8px; border-top: 1px solid var(--border); white-space: nowrap; font-family: var(--font-mono); }
+/* Settings editing */
+.biz-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+.biz-head select, .biz-head input, .ff-grid input, .ff-grid select, .biz-in { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font: 13px var(--font-mono); }
+.biz-note { color: var(--text-dim); font-size: 11px; }
+.biz-group { font-size: 12px; font-weight: 700; color: var(--text); margin: 16px 0 6px; }
+.biz-table { table-layout: fixed; }
+.biz-table td { vertical-align: top; white-space: normal; }
+.biz-table th:nth-child(1) { width: 42%; } .biz-table th:nth-child(2) { width: 22%; } .biz-table th:nth-child(4) { width: 70px; }
+.biz-eff { word-break: break-all; }
+.biz-desc { font: 11px var(--font-ui); color: var(--text-dim); white-space: normal; max-width: 420px; margin-top: 2px; }
+.biz-from { font: 10px var(--font-ui); color: var(--text-dim); }
+.biz-in { width: 100%; max-width: 160px; box-sizing: border-box; } .biz-in.wide { max-width: none; }
+.ff-box { border: 1px solid var(--accent); border-radius: 10px; padding: 12px; margin-bottom: 12px; background: var(--surface2); font-size: 12px; }
+.ff-title { font-weight: 700; margin-bottom: 8px; font-size: 13px; }
+.ff-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 10px; }
+.ff-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-dim); }
+.ff-grid label em { font-style: normal; font-size: 10px; }
+.ff-actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+.ff-box .btn-primary, .biz-head .btn-primary { background: var(--accent); color: #000; border: none; border-radius: 6px; padding: 7px 14px; font: 600 12px var(--font-ui); cursor: pointer; }
+.cfg-link.armed { color: #ff5566 !important; border-color: #ff5566 !important; }
+.fl-act .cfg-link { padding: 1px 5px; margin: 0 2px 0 0; }
+.dv-row { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.dv-chk { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
+.imp-err { color: #ff8899; margin-top: 6px; max-height: 120px; overflow: auto; font-size: 11px; }
+.cfg-table tr.on td { background: rgba(0,212,255,.08); }
+.device-badge { margin-left: 8px; font-size: 10px; padding: 2px 6px; border-radius: 8px; background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }
+body.saving { cursor: progress; }
 .cfg-table td.wrap { white-space: normal; font-family: var(--font-ui); }
 .cfg-table tr.off td { opacity: 0.45; }
 .src-a { color: #8fd8ff; }
@@ -804,7 +831,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 <body>
 
 <div id="topbar">
-  <div class="logo" title=""><span id="logo-name">Ops On Time</span><span class="logo-dot" aria-hidden="true"></span></div>
+  <div class="logo" title=""><span id="logo-name">Ops On Time</span><span class="logo-dot" aria-hidden="true"></span><span id="device-badge" class="device-badge" style="display:none"></span></div>
   <div id="date-str"></div>
   <div id="clock">00:00:00</div>
   <div id="sync-status" title="Data sync status" style="display:flex;align-items:center;height:100%;padding:0 10px;border-right:1px solid var(--border);gap:5px;cursor:default;flex-shrink:0;">
@@ -920,7 +947,9 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 <div id="settings-tabs" class="settings-tabs">
   <button data-stab="alerts" onclick="setSettingsTab('alerts')">Alerts</button>
   <button data-stab="display" onclick="setSettingsTab('display')">Display</button>
+  <button data-stab="devices" onclick="setSettingsTab('devices')">Devices</button>
   <button data-stab="flights" onclick="setSettingsTab('flights')">Flights</button>
+  <button data-stab="rules" onclick="setSettingsTab('rules')">Rules</button>
   <button data-stab="admin" onclick="setSettingsTab('admin')">Administration</button>
   <button data-stab="system" onclick="setSettingsTab('system')">System</button>
   <button class="settings-logout" onclick="settingsLogout()">Sign out</button>
@@ -961,9 +990,20 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     </div>
     <div class="drow"><label>Brightness</label><input type="range" id="cfg-bg-bright" min="0" max="100" value="50" step="1" oninput="setBgBright(this.value)"><span id="cfg-bg-bright-v">50</span></div>
   </div>
-  <div class="csec wide" data-stab="flights" id="cfg-flights-sec"><h2>Flights</h2><div id="cfg-flights"></div></div>
+  <div class="csec wide" data-stab="devices"><h2>Devices</h2><div id="cfg-devices"></div></div>
+  <div class="csec wide" data-stab="flights" id="cfg-flights-sec"><h2>Flights</h2>
+    <div class="biz-head"><button class="btn-primary" onclick="openFlightForm('')">+ Add flight</button>
+      <button class="cfg-link" onclick="document.getElementById('xlsx-import').click()">Import Excel</button>
+      <button class="cfg-link" onclick="downloadTemplate()">Download the Excel template</button>
+      <input type="file" id="xlsx-import" accept=".xlsx,.xls,.csv" style="display:none" onchange="importExcel(this)"></div>
+    <div id="cfg-import" class="ff-box" style="display:none"></div>
+    <div id="cfg-flight-form" class="ff-box" style="display:none"></div>
+    <div id="cfg-flights"></div></div>
+  <div class="csec wide" data-stab="rules"><h2>Business rules</h2><div id="cfg-brules"></div></div>
   <div class="csec wide" data-stab="admin"><h2>Airlines</h2><div id="cfg-airlines"></div></div>
-  <div class="csec wide" data-stab="admin" id="cfg-rules-sec"><h2>Timing rules (read only)</h2><div id="cfg-rules"></div></div>
+  <div class="csec wide" data-stab="system"><h2>Editing from the app</h2><div class="biz-head"><span class="biz-note">Edit password = EDIT_KEY of the relay (Apps Script, Script properties). Kept for this browser session only.</span></div>
+    <div class="biz-head"><input id="cfg-edit-key" type="password" autocomplete="off" placeholder="Edit password"><button class="cfg-link" onclick="setEditKey(document.getElementById('cfg-edit-key').value);showToast('Edit password set')">Set</button></div></div>
+  <div class="csec wide" data-stab="system" id="cfg-rules-sec"><h2>Other settings (read only: API, system)</h2><div id="cfg-rules"></div></div>
   <div class="csec wide" data-stab="system" id="cfg-unit-sec"><h2>Unit</h2><div id="cfg-unit"></div></div>
   <div class="csec" data-stab="system" id="cfg-sync-sec"><h2>Sync and tracking</h2><div id="cfg-sync"></div></div>
   <div class="csec" data-stab="system" id="cfg-health-sec"><h2>Data health</h2><div id="cfg-health"></div></div>
@@ -1135,6 +1175,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
   </div>
 </div>
 
+<script src="js/settings-admin.js"></script>
 <script>
 const CFG=window.ANGA_CONFIG;
 // Wall clock of the unit (TIMEZONE in RULES / RULES_<UNIT>): every "now" of the app reads it.
@@ -1583,7 +1624,7 @@ function settingsOk(){try{return sessionStorage.getItem('oot_settings_ok')==='1'
 function settingsLogin(e){
   if(e)e.preventDefault();
   const L=CFG.SETTINGS_LOGIN||{},u=document.getElementById('sl-user').value.trim(),pw=document.getElementById('sl-pass').value;
-  if(u===L.user&&pw===L.password){try{sessionStorage.setItem('oot_settings_ok','1');}catch(x){}document.getElementById('sl-err').textContent='';document.getElementById('sl-pass').value='';lockSettings();}
+  if(u===L.user&&pw===L.password){try{sessionStorage.setItem('oot_settings_ok','1');}catch(x){}if(!editKey())setEditKey(pw);document.getElementById('sl-err').textContent='';document.getElementById('sl-pass').value='';lockSettings();}
   else document.getElementById('sl-err').textContent='Wrong user or password';
   return false;
 }
@@ -1599,15 +1640,8 @@ function setSettingsTab(t){
   document.querySelectorAll('#config-inner .csec').forEach(c=>{c.style.display=c.dataset.stab===t?'':'none';});
   renderConfig();renderUnitPanels();
 }
-function renderAirlinesAdmin(){
-  const el=document.getElementById('cfg-airlines');if(!el)return;
-  const st=AngaData.get(),list=(st.airlines||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-  const used=new Map();flights.forEach(f=>used.set(f.airline,(used.get(f.airline)||0)+1));
-  el.innerHTML=`<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">From the Airlines tab of the Sheet · ${list.length} airlines</div>
-    <div class="cfg-table-wrap" style="max-height:420px"><table class="cfg-table"><tr><th></th><th>Airline</th><th>IATA</th><th>ICAO</th><th>Default profile</th><th>Flights</th></tr>${list.map(a=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(a.color||'#888')}"></span></td><td>${esc(a.name)}</td><td>${esc(a.iata||'')}</td><td>${esc(a.icao||'')}</td><td>${esc(a.defaultProfile||'')}</td><td>${used.get(a.name)||''}</td></tr>`).join('')}</table></div>`;
-}
 function renderConfig(){
-  renderAlertChoices();renderAirlinesAdmin();
+  renderAlertChoices();renderAirlinesAdmin();renderBusinessRules();renderDevices();
   const zm=document.getElementById('cfg-zm');if(zm)zm.value=ds.zoom;
   const zmv=document.getElementById('cfg-zm-v');if(zmv)zmv.textContent=ds.zoom+'x';
   const ht=document.getElementById('cfg-ht');if(ht)ht.value=ds.blockH;
@@ -1986,6 +2020,8 @@ function applyDataState(st){
     const v=AngaData.setting('ALERT_DEFAULT_MIN',alertSettings.min);
     alertSettings.min=v;['alert-min','dr-alert-min','cfg-alert-min'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=v;});updateAlertMinLabel();
   }
+  applyDevice();
+  if(currentDevice())['alert-min','dr-alert-min','cfg-alert-min'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=alertSettings.min;});
 }
 function fetchGSheet(){
   setSyncStatus('loading','Syncing...');
@@ -2476,11 +2512,12 @@ function renderUnitPanels(){
     <div class="cfg-table-wrap" style="margin-top:8px;max-height:320px"><table class="cfg-table"><tr><th>Level</th><th>Row</th><th>Flight</th><th>Message</th></tr>${st.health.map(h=>`<tr><td class="hl-${h.level}">${h.level}</td><td>${h.si?'SI '+esc(h.si):h.row?esc(h.row):''}</td><td>${esc(h.flight)}</td><td class="wrap">${esc(h.msg)}</td></tr>`).join('')||'<tr><td colspan="4">No problem found</td></tr>'}</table></div>`;
   const src=(f,k)=>f.src&&f.src[k]==='auto'?' class="src-a" title="Automatic (AUTO_ column)"':f.src&&f.src[k]==='rule'?' class="src-r" title="Computed by the rule"':'';
   const m2t=AngaRules.m2t;
-  document.getElementById('cfg-flights').innerHTML=`<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">White: Sheet value · <span class="src-a">blue: automatic</span> · <span class="src-r">purple: computed by the rule</span></div><div class="cfg-table-wrap"><table class="cfg-table"><tr><th>Flight</th><th>In</th><th>Airline</th><th>Days</th><th>ETA</th><th>ETD</th><th>Truck</th><th>Sealing</th><th>Box</th><th>TSU end</th><th>Deadhead</th><th>Profile</th><th>Status</th></tr>${st.flightRows.map(f=>`<tr class="${f.days.length?'':'off'}"><td>${esc(f.flight)}</td><td${src(f,'flightIn')}>${esc(f.flightIn||'')}</td><td class="wrap">${esc(f.airline)}</td><td${src(f,'days')}>${esc(f.days.map(d=>d.slice(0,2)).join(' ')||'off')}</td><td${src(f,'eta')}>${esc(f.eta||'-')}</td><td${src(f,'etd')}>${esc(f.etd||'-')}</td><td${src(f,'truck')}>${esc(f.truck||'-')}</td><td${src(f,'sealing')}>${esc(f.sealing||'-')}</td><td>${f.box?esc(f.box.day+' '+m2t(f.box.m))+(f.box.source==='override'?'':' <span class="src-r">r</span>'):'-'}</td><td title="${esc(f.tsu?f.tsu.rule+' ('+f.tsu.from+')':'No TSU_END rule for this airline')}">${f.tsu?esc(f.tsu.day+' '+m2t(f.tsu.m)):'-'}</td><td>${esc((f.deadhead||[]).join(', ')||'-')}</td><td>${f.plan?esc(f.plan.profile):''}</td><td>${esc(f.cancelled?'Cancelled':f.status)}</td></tr>`).join('')}</table></div>`;
-  const known=new Set(AngaRules.RULE_DEFS.map(r=>r[0]));
-  const rows=AngaRules.RULE_DEFS.map(r=>[r[0],st.settings[r[0]]!==undefined&&st.settings[r[0]]!==''?st.settings[r[0]]:r[1]+' (default)',r[2]])
+  document.getElementById('cfg-flights').innerHTML=`<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">White: Sheet value · <span class="src-a">blue: From API (AeroDataBox)</span> · <span class="src-r">purple: computed by the rule</span></div><div class="cfg-table-wrap"><table class="cfg-table"><tr><th>Flight</th><th>In</th><th>Airline</th><th>Days</th><th>ETA</th><th>ETD</th><th>Truck</th><th>Sealing</th><th>Box</th><th>TSU end</th><th>Deadhead</th><th>Profile</th><th>Status</th></tr>${st.flightRows.map(f=>`<tr class="${f.days.length?'':'off'}"><td class="fl-act"><button class="cfg-link" title="Edit" onclick="openFlightForm('${esc(f.id)}')">✎</button><button class="cfg-link" title="Delete" onclick="deleteFlight('${esc(f.id)}',this)">✕</button> ${esc(f.flight)}</td><td${src(f,'flightIn')}>${esc(f.flightIn||'')}</td><td class="wrap">${esc(f.airline)}</td><td${src(f,'days')}>${esc(f.days.map(d=>d.slice(0,2)).join(' ')||'off')}</td><td${src(f,'eta')}>${esc(f.eta||'-')}</td><td${src(f,'etd')}>${esc(f.etd||'-')}</td><td${src(f,'truck')}>${esc(f.truck||'-')}</td><td${src(f,'sealing')}>${esc(f.sealing||'-')}</td><td>${f.box?esc(f.box.day+' '+m2t(f.box.m))+(f.box.source==='override'?'':' <span class="src-r">r</span>'):'-'}</td><td title="${esc(f.tsu?f.tsu.rule+' ('+f.tsu.from+')':'No TSU_END rule for this airline')}">${f.tsu?esc(f.tsu.day+' '+m2t(f.tsu.m)):'-'}</td><td>${esc((f.deadhead||[]).join(', ')||'-')}</td><td>${f.plan?esc(f.plan.profile):''}</td><td>${esc(f.cancelled?'Cancelled':f.status)}</td></tr>`).join('')}</table></div>`;
+  if(flightEditing&&flightEditing!=='new'&&!flightRowById(flightEditing))closeFlightForm();
+  const biz=new Set(BIZ_GROUPS.flatMap(g=>g[1])),known=new Set(AngaRules.RULE_DEFS.map(r=>r[0]).concat([...biz]));
+  const rows=AngaRules.RULE_DEFS.filter(r=>!biz.has(r[0])).map(r=>[r[0],st.settings[r[0]]!==undefined&&st.settings[r[0]]!==''?st.settings[r[0]]:r[1]+' (default)',r[2]])
     .concat(Object.keys(st.settings).filter(k=>!known.has(k)).sort().map(k=>[k,k==='LIVE_RELAY_URL'&&st.settings[k]?'set':st.settings[k],'']));
-  document.getElementById('cfg-rules').innerHTML=`<div style="margin-bottom:6px">${link?`<a class="cfg-link" href="${esc(link)}" target="_blank" rel="noopener">Edit the rules in the Sheet (RULES, RULES_${esc(st.unit)}) ↗</a>`:''}</div><div class="cfg-table-wrap" style="max-height:360px"><table class="cfg-table"><tr><th>Key</th><th>Value</th><th>Meaning</th></tr>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="wrap">${esc(r[1])}</td><td class="wrap">${esc(r[2])}</td></tr>`).join('')}</table></div>`;
+  document.getElementById('cfg-rules').innerHTML=`<div style="margin-bottom:6px">${link?`<a class="cfg-link" href="${esc(link)}" target="_blank" rel="noopener">Open RULES / RULES_${esc(st.unit)} in the Sheet ↗</a>`:''}</div><div class="cfg-table-wrap" style="max-height:360px"><table class="cfg-table"><tr><th>Key</th><th>Value</th><th>Meaning</th></tr>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="wrap">${esc(r[1])}</td><td class="wrap">${esc(r[2])}</td></tr>`).join('')}</table></div>`;
   document.getElementById('cfg-stats').innerHTML=`<div class="cfg-table-wrap"><table class="cfg-table"><tr><th>Day</th><th>Flights</th><th>Events</th></tr>${st.stats.map(d=>`<tr><td>${d.day}</td><td>${d.flights}</td><td>${d.events}</td></tr>`).join('')}</table></div>`;
 }
 

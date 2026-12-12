@@ -236,3 +236,15 @@ test('TSU end slot from the Box Time slot', () => {
   assert.equal(R.tsuSlot(null, R.parseTsuRule('12:00')), null);
   assert.equal(R.tsuSlot({ day: 'D', m: 600 }, null), null);
 });
+
+test('long haul by flight time when LONG_HAUL_MIN is set, aircraft type otherwise', () => {
+  const base = { flight: 'ZZ1', eta: '10:00', etd: '11:00', aircraft: 'B789' };
+  assert.equal(R.computeRow(base, rules).sealGap, 120);
+  const lh = R.readRules(k => ({ LONG_HAUL_MIN: '240' })[k]);
+  assert.equal(lh.longHaul, 240);
+  assert.equal(R.computeRow(Object.assign({ durationMin: '120' }, base), lh).sealGap, 60);
+  assert.match(R.computeRow(Object.assign({ durationMin: '120' }, base), lh).sealText, /short haul/);
+  assert.equal(R.computeRow(Object.assign({ durationMin: '600' }, base, { aircraft: 'A320' }), lh).sealGap, 120);
+  assert.equal(R.computeRow(base, lh).sealGap, 120); // no flight time: aircraft type
+  assert.equal(R.readRules(() => undefined).longHaul, null);
+});

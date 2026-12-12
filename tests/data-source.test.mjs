@@ -217,3 +217,12 @@ test('TSU end per airline and deadhead positions per flight', () => {
   const none = DS.buildUnit(DS.readUnitRows(DS.parseCSV(tab, true)), { unit: 'U', defaultUnit: 'U', airlines: [], settings: {}, boxTime: [] });
   assert.equal(none.flights[0].tsu, null);
 });
+
+test('Devices tab: one row per screen, lists split on commas', () => {
+  const d = DS.parseDevices(DS.parseCSV('ID,NAME,TOKEN,PAGES,AIRLINES,ALERT_GOALS,ALERT_AIRLINES,ALERT_MIN\nTV1,Kitchen TV,k7x,"timeline,production",Demo Air One,"seal,truck",,20\n,,,,,,,'));
+  assert.equal(d.length, 1);
+  assert.deepEqual(d[0].pages, ['timeline', 'production']);
+  assert.deepEqual(d[0].alertGoals, ['seal', 'truck']);
+  assert.equal(d[0].alertMin, 20);
+  assert.equal(d[0].token, 'k7x');
+});

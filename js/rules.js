@@ -19,6 +19,7 @@
     ['DAY_STOP_MIN_GROUND', '360', 'Scheduled ground time (STD - STA) from which a flight is a DAYSTOP, minutes'],
     ['SEAL_TO_TRUCK_MIN', '60', 'Sealing = Truck - this many minutes (narrowbody)'],
     ['SEAL_TO_TRUCK_WIDE_MIN', '120', 'Sealing = Truck - this many minutes (widebody)'],
+    ['LONG_HAUL_MIN', '', 'Flight time (minutes) from which a flight is long haul (Sealing gap SEAL_TO_TRUCK_WIDE_MIN). Empty: aircraft type decides'],
     ['WIDEBODY_AIRLINES', '', 'Airlines treated as widebody when the aircraft type is unknown'],
     ['WIDEBODY_TYPES', 'A330,A332,A333,A338,A339,A340,A343,A346,A350,A359,A35K,A380,A388,B744,B748,B763,B764,B772,B77L,B77W,B778,B779,B788,B789,B78X,747,767,777,787,MD11', 'Aircraft types treated as widebody (matched in the aircraft model)'],
     ['TRUCK_EXCEPTIONS', '', 'Per flight Truck rule: FLIGHT:ETA or ETD +/- minutes, separated by |'],
@@ -31,6 +32,7 @@
     ['BOX_D1_OFFSET_MIN', '120', 'Slot D-1 = ETD + this offset, minutes'],
     ['BOX_D1_CAP', '15:00', 'Latest D-1 slot from the ETD rule'],
     ['BOX_D1_LATE_SLOT', '19:00', 'D-1 slot when ETD is after BOX_D1_CAP and not after BOX_THRESHOLD_ETD'],
+    ['TSU_END', '', 'Default TSU end when the airline has none: HH:MM, or minutes before the Box Time'],
     ['THEORETICAL_SPEED_KMH', '850', 'Theoretical position of a flight not seen yet: typical cruise speed, km/h'],
     ['THEORETICAL_MARGIN_MIN', '20', 'Theoretical position: taxi, climb and approach time added to the flight time, minutes'],
     ['DEP_LATE_MIN', '15', 'Departure not seen airborne this many minutes after the ETD: shown Not airborne'],
@@ -138,6 +140,7 @@
     return {
       turnTruck: num('TURN_TRUCK_OFFSET_MIN'), dayStopTruck: num('DAYSTOP_TRUCK_OFFSET_MIN'), dayStopMinGround: num('DAY_STOP_MIN_GROUND'),
       sealToTruck: num('SEAL_TO_TRUCK_MIN'), sealToTruckWide: num('SEAL_TO_TRUCK_WIDE_MIN'),
+      longHaul: raw('LONG_HAUL_MIN') === '' || !Number.isFinite(Number(raw('LONG_HAUL_MIN'))) ? null : Number(raw('LONG_HAUL_MIN')),
       wideAirlines: new Set(listOf(raw('WIDEBODY_AIRLINES'))), wideTypes: listOf(raw('WIDEBODY_TYPES')),
       truckExc, sealExc,
       threshold: num('RECALC_THRESHOLD_MIN'), tight: num('TIGHT_SLOT_MIN'),
@@ -149,8 +152,11 @@
     };
   }
 
-  // Widebody: by aircraft type when known (AUTO_AIRCRAFT), otherwise by airline.
+  // Long haul: by flight time (DURATION_MIN) when LONG_HAUL_MIN is set; else widebody by aircraft type
+  // when known (AUTO_AIRCRAFT), otherwise by airline.
   function isWidebody(row, R) {
+    const dur = parseInt(row.durationMin, 10);
+    if (R.longHaul !== null && R.longHaul !== undefined && Number.isFinite(dur)) return dur >= R.longHaul;
     const ac = String(row.aircraft || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (ac) return R.wideTypes.some(t => ac.includes(t));
     const n = normFlight(row.flight);
@@ -221,7 +227,8 @@
     const wide = isWidebody(row, R);
     let gap = parseInt(row.sealToTruck, 10), sealSrc = 'SEAL_TO_TRUCK column';
     if (!Number.isFinite(gap)) { gap = n && R.sealExc.has(n.norm) ? R.sealExc.get(n.norm) : null; sealSrc = 'SEAL_EXCEPTIONS'; }
-    if (gap === null) { gap = wide ? R.sealToTruckWide : R.sealToTruck; sealSrc = wide ? 'widebody' : 'narrowbody'; }
+    const byTime = R.longHaul !== null && R.longHaul !== undefined && Number.isFinite(parseInt(row.durationMin, 10));
+    if (gap === null) { gap = wide ? R.sealToTruckWide : R.sealToTruck; sealSrc = byTime ? (wide ? 'long haul' : 'short haul') : wide ? 'widebody' : 'narrowbody'; }
     gap = Math.abs(gap);
     const truckManual = t2m(row.truck), sealManual = t2m(row.sealing);
     const truck = truckManual !== null ? alignTo(truckManual, truckRule !== null ? truckRule : etd) : truckRule;

@@ -3,8 +3,9 @@
  * The only module that knows where data comes from: one Google Sheet, one tab per unit.
  * Each tab is read by name (gviz CSV), then from the published CSV (gid), then from the last good
  * read kept on this device, then from an optional non-versioned local file.
- * The Sheet is never written from the browser.
- * Public API: refresh(), get(), onChange(cb), setting(key, fallback), unit, airlineForFlight(), icaoPrefixes().
+ * Reads never write. Edits from the Settings page go through the relay (doPost, EDIT_KEY password):
+ * edit({ tab, action, ... }) then refresh().
+ * Public API: refresh(), get(), onChange(cb), setting(key, fallback), unit, airlineForFlight(), icaoPrefixes(), edit().
  */
 (function (root, factory) {
   const api = factory(root.AngaRules || (typeof require === 'function' ? require('./rules.js') : null));
@@ -88,6 +89,16 @@
     const s = {};
     parseTable(rows, 'KEY').forEach(o => { if (o.KEY) s[o.KEY.toUpperCase()] = o.VALUE || ''; });
     return s;
+  }
+
+  // Optional "Devices" tab: one row per screen (TV, computer), found by its TOKEN (?device=TOKEN).
+  function parseDevices(rows) {
+    const list = v => String(v || '').split(/[,;|]+/).map(x => x.trim()).filter(Boolean);
+    return parseTable(rows, 'ID').filter(o => o.ID).map(o => ({
+      id: o.ID, name: o.NAME || '', token: o.TOKEN || '', pages: list(o.PAGES).map(x => x.toLowerCase()), airlines: list(o.AIRLINES),
+      alertGoals: list(o.ALERT_GOALS).map(x => x.toLowerCase()), alertAirlines: list(o.ALERT_AIRLINES),
+      alertMin: o.ALERT_MIN ? parseInt(o.ALERT_MIN, 10) || null : null, notes: o.NOTES || '',
+    }));
   }
 
   // Optional "Airports" tab (only used by the schedule based estimate, off by default).
@@ -177,7 +188,7 @@
       const row = {
         flight: flightRaw, eta, etd, sealing: time(o.SEALING), truck: time(o.TRUCK),
         profile: o.RULE_PROFILE || '', sealToTruck: o.SEAL_TO_TRUCK || '', truckOffset: o.TRUCK_OFFSET || '',
-        aircraft: auto('AIRCRAFT'), airlineIata: al ? al.iata : '', airlineIcao: al ? al.icao : '', defaultProfile: al ? al.defaultProfile : '',
+        aircraft: auto('AIRCRAFT'), durationMin: o.DURATION_MIN || '', airlineIata: al ? al.iata : '', airlineIcao: al ? al.icao : '', defaultProfile: al ? al.defaultProfile : '',
       };
       const plan = R.computeRow(row, rules);
       if (o.ETA && !time(o.ETA) && auto('STA')) flag('info', o, 'Using AUTO_STA ' + auto('STA'));
@@ -207,7 +218,7 @@
         status, notes: o.NOTES || '', cancelled, aircraft: row.aircraft, adb,
         src: { eta: time(o.ETA) ? 'manual' : eta ? 'auto' : '', etd: time(o.ETD) ? 'manual' : etd ? 'auto' : '', sealing: plan.sealSource, truck: plan.truckSource,
           days: o.DAYS ? 'manual' : auto('DAYS') ? 'auto' : '', flightIn: o.FLIGHT_IN ? 'manual' : auto('FLIGHT_IN') ? 'auto' : '' },
-        plan, input: row,
+        plan, input: row, raw: o,
         // TSU end rule of the airline (Airlines tab TSU_END, else RULES TSU_END) and deadhead galley positions.
         tsuRuleText: (al && al.tsuEnd) || ctx.settings.TSU_END || '',
         tsuRuleFrom: al && al.tsuEnd ? 'airline' : ctx.settings.TSU_END ? 'RULES' : '',
@@ -305,7 +316,7 @@
     const unit = explicit || remembered || cleanUnit(cfg.DEFAULT_UNIT) || 'MAIN';
     const gids = cfg.SHEET_TAB_GIDS || {};
     let localFile, gvizDownUntil = 0;
-    const state = { unit, flights: [], flightRows: [], airlines: [], settings: {}, boxTime: [], airports: [], apiUsage: {}, tabs: {}, health: [], stats: [], rules: null, syncedAt: null };
+    const state = { unit, flights: [], flightRows: [], airlines: [], settings: {}, boxTime: [], airports: [], apiUsage: {}, globalRules: {}, unitRules: {}, devices: [], tabs: {}, health: [], stats: [], rules: null, syncedAt: null };
 
     // Tab definitions: name in the Sheet, validator (a gviz read of a missing tab returns the first tab).
     const TABS = {
@@ -315,6 +326,7 @@
       unitRules: { name: 'RULES_' + unit, valid: t => parseCSV(t).some(r => r.map(headKey).includes('KEY')), optional: true },
       boxTime: { name: 'BoxTime', valid: t => parseCSV(t).some(r => r.map(headKey).includes('OVERRIDE')), optional: true },
       airports: { name: 'Airports', valid: t => parseAirports(parseCSV(t)).length > 0, optional: true },
+      devices: { name: 'Devices', valid: t => parseCSV(t).some(r => r.map(headKey).includes('TOKEN')), optional: true },
       usage: { name: 'ApiUsage', valid: t => parseCSV(t).some(r => r.map(headKey).includes('KEY')), optional: true },
     };
 
@@ -382,7 +394,10 @@
         try { const legacy = env.storage && env.storage.getItem(LEGACY_AIRLINES_KEY); if (legacy) { airlines = JSON.parse(legacy); state.tabs.airlines.source = 'cache'; } } catch (e) { /* ignore */ }
       }
       state.airports = parseAirports(parseCSV(by.airports.text));
-      const settings = unitSettings(parseSettings(parseCSV(by.settings.text)), parseSettings(parseCSV(by.unitRules.text)), state.airports);
+      state.globalRules = parseSettings(parseCSV(by.settings.text));
+      state.unitRules = parseSettings(parseCSV(by.unitRules.text));
+      state.devices = parseDevices(parseCSV(by.devices.text));
+      const settings = unitSettings(state.globalRules, state.unitRules, state.airports);
       state.airlines = airlines;
       state.settings = settings;
       state.boxTime = parseBoxTime(parseCSV(by.boxTime.text));
@@ -420,8 +435,20 @@
 
     async function write() { throw new Error('The dashboard never writes to the Sheet.'); }
 
+    // One edit through the relay (Settings page). text/plain avoids the CORS preflight Apps Script refuses.
+    // req: { key, tab, action: setKv | saveRow | deleteRow | saveRows, ... }. Resolves to the relay answer.
+    async function edit(req) {
+      const url = String(state.settings.LIVE_RELAY_URL || '').trim();
+      if (!/^https:\/\//.test(url)) return { ok: false, error: 'No LIVE_RELAY_URL in RULES: edits need the relay' };
+      try {
+        const r = await env.fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) });
+        const out = await r.json();
+        return out && typeof out === 'object' ? out : { ok: false, error: 'Bad answer' };
+      } catch (e) { return { ok: false, error: 'Relay not reached (' + (e && e.message || e) + ')' }; }
+    }
+
     return {
-      refresh, setting, airlineForFlight, write, unit,
+      refresh, setting, airlineForFlight, write, edit, unit,
       icaoPrefixes: () => icaoMap(state.airlines),
       sheetUrl: () => (cfg.SHEET_ID ? 'https://docs.google.com/spreadsheets/d/' + cfg.SHEET_ID + '/edit' : ''),
       get: () => state,
@@ -429,5 +456,5 @@
     };
   }
 
-  return { create, unitSettings, parseCSV, parseDays, parseTable, parseAirlines, parseSettings, parseBoxTime, parseAirports, readUnitRows, buildUnit, stats, ALL_WEEK };
+  return { create, unitSettings, parseCSV, parseDays, parseTable, parseAirlines, parseSettings, parseBoxTime, parseAirports, parseDevices, readUnitRows, buildUnit, stats, ALL_WEEK };
 });
