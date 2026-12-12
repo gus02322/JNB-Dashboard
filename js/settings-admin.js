@@ -38,24 +38,24 @@ const BIZ_GROUPS=[
 const HIDDEN_RULES=['WIDEBODY_AIRLINES','TRUCK_EXCEPTIONS','SEAL_EXCEPTIONS'];
 // Plain labels shown to users: [label, help]. The rule code stays in the tooltip.
 const BIZ_LABELS={
-  TURN_TRUCK_OFFSET_MIN:['Quick turn: truck departure compared with the arrival','Minutes. -30 = the truck leaves 30 min before the aircraft lands'],
-  DAYSTOP_TRUCK_OFFSET_MIN:['Day stop: truck departure compared with the departure','Minutes. -180 = the truck leaves 3 h before the flight departs'],
-  DAY_STOP_MIN_GROUND:['Ground time that makes a flight a day stop','Minutes on the ground (scheduled). Shorter = quick turn'],
-  SEAL_TO_TRUCK_MIN:['Sealing before the truck, short haul','Minutes between sealing and truck departure'],
-  SEAL_TO_TRUCK_WIDE_MIN:['Sealing before the truck, long haul','Minutes between sealing and truck departure'],
-  LONG_HAUL_MIN:['Flight time from which a flight is long haul','Minutes of flight. Empty = the aircraft type decides'],
-  WIDEBODY_TYPES:['Long haul aircraft types','Used when the flight time is unknown. Codes separated by commas'],
-  BOX_THRESHOLD_ETD:['Box Time on the same day for departures after','Time HH:MM. Earlier departures get their Box Time the day before'],
-  BOX_D_OFFSET_MIN:['Same day Box Time compared with the sealing','Minutes. -240 = 4 h before the sealing'],
-  BOX_D1_OFFSET_MIN:['Day before Box Time compared with the departure time','Minutes added to the departure time'],
-  BOX_D1_CAP:['Day before Box Time: latest time','Time HH:MM'],
-  BOX_D1_LATE_SLOT:['Day before Box Time for late departures','Time HH:MM, for departures between the latest time and the same day limit'],
-  TSU_END:['TSU end when the airline has none','Time HH:MM, or minutes before the Box Time'],
-  RECALC_THRESHOLD_MIN:['Smallest arrival change that moves the plan','Minutes'],
-  TIGHT_SLOT_MIN:['"Slot too tight" alert below','Minutes left before a moved sealing or truck'],
-  DAYSTOP_MARGIN_MIN:['Day stop: alert when the arrival leaves less than','Minutes before the truck departure'],
-  ALERT_DEFAULT_MIN:['Alert lead time on a new screen','Minutes'],
-  HEALTH_GAP_MIN:['Flag Sheet times that differ from the rule by','Minutes'],
+  TURN_TRUCK_OFFSET_MIN:['Quick turn: when the truck leaves','For a flight that stays a short time on the ground, the truck leaves this many minutes before (-) or after (+) the arrival. Example: -30 = 30 min before the aircraft lands. Moves with a late arrival.'],
+  DAYSTOP_TRUCK_OFFSET_MIN:['Day stop: when the truck leaves','For a flight that stays long on the ground, the truck leaves this many minutes before the departure. Example: -180 = 3 h before take-off. A late arrival does not move it.'],
+  DAY_STOP_MIN_GROUND:['Ground time that makes a flight a day stop','A flight scheduled on the ground at least this many minutes is a day stop; shorter, it is a quick turn. This choice sets the truck rule above.'],
+  SEAL_TO_TRUCK_MIN:['Sealing before the truck, short haul','The trolleys are sealed this many minutes before the truck leaves, for short haul flights.'],
+  SEAL_TO_TRUCK_WIDE_MIN:['Sealing before the truck, long haul','The trolleys are sealed this many minutes before the truck leaves, for long haul flights (more services on board).'],
+  LONG_HAUL_MIN:['Flight time from which a flight is long haul','A flight of at least this many minutes is long haul and uses the long haul sealing time. Empty: the aircraft type decides (list below).'],
+  WIDEBODY_TYPES:['Long haul aircraft types','Only used when the flight time is not known: these aircraft types count as long haul. Codes separated by commas.'],
+  BOX_THRESHOLD_ETD:['Box Time on the day for departures after','Flights departing after this time are prepared on the day (Box Time on day D). Earlier departures are prepared the day before (D-1).'],
+  BOX_D_OFFSET_MIN:['Same day Box Time compared with the sealing','For flights prepared on the day: the Box Time is this many minutes before the sealing. Example: -240 = 4 h before.'],
+  BOX_D1_OFFSET_MIN:['Day before Box Time compared with the departure time','For flights prepared the day before: the Box Time is the departure time plus this many minutes, on the day before.'],
+  BOX_D1_CAP:['Day before Box Time: latest time','The day before Box Time is never later than this time.'],
+  BOX_D1_LATE_SLOT:['Day before Box Time for late departures','Box Time used the day before for departures after the latest time above and before the same day limit.'],
+  TSU_END:['TSU end when the airline has none','When the TSU production must be finished: a time (HH:MM) or minutes before the Box Time. Used for airlines without their own TSU end.'],
+  RECALC_THRESHOLD_MIN:['Smallest arrival change that moves the plan','A new arrival time moves the truck (quick turn) only when it differs by at least this many minutes. Avoids small jumps on screen.'],
+  TIGHT_SLOT_MIN:['"Slot too tight" alert','When a new arrival moves a truck departure to less than this many minutes from now, a "Slot too tight" alert is shown.'],
+  DAYSTOP_MARGIN_MIN:['Day stop: late arrival alert','For a day stop, an alert is shown when the arrival leaves less than this many minutes before the truck leaves.'],
+  ALERT_DEFAULT_MIN:['Alert lead time on a new screen','How many minutes before an event a screen alerts, until its own setting is changed.'],
+  HEALTH_GAP_MIN:['Check of the times typed in the Sheet','A sealing or truck time typed in the Sheet that differs from what the rules give by at least this many minutes is listed in System > Data health, to check for a typing error or a rule to adjust. Nothing changes on screen.'],
 };
 function bizLabel(k){return BIZ_LABELS[k]||[k,bizDef(k)[1]];}
 const BIZ_EXTRA={ALERT_DEFAULT_MIN:['15','Default alert lead time on a new screen, minutes']};
@@ -68,6 +68,7 @@ function bizCheck(k,v){
   if(k==='TSU_END')return AngaRules.parseTsuRule(v)?'':'Use HH:MM or minutes before the Box Time';
   if(/_EXCEPTIONS$/.test(k))return v.split('|').every(p=>/^[A-Z0-9]{2,3}\d{1,5}[A-Z]?:/i.test(p.trim()))?'':'Use FLIGHT:value separated by |';
   if(/^WIDEBODY_/.test(k))return '';
+  if(k==='BOX_D_OFFSET_MIN'&&/^\d/.test(v)&&parseInt(v,10)>0)return 'The Box Time is always before the sealing: use a negative number';
   return /^-?\d{1,5}$/.test(v)?'':'Whole minutes';
 }
 function renderBusinessRules(){
@@ -102,7 +103,7 @@ function saveBizRule(k){
 const FLIGHT_FIELDS=[
   ['FLIGHT','Flight','ZZ101'],['AIRLINE','Airline',''],['DAYS','Days','1234567 or daily'],['ETA','ETA','HH:MM'],['ETD','ETD','HH:MM'],
   ['SEALING','Sealing','HH:MM'],['TRUCK','Truck Dep','HH:MM'],['FLIGHT_IN','Inbound flight',''],['RULE_PROFILE','Profile',''],
-  ['DURATION_MIN','Flight time (min)','long / short haul'],['DEADHEAD','Deadhead positions','G1, G4'],['ACTIVE','Active',''],['NOTES','Notes',''],
+  ['DURATION_MIN','Flight time (min)','long / short haul'],['DEADHEAD','Deadhead positions (empty galley spaces for clean equipment)','G1, G4'],['ACTIVE','Active',''],['NOTES','Notes',''],
 ];
 let flightEditing=null;
 function flightRowById(id){return (AngaData.get().flightRows||[]).find(f=>f.id===id);}
@@ -157,39 +158,55 @@ function deleteFlight(id,btn){
   sheetEdit({tab:st.unit,action:'deleteRow',match:flightMatch(f)},f.flight+' deleted from '+st.unit);
 }
 
-/* ---------- airlines ---------- */
-let airlinesAll=false,airlineEditing=null;
-const AIRLINE_FIELDS=[['NAME','Name'],['IATA','IATA'],['ICAO','ICAO'],['CALLSIGN','Callsign'],['COLOR','Colour'],['DEFAULT_PROFILE','Default profile'],['TSU_END','TSU end (HH:MM or min before Box)']];
+/* ---------- airlines: names only (codes and colours stay in the Sheet); TSU end per airline in Rules ---------- */
+let airlinesAll=false;
 function renderAirlinesAdmin(){
   const el=document.getElementById('cfg-airlines');if(!el)return;
-  const st=AngaData.get(),used=new Map();(st.flightRows||[]).forEach(f=>used.set(f.airline,(used.get(f.airline)||0)+1));
+  const st=AngaData.get(),used=new Set((st.flightRows||[]).map(f=>f.airline));
   const all=(st.airlines||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   const list=airlinesAll?all:all.filter(a=>used.has(a.name));
   const airport=AngaData.setting('AIRPORT_IATA','')||AngaData.setting('AIRPORT_ICAO','')||st.unit;
-  el.innerHTML=`<div class="biz-head"><span class="biz-note">${airlinesAll?'All airlines of the Airlines tab':'Airlines flying at '+esc(airport)+' (with a flight in '+esc(st.unit)+')'} · ${list.length}</span>
-      <button class="cfg-link" onclick="airlinesAll=!airlinesAll;renderAirlinesAdmin()">${airlinesAll?'Only this airport':'Show all'}</button>
-      <button class="cfg-link" onclick="openAirlineForm('')">+ Add airline</button></div>
-    <div id="cfg-airline-form" class="ff-box" style="display:none"></div>
-    <div class="cfg-table-wrap" style="max-height:420px"><table class="cfg-table"><tr><th></th><th>Airline</th><th>IATA</th><th>ICAO</th><th>Default profile</th><th>TSU end</th><th>Flights</th><th></th></tr>${list.map(a=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(a.color||'#888')}"></span></td><td>${esc(a.name)}</td><td>${esc(a.iata||'')}</td><td>${esc(a.icao||'')}</td><td>${esc(a.defaultProfile||'')}</td><td>${esc(a.tsuEnd||'')}</td><td>${used.get(a.name)||''}</td><td><button class="cfg-link" onclick="openAirlineForm('${esc(a.id)}')">Edit</button></td></tr>`).join('')||'<tr><td colspan="8">No airline</td></tr>'}</table></div>`;
+  el.innerHTML=`<div class="biz-head"><span class="biz-note">${airlinesAll?'All airlines':'Airlines at '+esc(airport)} · ${list.length} · offered when a flight is added</span>
+      <button class="cfg-link" onclick="airlinesAll=!airlinesAll;renderAirlinesAdmin()">${airlinesAll?'Only this airport':'Show all'}</button></div>
+    <div class="biz-head"><input id="af-NAME" placeholder="New airline name"><button class="btn-primary" onclick="addAirline()">+ Add airline</button></div>
+    <div class="sel-list" style="max-height:420px">${list.map(a=>`<div class="sel-row" style="cursor:default"><span class="al-dot" style="background:${esc(a.color||'#888')}"></span>${esc(a.name)}</div>`).join('')||'<div class="dev-empty">No airline</div>'}</div>`;
 }
-function openAirlineForm(id){
-  const st=AngaData.get(),a=id?(st.airlines||[]).find(x=>x.id===id):null;airlineEditing=a?a.name:'';
-  const v={NAME:a?a.name:'',IATA:a?a.iata:'',ICAO:a?a.icao:'',CALLSIGN:a?a.callsign:'',COLOR:a?a.color:'',DEFAULT_PROFILE:a?a.defaultProfile:'',TSU_END:a?a.tsuEnd:''};
-  const box=document.getElementById('cfg-airline-form');
-  box.innerHTML=`<div class="ff-title">${a?'Edit '+esc(a.name):'New airline'}</div><div class="ff-grid">${AIRLINE_FIELDS.map(([k,l])=>`<label><span>${esc(l)}</span>${k==='DEFAULT_PROFILE'?`<select id="af-${k}"><option value="">-</option>${['TURN','DAYSTOP'].map(p=>`<option${v[k]===p?' selected':''}>${p}</option>`).join('')}</select>`:`<input id="af-${k}" value="${esc(v[k]||'')}"${k==='NAME'&&a?' readonly':''}${k==='COLOR'?' placeholder="#44aaff"':''}>`}</label>`).join('')}</div>
-    <div class="ff-actions"><button class="btn-primary" onclick="saveAirlineForm()">Save</button><button class="cfg-link" onclick="document.getElementById('cfg-airline-form').style.display='none'">Cancel</button></div>`;
-  box.style.display='';box.scrollIntoView({block:'nearest'});
+function addAirline(){
+  const name=fval('af-NAME');if(!name){showToast('Name needed');return;}
+  if((AngaData.get().airlines||[]).some(a=>a.name.toLowerCase()===name.toLowerCase())){showToast(name+' is already in the list');return;}
+  sheetEdit({tab:'Airlines',action:'saveRow',match:null,values:{NAME:name}},name+' added');
 }
-function saveAirlineForm(){
-  const st=AngaData.get(),a=airlineEditing?(st.airlines||[]).find(x=>x.name===airlineEditing):null,values={};
-  const cur={NAME:a?a.name:'',IATA:a?a.iata:'',ICAO:a?a.icao:'',CALLSIGN:a?a.callsign:'',COLOR:a?a.color:'',DEFAULT_PROFILE:a?a.defaultProfile:'',TSU_END:a?a.tsuEnd:''};
-  for(const [k] of AIRLINE_FIELDS){let v=fval('af-'+k);if(k==='IATA'||k==='ICAO')v=v.toUpperCase();if(v!==String(cur[k]||''))values[k]=v;}
-  if(values.TSU_END&&!AngaRules.parseTsuRule(values.TSU_END)){showToast('TSU end: HH:MM or minutes before the Box Time');return;}
-  if(values.IATA&&!/^[A-Z0-9]{2}$/.test(values.IATA)){showToast('IATA: 2 characters');return;}
-  if(values.ICAO&&!/^[A-Z]{3}$/.test(values.ICAO)){showToast('ICAO: 3 letters');return;}
-  if(!a&&!values.NAME){showToast('Name needed');return;}
-  if(!Object.keys(values).length)return;
-  sheetEdit({tab:'Airlines',action:'saveRow',match:a?{NAME:a.name}:null,values},(a?a.name:values.NAME)+' saved');
+// Rules per airline: Airlines tab columns (empty = general rule). [column, header, kind]
+const AL_RULES=[
+  ['SEAL_TO_TRUCK_MIN','Sealing before truck, short haul (min)','num'],
+  ['SEAL_TO_TRUCK_WIDE_MIN','Sealing before truck, long haul (min)','num'],
+  ['TURN_TRUCK_OFFSET_MIN','Quick turn: truck vs arrival (min)','num'],
+  ['DAYSTOP_TRUCK_OFFSET_MIN','Day stop: truck vs departure (min)','num'],
+  ['BOX_D_OFFSET_MIN','Same day Box Time before sealing (min)','box'],
+  ['TSU_END','TSU end (HH:MM or min before Box)','tsu'],
+];
+function unitAirlinesList(){const st=AngaData.get(),used=new Set((st.flightRows||[]).map(f=>f.airline));return (st.airlines||[]).filter(a=>used.has(a.name)).sort((a,b)=>a.name.localeCompare(b.name));}
+function airlineRuleValue(a,k){return k==='TSU_END'?(a.tsuEnd||''):((a.rules||{})[k]||'');}
+function renderAirlineRules(){
+  const el=document.getElementById('cfg-al-rules');if(!el)return;
+  const list=unitAirlinesList(),gen=k=>{const v=AngaData.setting(k,'');return v!==''?v:bizDef(k)[0]||'';};
+  el.innerHTML=`<div class="cfg-table-wrap" style="max-height:none"><table class="cfg-table al-rules"><tr><th>Airline</th>${AL_RULES.map(r=>`<th class="wrap">${esc(r[1])}</th>`).join('')}<th></th></tr>
+    ${list.map((a,i)=>`<tr><td class="wrap"><b>${esc(a.name)}</b></td>${AL_RULES.map(([k])=>`<td><input class="biz-in" id="alr-${i}-${k}" value="${esc(airlineRuleValue(a,k))}" placeholder="${esc(gen(k)||'-')}"></td>`).join('')}<td><button class="cfg-link" onclick="saveAirlineRules(${i})">Save</button></td></tr>`).join('')||`<tr><td colspan="${AL_RULES.length+2}">No airline</td></tr>`}</table></div>`;
+}
+function saveAirlineRules(i){
+  const a=unitAirlinesList()[i];if(!a)return;
+  const values={};
+  for(const [k,lbl,kind] of AL_RULES){
+    const v=fval('alr-'+i+'-'+k);
+    if(v!==''){
+      if(kind==='tsu'&&!AngaRules.parseTsuRule(v)){showToast(lbl+': HH:MM or minutes before the Box Time');return;}
+      if(kind!=='tsu'&&!/^-?\d{1,4}$/.test(v)){showToast(lbl+': whole minutes');return;}
+      if(kind==='box'&&parseInt(v,10)>0){showToast('The Box Time is always before the sealing: use a negative number (e.g. -240)');return;}
+    }
+    if(v!==airlineRuleValue(a,k))values[k]=v;
+  }
+  if(!Object.keys(values).length){showToast('Nothing changed');return;}
+  sheetEdit({tab:'Airlines',action:'saveRow',match:{NAME:a.name},values},a.name+': rules saved');
 }
 
 /* ---------- devices (demo: kept in this browser; a login per device will come later) ---------- */
@@ -242,7 +259,6 @@ function deviceDetail(d,isNew){
   return `<div class="dev-sec dev-ids">
       <label><span class="dev-lbl">Name</span><input id="dv-name" value="${esc(d.name)}" placeholder="Cold kitchen TV" onchange="devField('name',this.value)"></label>
       <label><span class="dev-lbl">ID</span><input id="dv-id" value="${esc(d.id)}" placeholder="TV1"${isNew?'':' readonly'} onchange="devField('id',this.value)"></label>
-      <label><span class="dev-lbl">Token (automatic)</span><input value="${esc(d.token)}" readonly></label>
     </div>
     <div class="dev-sec"><div class="dev-h">Pages shown <span class="dev-hint">none selected = all pages</span></div><div class="dev-pills">${pages}</div></div>
     <div class="dev-sec"><div class="dev-h">Airlines shown</div>${alList}</div>

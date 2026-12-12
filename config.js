@@ -27,7 +27,7 @@
     SHEET_REFRESH_MS: 5 * 60 * 1000,
 
     // Settings page sign-in. DEMO ONLY: this file is public, so this is a screen lock, not security.
-    SETTINGS_LOGIN: { user: 'admin1234', password: '1234' },
+    SETTINGS_LOGIN: { user: 'admin', password: '1234' },
 
     // Non-versioned fallback file, used only when the Sheet and the cache are both unavailable.
     LOCAL_DATA_URL: 'data/local-data.json',
