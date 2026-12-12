@@ -80,7 +80,7 @@
   function parseAirlines(rows) {
     return parseTable(rows, 'NAME').filter(o => o.NAME).map(o => ({
       id: slug(o.NAME), name: o.NAME, color: o.COLOR || '', iata: (o.IATA || '').toUpperCase(), icao: (o.ICAO || '').toUpperCase(),
-      callsign: o.CALLSIGN || '', defaultProfile: (o.DEFAULT_PROFILE || '').toUpperCase(),
+      callsign: o.CALLSIGN || '', defaultProfile: (o.DEFAULT_PROFILE || '').toUpperCase(), tsuEnd: o.TSU_END || '',
     }));
   }
 
@@ -208,6 +208,10 @@
         src: { eta: time(o.ETA) ? 'manual' : eta ? 'auto' : '', etd: time(o.ETD) ? 'manual' : etd ? 'auto' : '', sealing: plan.sealSource, truck: plan.truckSource,
           days: o.DAYS ? 'manual' : auto('DAYS') ? 'auto' : '', flightIn: o.FLIGHT_IN ? 'manual' : auto('FLIGHT_IN') ? 'auto' : '' },
         plan, input: row,
+        // TSU end rule of the airline (Airlines tab TSU_END, else RULES TSU_END) and deadhead galley positions.
+        tsuRuleText: (al && al.tsuEnd) || ctx.settings.TSU_END || '',
+        tsuRuleFrom: al && al.tsuEnd ? 'airline' : ctx.settings.TSU_END ? 'RULES' : '',
+        deadhead: String(o.DEADHEAD || o.DEADHEAD_POSITIONS || '').split(/[,;|]+/).map(x => x.trim()).filter(Boolean),
       });
     });
 
@@ -217,6 +221,9 @@
         (x.si !== null && f.si !== null ? x.si === f.si : R.sameFlight(x.flight, f.flight)));
       const rule = f.plan.box, ov = b ? R.t2m(b.override) : null;
       f.box = ov !== null ? { day: b.day || (rule ? rule.day : 'D'), m: ov, source: 'override', rule } : rule ? Object.assign({ source: 'rule', rule }, rule) : null;
+      const tr = R.parseTsuRule(f.tsuRuleText);
+      if (f.tsuRuleText && !tr) health.push({ level: 'warn', row: f.row, si: f.si || '', flight: f.flight, msg: 'TSU_END "' + f.tsuRuleText + '" not understood (use HH:MM or minutes before the Box Time)' });
+      f.tsu = tr && f.box ? Object.assign({ rule: tr.text, from: f.tsuRuleFrom }, R.tsuSlot(f.box, tr)) : null;
     });
 
     // duplicates and rule gaps (active rows only)

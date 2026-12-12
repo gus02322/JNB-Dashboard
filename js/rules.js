@@ -182,6 +182,29 @@
     return { day: 'D-1', m: Math.min(etd + b.d1Offset, b.d1Cap) };
   }
 
+  // TSU end rule of an airline (Airlines tab, column TSU_END; RULES key TSU_END as fallback):
+  // "HH:MM" = fixed time, or minutes before the Box Time ("120", "-120", "BOX-120"). null when empty or unreadable.
+  function parseTsuRule(v) {
+    const s = String(v === undefined || v === null ? '' : v).replace(/\s+/g, '').toUpperCase();
+    if (!s) return null;
+    const t = t2m(s);
+    if (t !== null) return { kind: 'time', m: t, text: m2t(t) };
+    const m = /^(?:BOX)?-?(\d{1,4})$/.exec(s);
+    if (!m) return null;
+    const off = parseInt(m[1], 10);
+    return { kind: 'delay', off, text: 'Box Time - ' + off + ' min' };
+  }
+  // TSU end slot from the Box Time slot ({ day: 'D' | 'D-1', m }). A fixed time is placed on the Box Time day,
+  // the day before when it would come after the Box Time. Returns { day: 'D' | 'D-1' | 'D-2'..., dayOff, m } or null.
+  function tsuSlot(box, rule) {
+    if (!box || !rule || box.m === null || box.m === undefined) return null;
+    const boxDay = box.day === 'D-1' ? -1 : 0, boxAbs = boxDay * DAY + box.m;
+    let abs = rule.kind === 'time' ? boxDay * DAY + rule.m : boxAbs - rule.off;
+    if (rule.kind === 'time' && abs > boxAbs) abs -= DAY;
+    const dayOff = Math.floor(abs / DAY), m = abs - dayOff * DAY;
+    return { day: dayOff === 0 ? 'D' : 'D' + dayOff, dayOff, m };
+  }
+
   // Full plan of one row. Manual Sealing / Truck in the Sheet win; the rule fills what is empty.
   // row: { flight, eta, etd, sealing, truck, profile, sealToTruck, truckOffset, aircraft, airlineIata, defaultProfile }
   function computeRow(row, R) {
@@ -341,6 +364,7 @@
   return {
     adbDay, schedMatch, minutesSince, dayMin,
     DAY, RULE_DEFS, DEFAULTS, t2m, m2t, diff, fmtOffset, normFlight, sameFlight, callsigns, neighbours, parseOffset, parseExceptions,
+    parseTsuRule, tsuSlot,
     readRules, isWidebody, profileOf, boxSlot, computeRow, applyEta, cancelPlan, checkRow, tzOffsetMin, clock,
   };
 });

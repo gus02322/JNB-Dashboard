@@ -202,3 +202,18 @@ test('active unit chosen in the Sheet: the screen switches to it unless ?unit= i
   assert.equal(DS.create(cfg, env('')).unit, 'BETA'); // remembered after the reload
   assert.equal((await DS.create(cfg, env('?unit=AAA')).refresh()).switchTo, ''); // explicit address wins
 });
+
+test('TSU end per airline and deadhead positions per flight', () => {
+  const tab = 'FLIGHT,AIRLINE,DAYS,ETA,ETD,DEADHEAD\nZZ101,Demo Air One,1,16:15,19:10,"G1, G4"\nZY202,"Demo, Two",1,10:00,11:00,\n';
+  const al = 'NAME,IATA,ICAO,TSU_END\nDemo Air One,ZZ,ZZZ,BOX-120\n"Demo, Two",ZY,ZZY,12:00\n';
+  const b = DS.buildUnit(DS.readUnitRows(DS.parseCSV(tab, true)), { unit: 'U', defaultUnit: 'U', airlines: DS.parseAirlines(DS.parseCSV(al)), settings: {}, boxTime: [] });
+  const [a, c] = b.flights;
+  assert.deepEqual(a.deadhead, ['G1', 'G4']);
+  assert.equal(a.tsu.from, 'airline');
+  assert.equal(a.tsu.day, a.box.day);
+  assert.equal(a.tsu.m, a.box.m - 120);
+  assert.deepEqual(c.deadhead, []);
+  assert.equal(c.tsu.m, 12 * 60);
+  const none = DS.buildUnit(DS.readUnitRows(DS.parseCSV(tab, true)), { unit: 'U', defaultUnit: 'U', airlines: [], settings: {}, boxTime: [] });
+  assert.equal(none.flights[0].tsu, null);
+});
