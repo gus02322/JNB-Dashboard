@@ -624,11 +624,13 @@ function adbCall(airport, fromLocal, toLocal) {
   var res = UrlFetchApp.fetch(url, { headers: ep.headers, muteHttpExceptions: true });
   u.used += plan.perCall; u.calls++; u.lastAt = Utilities.formatDate(now, tz, 'yyyy-MM-dd HH:mm');
   var code = res.getResponseCode();
-  u.lastResult = 'schedule window ' + airport + ' ' + fromLocal + ': HTTP ' + code;
+  // On an error, keep the start of AeroDataBox's answer: it says why the request was refused.
+  var why = code === 200 || code === 204 ? '' : ' ' + String(res.getContentText() || '').replace(/\s+/g, ' ').slice(0, 200);
+  u.lastResult = 'schedule window ' + airport + ' ' + fromLocal + ': HTTP ' + code + why;
   u.mode = adbMode(u.used, plan.monthly, plan.perCall, parseInt(Utilities.formatDate(now, tz, 'd'), 10), daysInMonth(u.month), minutesOfDay(now, tz)).mode;
   writeUsage(ss, u, plan, now, tz);
   if (code === 204) return { json: {} };
-  if (code !== 200) return { error: 'schedule API answered ' + code + (code === 401 || code === 403 ? ' (check the key, ADB_PROVIDER and the subscription)' : code === 429 ? ' (quota)' : '') };
+  if (code !== 200) return { error: 'schedule API answered ' + code + (code === 401 || code === 403 ? ' (check the key, ADB_PROVIDER and the subscription)' : code === 429 ? ' (quota)' : '') + why };
   return { json: JSON.parse(res.getContentText()) };
 }
 
