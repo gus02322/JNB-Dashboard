@@ -713,7 +713,18 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .eblock.is-cancelled { opacity: 0.6; background: repeating-linear-gradient(135deg, var(--block-bg), var(--block-bg) 8px, rgba(214,69,69,0.14) 8px, rgba(214,69,69,0.14) 16px); }
 .eblock.is-cancelled .eb-flight { text-decoration: line-through; }
 .eblock.is-moved { box-shadow: inset 0 0 0 1px rgba(0,212,255,0.35); }
-.eblock.flip-moved { box-shadow: 0 0 0 2px #00d4ff, 0 0 18px rgba(0,212,255,0.45) !important; z-index: 30; }
+.eblock.flip-moved { box-shadow: 0 0 0 2px #00d4ff, 0 0 18px rgba(0,212,255,0.45) !important; z-index: 30; animation: flipglow 1.1s ease-in-out 3; }
+.eblock.flip-moved.type-truck { box-shadow: 0 0 0 3px #ff6b6b, 0 0 28px rgba(255,107,107,0.7) !important; z-index: 31; }
+@keyframes flipglow { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.45); } }
+.flip-delta { position: absolute; top: 6px; right: 8px; font: 700 12px var(--font-mono); color: #000; background: #00d4ff; border-radius: 10px; padding: 2px 8px; animation: deltain 0.4s ease-out; z-index: 2; }
+.type-truck .flip-delta { background: #ff6b6b; }
+@keyframes deltain { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* flight card: times rolling to their new value in the demo */
+.fv-card.fv-changed { animation: cardflash 0.9s ease-in-out 3; }
+.fv-card.fv-changed .fv-card-time { color: var(--c, #00d4ff); }
+.fv-card.fv-key.fv-changed { box-shadow: inset 0 0 0 2px var(--c, #ff6b6b); }
+.fv-was { display: block; font-size: 11px; color: var(--text-dim); text-decoration: line-through; margin-top: 2px; }
+@keyframes cardflash { 0%,100% { background: transparent; } 50% { background: rgba(255,255,255,0.07); } }
 .anga-v2 .eb-time { font-size: calc(14px * var(--scale)); color: #f2f4f8; font-weight: 700; }
 #legend { position: absolute; right: calc(150px * var(--scale)); bottom: 8px; z-index: 60; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: calc(10px * var(--scale)); color: var(--text-dim); background: rgba(19,22,30,0.85); border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; pointer-events: none; }
 #legend .st-chip { font-size: calc(9px * var(--scale)); }
@@ -1428,9 +1439,12 @@ function flipCapture(el){const m={};if(el&&el.offsetParent!==null)el.querySelect
 function flipPlay(el,before){
   if(!el||!before||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   el.querySelectorAll('[data-key]').forEach(b=>{const r0=before[b.dataset.key];if(!r0)return;const dx=r0.left-b.offsetLeft,dy=r0.top-b.offsetTop;
-    if(Math.abs(dx)<2&&Math.abs(dy)<2)return;b.style.transition='none';b.style.transform=`translate(${dx}px,${dy}px)`;if(r0.t!==b.dataset.t)b.classList.add('flip-moved');
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.transition='transform 0.9s cubic-bezier(.2,.8,.2,1)';b.style.transform='';}));
-    setTimeout(()=>b.classList.remove('flip-moved'),2600);});
+    if(Math.abs(dx)<2&&Math.abs(dy)<2)return;b.style.transition='none';b.style.transform=`translate(${dx}px,${dy}px)`;
+    if(r0.t!==b.dataset.t){b.classList.add('flip-moved');
+      const a=AngaRules.t2m(String(r0.t).slice(0,5)),c=AngaRules.t2m(String(b.dataset.t).slice(0,5));
+      if(a!==null&&c!==null&&a!==c){const d=((c-a+2160)%1440)-720,sp=document.createElement('span');sp.className='flip-delta';sp.textContent=(d>0?'+':'')+d+' min';b.appendChild(sp);setTimeout(()=>sp.remove(),4200);}}
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.transition='transform 1.4s cubic-bezier(.2,.8,.2,1)';b.style.transform='';}));
+    setTimeout(()=>b.classList.remove('flip-moved'),4200);});
 }
 function buildTimeline(){
   const inner=document.getElementById('tl-inner');
@@ -2312,7 +2326,7 @@ function renderFlightView(){
     <div class="fv-eta-right"><div class="fv-count" id="fv-count"></div><div class="fv-upd" id="fv-upd"></div></div></div>`;
   // cards
   const box=boxes[0];
-  const card=(c,lbl,m,sched,badge,sub)=>`<div class="fv-card" style="border-top-color:${c}"><div class="fv-card-lbl" style="color:${c}">${lbl}${badge||''}</div><div class="fv-card-time">${m===null||m===undefined?'-':m2t(m)}</div><div class="fv-card-sub">${sub!==undefined?sub:sched!==null&&sched!==undefined?'Scheduled '+m2t(sched):'Not planned'}</div></div>`;
+  const card=(c,lbl,m,sched,badge,sub)=>`<div class="fv-card${/truck/i.test(lbl)?' fv-key':''}" data-lbl="${esc(String(lbl).replace(/<[^>]*>/g,''))}" style="border-top-color:${c};--c:${c}"><div class="fv-card-lbl" style="color:${c}">${lbl}${badge||''}</div><div class="fv-card-time">${m===null||m===undefined?'-':m2t(m)}</div><div class="fv-card-sub">${sub!==undefined?sub:sched!==null&&sched!==undefined?'Scheduled '+m2t(sched):'Not planned'}</div></div>`;
   const liveB='<span class="fv-mini live"><span class="live-dot"></span>Live</span>',estB='<span class="fv-mini est">Estimated</span>',autoB=' <span class="auto-badge">Auto</span>';
   const alB='<span class="fv-mini est">Airline</span>';
   const etaB=level==='sim'?'<span class="fv-mini sim">Demo</span>':level==='airline'?alB:level==='live'?liveB:level==='lost'||level==='hist'?estB:level==='landed'?'<span class="fv-mini live">'+(L.landedBy==='adb'?'Reported':'Detected')+'</span>':'';
@@ -2472,9 +2486,30 @@ function simFlight(id,kind,min){
   let m=parseInt(min,10);
   if(kind==='delay'&&!Number.isFinite(m))return;
   if(kind==='early')m=-Math.abs(m||20);
-  // close the flight card first: the moved blocks then slide (and glow) in front of the user
-  if(fvId){closeFlightView();setTimeout(()=>simFlightRun(f,kind,m),350);return;}
+  if(!fvId){simFlightRun(f,kind,m);return;}
+  // Card open: the times roll to their new value in the card (Truck departure first), then the card
+  // closes and the blocks of the view slide to their new place with the gap shown.
+  const cont=document.querySelector('.view.active #tl-inner, .view.active #prod-inner-main');
+  const blocksBefore=flipCapture(cont),cardsBefore={};
+  document.querySelectorAll('#fv-box .fv-card').forEach(c=>{cardsBefore[c.dataset.lbl]=(c.querySelector('.fv-card-time')||{}).textContent;});
   simFlightRun(f,kind,m);
+  animateCards(cardsBefore);
+  if(kind==='reset')return;
+  clearTimeout(simFlight.t);simFlight.t=setTimeout(()=>{if(fvId!==f.id)return;closeFlightView();setTimeout(()=>{const c=document.querySelector('.view.active #tl-inner, .view.active #prod-inner-main');if(c)flipPlay(c,blocksBefore);},80);},2600);
+}
+// Times of the flight card rolling from the old to the new value (minutes counted up or down).
+function animateCards(before){
+  document.querySelectorAll('#fv-box .fv-card').forEach(c=>{
+    const old=before[c.dataset.lbl],el=c.querySelector('.fv-card-time');if(!el||old===undefined)return;
+    const a=AngaRules.t2m(old),b=AngaRules.t2m(el.textContent);if(a===null||b===null||a===b)return;
+    const d=((b-a+2160)%1440)-720,t0=performance.now(),dur=1300;
+    c.classList.add('fv-changed');
+    const was=document.createElement('span');was.className='fv-was';was.textContent='was '+old+' ('+(d>0?'+':'')+d+' min)';
+    el.textContent=old;el.after(was);
+    const step=now=>{const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=fmtMins(((a+Math.round(d*e))%1440+1440)%1440);if(k<1)requestAnimationFrame(step);};
+    requestAnimationFrame(step);
+    setTimeout(()=>c.classList.remove('fv-changed'),2800);
+  });
 }
 function simFlightRun(f,kind,m){
   const id=f.id;
