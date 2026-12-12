@@ -779,6 +779,8 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .settings-login input { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 8px 10px; font-size: 14px; }
 .settings-login button { background: var(--accent); color: #001018; border: none; border-radius: 6px; padding: 9px; font-weight: 700; cursor: pointer; }
 .sl-err { color: #ff6b6b; font-size: 12px; min-height: 14px; }
+.alert-min-num { width: 64px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 5px 8px; font: 600 14px var(--font-mono); text-align: right; }
+.alert-min-unit { color: var(--text-dim); font-size: 12px; margin-left: 6px; }
 .cfg-airline-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; font-size: 13px; }
 .cfg-airline-grid label { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text); }
 .cfg-kv { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 4px 14px; font-size: 12px; }
@@ -861,7 +863,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div class="psec">
       <div class="ptitle ptitle-row"><span>🔔 Alerts</span><button type="button" id="panel-close" onclick="togglePanel()" title="Close the side panel" aria-label="Close the side panel">✕</button></div>
       <div class="trow"><label>Enable</label><label class="tog"><input type="checkbox" id="alert-on" checked><span class="tog-sl"></span></label></div>
-      <div class="zrow" style="margin-top:6px;"><label>Warn</label><input type="range" id="alert-min" min="5" max="60" value="15" step="5"><span id="alert-min-v">15 min</span></div>
+      <div class="zrow" style="margin-top:6px;"><label>Warn</label><input type="number" id="alert-min" class="alert-min-num" min="1" max="240" step="1" value="15" inputmode="numeric"><span class="alert-min-unit">min</span></div>
       <div style="font-size:9px;color:var(--text-dim);margin-top:4px;"><span id="alert-goals-lbl">Sealing, Truck Dep</span> · <span id="alert-min-lbl">15</span> min before</div>
       <button class="btn-io btn-import" style="margin-top:8px;font-size:9px;" onclick="testAlert()">⚡ Test Alert</button>
     </div>
@@ -915,6 +917,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 </div>
 <div id="settings-tabs" class="settings-tabs">
   <button data-stab="alerts" onclick="setSettingsTab('alerts')">Alerts</button>
+  <button data-stab="display" onclick="setSettingsTab('display')">Display</button>
   <button data-stab="flights" onclick="setSettingsTab('flights')">Flights</button>
   <button data-stab="admin" onclick="setSettingsTab('admin')">Administration</button>
   <button data-stab="system" onclick="setSettingsTab('system')">System</button>
@@ -929,8 +932,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     </div>
     <div class="cfg-range-row">
       <label>Warn before</label>
-      <input type="range" id="cfg-alert-min" min="5" max="60" value="15" step="5" oninput="setAlertMin(this.value)">
-      <span id="cfg-alert-min-v">15 min</span>
+      <input type="number" id="cfg-alert-min" class="alert-min-num" min="1" max="240" step="1" value="15" inputmode="numeric" onchange="setAlertMin(this.value)"><span class="alert-min-unit">min</span>
     </div>
     <h2 style="margin-top:20px;">Goals to alert</h2>
     <div class="cfg-filter-row" id="cfg-alert-goals"></div>
@@ -938,6 +940,24 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div style="margin-bottom:8px"><button class="cfg-link" onclick="setAlertAirlines(true)">All</button><button class="cfg-link" onclick="setAlertAirlines(false)">None</button></div>
     <div class="cfg-airline-grid" id="cfg-alert-airlines"></div>
     <button class="btn-test-alert" style="margin-top:16px" onclick="testAlert()">⚡ Test Alert</button>
+  </div>
+  <div class="csec" data-stab="display">
+    <h2>Display</h2>
+    <div class="drow"><label>Timeline Zoom</label><input type="range" min="1" max="8" value="3" step="0.5" id="cfg-zm" oninput="cfgApply()"><span id="cfg-zm-v">3x</span></div>
+    <div class="drow"><label>Block Height</label><input type="range" min="44" max="240" value="88" step="4" id="cfg-ht" oninput="cfgApply()"><span id="cfg-ht-v">88px</span></div>
+    <div class="drow"><label>Show Airline Name</label><label class="tog"><input type="checkbox" id="cfg-al" checked onchange="cfgApply()"><span class="tog-sl"></span></label></div>
+  </div>
+  <div class="csec" data-stab="display">
+    <h2>Background</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;" id="cfg-bg-swatches">
+      <div class="bg-sw" data-h="220" style="background:#13161e;width:34px;height:34px;border-radius:6px;"></div>
+      <div class="bg-sw" data-h="160" style="background:#101a17;width:34px;height:34px;border-radius:6px;"></div>
+      <div class="bg-sw" data-h="260" style="background:#14101a;width:34px;height:34px;border-radius:6px;"></div>
+      <div class="bg-sw" data-h="0"   style="background:#1a1010;width:34px;height:34px;border-radius:6px;"></div>
+      <div class="bg-sw" data-h="30"  style="background:#1a1510;width:34px;height:34px;border-radius:6px;"></div>
+      <div class="bg-sw" data-h="200" style="background:#101518;width:34px;height:34px;border-radius:6px;"></div>
+    </div>
+    <div class="drow"><label>Brightness</label><input type="range" id="cfg-bg-bright" min="0" max="100" value="50" step="1" oninput="setBgBright(this.value)"><span id="cfg-bg-bright-v">50</span></div>
   </div>
   <div class="csec wide" data-stab="flights" id="cfg-flights-sec"><h2>Flights</h2><div id="cfg-flights"></div></div>
   <div class="csec wide" data-stab="admin"><h2>Airlines</h2><div id="cfg-airlines"></div></div>
@@ -990,7 +1010,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div class="dr-section">
       <div class="dr-section-title">🔔 Alerts (Seal &amp; Truck)</div>
       <div class="dr-tog-row"><label>Enable alerts</label><label class="tog"><input type="checkbox" id="dr-alert-on" checked onchange="setAlertOn(this.checked)"><span class="tog-sl"></span></label></div>
-      <div class="dr-row"><label>Warn before</label><input type="range" id="dr-alert-min" min="5" max="60" value="15" step="5" oninput="setAlertMin(this.value)"><span id="dr-alert-min-v">15 min</span></div>
+      <div class="dr-row"><label>Warn before</label><input type="number" id="dr-alert-min" class="alert-min-num" min="1" max="240" step="1" value="15" inputmode="numeric" onchange="setAlertMin(this.value)"><span class="alert-min-unit">min</span></div>
       <button class="dr-btn dr-btn-test" style="margin-top:4px;" onclick="testAlert()">⚡ Test Alert</button>
     </div>
     <div class="dr-section">
@@ -1637,9 +1657,9 @@ function updateAlertMinLabel(){
   const lbl=document.getElementById('alert-min-lbl');if(lbl)lbl.textContent=v;
 }
 function setAlertOn(v){alertSettings.on=v;['alert-on','dr-alert-on','cfg-alert-on'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=v;});saveAlertSettings();}
-function setAlertMin(v){alertSettings.min=parseInt(v);['alert-min','dr-alert-min','cfg-alert-min'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=v;});updateAlertMinLabel();saveAlertSettings();}
+function setAlertMin(v){v=Math.round(Number(v));if(!Number.isFinite(v)||v<1)v=alertSettings.min||15;v=Math.min(240,v);alertSettings.min=v;['alert-min','dr-alert-min','cfg-alert-min'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=v;});updateAlertMinLabel();saveAlertSettings();}
 const _aon=document.getElementById('alert-on');if(_aon)_aon.addEventListener('change',function(){setAlertOn(this.checked);});
-const _amin=document.getElementById('alert-min');if(_amin)_amin.addEventListener('input',function(){setAlertMin(this.value);});
+const _amin=document.getElementById('alert-min');if(_amin)_amin.addEventListener('change',function(){setAlertMin(this.value);});
 
 function playAlertSound(duration=3000){
   try{
