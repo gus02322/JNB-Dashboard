@@ -5,7 +5,16 @@
  *   The browser cannot call the tracking API directly (CORS). doGet calls it from Google's servers,
  *   keeps each answer in cache CACHE_SEC seconds so that every screen shares the same request, and
  *   returns only the fields the dashboard needs, plus the median deviation of past days per flight.
- *   doGet never writes to the Sheet and never calls AeroDataBox. There is no doPost.
+ *   doGet never writes to the Sheet and never calls AeroDataBox.
+ *
+ * EDITS FROM THE DASHBOARD SETTINGS: doPost (needs the EDIT_KEY script property)
+ *   POST body (text/plain, JSON): { key, action, tab, ... }. Refused when EDIT_KEY is not set or differs.
+ *   setKv     { tab: RULES | RULES_<UNIT>, name, value }        one rule (row added when missing)
+ *   saveRow   { tab, match: { COL: value }, values: { COL: value } }  match empty = new row; one row must match
+ *   deleteRow { tab, match }                                     clears the matching row (never shifts rows)
+ *   saveRows  { tab, rows: [{ match, values }] }                 import: update the matching row, else add one
+ *   Tabs: RULES, RULES_<UNIT>, a unit tab of UNITS, Airlines, Devices, BoxTime. AUTO_ columns are never written.
+ *   Every change is logged in the Audit tab (source Settings).
  *
  *   GET <web app url>?cs=CS1,CS2&hex=H1,H2&lat=..&lon=..&r=40&route=CS1,CS2&u=UNIT
  *     cs     callsigns to look up worldwide (max MAX_CS)
@@ -36,6 +45,7 @@
  *   ADB_LAST_<IATA>   written by adbTick (time of the last read per airport).
  *   SHEET_ID          only if the script is not bound to the Sheet.
  *   TRIGGER_MIN       written by installTriggers.
+ *   EDIT_KEY          password of the dashboard Settings edits (doPost). Not set: no edit is possible.
  */
 var API = 'https://api.adsb.lol';
 var CACHE_SEC = 55;
@@ -131,6 +141,131 @@ function doGet(e) {
     out.errors.push({ id: 'today', message: String(err) });
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------------- Edits from the dashboard Settings (doPost) ---------------- */
+
+var EDIT_KEYS = { RULES: 'KEY', Airlines: 'NAME', Devices: 'ID', BoxTime: 'OVERRIDE' };
+var EDIT_NEW_TABS = { Devices: ['ID', 'NAME', 'TOKEN', 'PAGES', 'AIRLINES', 'ALERT_GOALS', 'ALERT_AIRLINES', 'ALERT_MIN', 'NOTES'] };
+
+function doPost(e) {
+  var out;
+  try { out = editSheet(JSON.parse((e && e.postData && e.postData.contents) || '{}')); }
+  catch (err) { out = { ok: false, error: String(err && err.message || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function editSheet(req) {
+  var want = PropertiesService.getScriptProperties().getProperty('EDIT_KEY');
+  if (!want) return { ok: false, error: 'Edits are off: set the EDIT_KEY script property' };
+  if (String(req.key || '') !== want) return { ok: false, error: 'Wrong edit password' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, error: 'Busy, try again' };
+  try {
+    var ss = sheetBook(), cfg = readRules(ss, ''), tab = String(req.tab || '');
+    var isRules = /^RULES(_[A-Z0-9_]{1,40})?$/.test(tab), isUnit = units(ss, cfg).indexOf(tab) >= 0;
+    if (!isRules && !isUnit && !EDIT_KEYS[tab]) return { ok: false, error: 'Tab not editable: ' + tab };
+    var stamp = Utilities.formatDate(new Date(), timeZone(cfg), 'yyyy-MM-dd HH:mm'), audit = [], n = 0;
+    var t = editTable(ss, tab, isRules ? 'KEY' : isUnit ? 'FLIGHT' : EDIT_KEYS[tab], isRules || !!EDIT_NEW_TABS[tab]);
+    if (req.action === 'setKv') {
+      if (!isRules) return { ok: false, error: 'setKv needs a RULES tab' };
+      var name = String(req.name || '').trim().toUpperCase();
+      if (!/^[A-Z0-9_]{1,60}$/.test(name)) return { ok: false, error: 'Bad rule name' };
+      n = saveEdit(t, { KEY: name }, { KEY: name, VALUE: String(req.value === undefined ? '' : req.value) }, audit, stamp, true);
+    } else if (req.action === 'saveRow') {
+      n = saveEdit(t, req.match || null, req.values || {}, audit, stamp, false);
+    } else if (req.action === 'deleteRow') {
+      var r = findRow(t, req.match || {});
+      if (r < 0) return { ok: false, error: r === -2 ? 'Several rows match: edit it in the Sheet' : 'Row not found (reload)' };
+      var w = t.head.length;
+      audit.push([stamp, 'Settings', tab + ' row ' + (r + 1) + ' deleted', t.values[r].join(' | ').slice(0, 300), '']);
+      t.sheet.getRange(r + 1, 1, 1, w).clearContent();
+      n = 1;
+    } else if (req.action === 'saveRows') {
+      (req.rows || []).slice(0, 2000).forEach(function (x) {
+        var m = x.match && findRow(t, x.match) >= 0 ? x.match : null;
+        n += saveEdit(t, m, x.values || {}, audit, stamp, false);
+      });
+    } else return { ok: false, error: 'Unknown action' };
+    writeAudit(ss, audit);
+    CacheService.getScriptCache().remove('cfg:');
+    units(ss, cfg).forEach(function (u) { CacheService.getScriptCache().remove('cfg:' + u); });
+    return { ok: true, changed: n };
+  } finally { lock.releaseLock(); }
+}
+
+// Column names in edits: same aliases as the dashboard ("Truck Dep" = TRUCK, "H/W" = MEAL).
+var EDIT_ALIASES = { TRUCK: ['TRUCK_DEP', 'TRUCK', 'TRUCK_DEPARTURE'], SEALING: ['SEALING', 'SEAL'], MEAL: ['H_W', 'MEAL', 'MEAL_TYPE'] };
+function canonEdit(k) { for (var c in EDIT_ALIASES) if (EDIT_ALIASES[c].indexOf(k) >= 0) return c; return canon(k); }
+
+// Header row = first row holding keyCol. A missing tab is created only for RULES_<UNIT> and Devices.
+function editTable(ss, name, keyCol, create) {
+  var sh = ss.getSheetByName(name);
+  if (!sh) {
+    if (!create) throw new Error('Tab not found: ' + name);
+    sh = ss.insertSheet(name);
+    var head = EDIT_NEW_TABS[name] || ['KEY', 'VALUE', 'DESCRIPTION'];
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+  }
+  var v = sh.getDataRange().getDisplayValues(), hi = -1;
+  v.some(function (r, i) { if (r.map(norm).map(canonEdit).indexOf(keyCol) >= 0) { hi = i; return true; } return false; });
+  if (hi < 0) throw new Error('No ' + keyCol + ' column in ' + name);
+  var head2 = v[hi].map(norm).map(canonEdit), col = {};
+  head2.forEach(function (h, i) { if (h && col[h] === undefined) col[h] = i; });
+  return { sheet: sh, name: name, hi: hi, head: head2, col: col, values: v };
+}
+
+// Same cell value, ignoring case, spaces and leading zeros of flight numbers.
+function sameCell(a, b) {
+  var x = String(a || '').trim().toUpperCase().replace(/\s+/g, ''), y = String(b || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (x === y) return true;
+  var fx = normFlight(x), fy = normFlight(y);
+  return !!(fx && fy && fx.norm === fy.norm);
+}
+// Index (0-based in values) of the one row matching every field; -1 none, -2 several.
+function findRow(t, match) {
+  var keys = Object.keys(match || {}).map(function (k) { return canonEdit(norm(k)); });
+  if (!keys.length) return -1;
+  var found = [];
+  for (var r = t.hi + 1; r < t.values.length; r++) {
+    var row = t.values[r];
+    if (!row.some(function (x) { return String(x).trim() !== ''; })) continue;
+    var ok = Object.keys(match).every(function (k) { var c = t.col[canonEdit(norm(k))]; return c !== undefined ? sameCell(row[c], match[k]) : String(match[k] || '') === ''; });
+    if (ok) found.push(r);
+  }
+  return found.length === 1 ? found[0] : found.length ? -2 : -1;
+}
+// Writes the values in the matching row (or a new row). Unknown columns are added; AUTO_ columns refused.
+function saveEdit(t, match, values, audit, stamp, upsert) {
+  var cols = Object.keys(values).map(function (k) { return canonEdit(norm(k)); }).filter(function (k) { return k && !/^AUTO_/.test(k) && k !== 'STATUS'; });
+  if (!cols.length) return 0;
+  cols.forEach(function (k) {
+    if (!/^[A-Z0-9_]{1,40}$/.test(k)) throw new Error('Bad column ' + k);
+    if (t.col[k] === undefined) { var c = t.head.length; t.sheet.getRange(t.hi + 1, c + 1, 1, 1).setNumberFormat('@').setValues([[k]]); t.col[k] = c; t.head.push(k); }
+  });
+  var r = match ? findRow(t, match) : -1;
+  if (r === -2) throw new Error('Several rows match: edit it in the Sheet');
+  if (r === -1 && match && !upsert) throw new Error('Row not found (reload)');
+  if (r === -1) {
+    r = t.values.length;
+    while (r > t.hi + 1 && !(t.values[r - 1] || []).some(function (x) { return String(x).trim() !== ''; })) r--;
+    t.values[r] = t.head.map(function () { return ''; });
+  }
+  var w = t.head.length, row = (t.values[r] || []).slice();
+  while (row.length < w) row.push('');
+  var changed = 0;
+  Object.keys(values).forEach(function (k0) {
+    var k = canonEdit(norm(k0)), c = t.col[k];
+    if (c === undefined || /^AUTO_/.test(k) || k === 'STATUS') return;
+    var val = String(values[k0] === undefined || values[k0] === null ? '' : values[k0]).trim();
+    if (String(row[c]) === val) return;
+    audit.push([stamp, 'Settings', t.name + ' row ' + (r + 1) + ' ' + (row[t.col.FLIGHT] || row[t.col.KEY] || row[t.col.NAME] || row[t.col.ID] || '') + ' ' + k, String(row[c] || ''), val]);
+    row[c] = val; changed++;
+  });
+  if (!changed) return 0;
+  t.values[r] = row;
+  t.sheet.getRange(r + 1, 1, 1, w).setNumberFormat('@').setValues([row.slice(0, w)]);
+  return changed;
 }
 
 // Upstream calls per minute, shared by every caller of the public URL. false = over the limit.

@@ -1,0 +1,411 @@
+/*
+ * Ops On Time Settings: editing the Sheet from the app (business rules, flights, airlines, devices, Excel import)
+ * and the per-screen Device profile (?device=TOKEN).
+ * Every edit goes through the relay (AngaData.edit, password = EDIT_KEY script property), then the Sheet is read again.
+ * Loaded before the main script of index.html: uses its globals (flights, esc, showToast, alertSettings...) at call time only.
+ */
+
+/* ---------- write helper ---------- */
+function editKey(){try{return sessionStorage.getItem('oot_edit_key')||'';}catch(e){return '';}}
+function setEditKey(v){try{sessionStorage.setItem('oot_edit_key',String(v||''));}catch(e){}}
+let _editBusy=false;
+async function sheetEdit(req,okMsg){
+  if(_editBusy){showToast('Saving, wait…');return false;}
+  _editBusy=true;document.body.classList.add('saving');
+  try{
+    const out=await AngaData.edit(Object.assign({key:editKey()},req));
+    if(!out.ok){showToast('Not saved: '+(out.error||'error'));if(/password|EDIT_KEY/i.test(out.error||'')){settingsTab='system';setSettingsTab('system');}return false;}
+    showToast(okMsg||'Saved in the Sheet');
+    await fetchGSheet();
+    renderConfig();renderUnitPanels();
+    return true;
+  }finally{_editBusy=false;document.body.classList.remove('saving');}
+}
+// Two-click confirmation for destructive buttons (no browser dialog).
+function armed(btn){if(btn.dataset.armed==='1')return true;btn.dataset.armed='1';const t=btn.textContent;btn.textContent='Confirm?';btn.classList.add('armed');setTimeout(()=>{btn.dataset.armed='';btn.textContent=t;btn.classList.remove('armed');},3000);return false;}
+function fval(id){const el=document.getElementById(id);return el?String(el.value||'').trim():'';}
+
+/* ---------- business rules (no API / system key) ---------- */
+const BIZ_GROUPS=[
+  ['Truck departure',['TURN_TRUCK_OFFSET_MIN','DAYSTOP_TRUCK_OFFSET_MIN','DAY_STOP_MIN_GROUND']],
+  ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','WIDEBODY_TYPES']],
+  ['Box Time',['BOX_THRESHOLD_ETD','BOX_D_OFFSET_MIN','BOX_D1_OFFSET_MIN','BOX_D1_CAP','BOX_D1_LATE_SLOT']],
+  ['TSU and Deadhead',['TSU_END']],
+  ['Live changes and alerts',['RECALC_THRESHOLD_MIN','TIGHT_SLOT_MIN','DAYSTOP_MARGIN_MIN','ALERT_DEFAULT_MIN']],
+  ['Data checks',['HEALTH_GAP_MIN']],
+];
+// Rules hidden from users (still read from the Sheet when filled there).
+const HIDDEN_RULES=['WIDEBODY_AIRLINES','TRUCK_EXCEPTIONS','SEAL_EXCEPTIONS'];
+// Plain labels shown to users: [label, help]. The rule code stays in the tooltip.
+const BIZ_LABELS={
+  TURN_TRUCK_OFFSET_MIN:['Quick turn: truck departure compared with the arrival','Minutes. -30 = the truck leaves 30 min before the aircraft lands'],
+  DAYSTOP_TRUCK_OFFSET_MIN:['Day stop: truck departure compared with the departure','Minutes. -180 = the truck leaves 3 h before the flight departs'],
+  DAY_STOP_MIN_GROUND:['Ground time that makes a flight a day stop','Minutes on the ground (scheduled). Shorter = quick turn'],
+  SEAL_TO_TRUCK_MIN:['Sealing before the truck, short haul','Minutes between sealing and truck departure'],
+  SEAL_TO_TRUCK_WIDE_MIN:['Sealing before the truck, long haul','Minutes between sealing and truck departure'],
+  LONG_HAUL_MIN:['Flight time from which a flight is long haul','Minutes of flight. Empty = the aircraft type decides'],
+  WIDEBODY_TYPES:['Long haul aircraft types','Used when the flight time is unknown. Codes separated by commas'],
+  BOX_THRESHOLD_ETD:['Box Time on the same day for departures after','Time HH:MM. Earlier departures get their Box Time the day before'],
+  BOX_D_OFFSET_MIN:['Same day Box Time compared with the sealing','Minutes. -240 = 4 h before the sealing'],
+  BOX_D1_OFFSET_MIN:['Day before Box Time compared with the departure time','Minutes added to the departure time'],
+  BOX_D1_CAP:['Day before Box Time: latest time','Time HH:MM'],
+  BOX_D1_LATE_SLOT:['Day before Box Time for late departures','Time HH:MM, for departures between the latest time and the same day limit'],
+  TSU_END:['TSU end when the airline has none','Time HH:MM, or minutes before the Box Time'],
+  RECALC_THRESHOLD_MIN:['Smallest arrival change that moves the plan','Minutes'],
+  TIGHT_SLOT_MIN:['"Slot too tight" alert below','Minutes left before a moved sealing or truck'],
+  DAYSTOP_MARGIN_MIN:['Day stop: alert when the arrival leaves less than','Minutes before the truck departure'],
+  ALERT_DEFAULT_MIN:['Alert lead time on a new screen','Minutes'],
+  HEALTH_GAP_MIN:['Flag Sheet times that differ from the rule by','Minutes'],
+};
+function bizLabel(k){return BIZ_LABELS[k]||[k,bizDef(k)[1]];}
+const BIZ_EXTRA={ALERT_DEFAULT_MIN:['15','Default alert lead time on a new screen, minutes']};
+const BIZ_TIME=['BOX_THRESHOLD_ETD','BOX_D1_CAP','BOX_D1_LATE_SLOT'];
+let rulesTarget=null;
+function bizDef(k){const d=AngaRules.RULE_DEFS.find(r=>r[0]===k);return d?[d[1],d[2]]:BIZ_EXTRA[k]||['',''];}
+function bizCheck(k,v){
+  if(v==='')return '';
+  if(BIZ_TIME.includes(k))return AngaRules.t2m(v)===null?'Use HH:MM':'';
+  if(k==='TSU_END')return AngaRules.parseTsuRule(v)?'':'Use HH:MM or minutes before the Box Time';
+  if(/_EXCEPTIONS$/.test(k))return v.split('|').every(p=>/^[A-Z0-9]{2,3}\d{1,5}[A-Z]?:/i.test(p.trim()))?'':'Use FLIGHT:value separated by |';
+  if(/^WIDEBODY_/.test(k))return '';
+  return /^-?\d{1,5}$/.test(v)?'':'Whole minutes';
+}
+function renderBusinessRules(){
+  const el=document.getElementById('cfg-brules');if(!el)return;
+  const st=AngaData.get(),unitTab='RULES_'+st.unit;
+  if(!rulesTarget)rulesTarget=unitTab;
+  const G=st.globalRules||{},U=st.unitRules||{};
+  const row=k=>{
+    const [dflt,desc]=bizDef(k),inUnit=U[k]!==undefined&&U[k]!=='',inAll=G[k]!==undefined&&G[k]!=='';
+    const eff=inUnit?U[k]:inAll?G[k]:dflt,from=inUnit?unitTab:inAll?'RULES':'default';
+    const mine=rulesTarget===unitTab?(U[k]||''):(G[k]||'');
+    const wide=/_EXCEPTIONS$|^WIDEBODY_TYPES$/.test(k);
+    const [lbl,help]=bizLabel(k);
+    return `<tr><td title="${esc(k)}"><b>${esc(lbl)}</b><div class="biz-desc">${esc(help)}</div></td>
+      <td class="biz-eff">${esc(eff===''?'(off)':eff)}<div class="biz-from">${esc(from)}</div></td>
+      <td><input class="biz-in${wide?' wide':''}" id="biz-${k}" value="${esc(mine)}" placeholder="${esc(rulesTarget===unitTab?(inAll?G[k]:dflt)||'empty':dflt||'empty')}" onkeydown="if(event.key==='Enter')saveBizRule('${k}')"></td>
+      <td><button class="cfg-link" onclick="saveBizRule('${k}')">Save</button></td></tr>`;
+  };
+  el.innerHTML=`<div class="biz-head">Save for <select id="biz-target" onchange="rulesTarget=this.value;renderBusinessRules()">
+      <option value="${esc(unitTab)}"${rulesTarget===unitTab?' selected':''}>this unit only (${esc(unitTab)})</option>
+      <option value="RULES"${rulesTarget==='RULES'?' selected':''}>all units (RULES)</option></select>
+      <span class="biz-note">A unit value wins over RULES. Empty box + Save = back to the next level. API and system settings are not here.</span></div>
+    ${BIZ_GROUPS.map(([g,keys])=>`<h3 class="biz-group">${esc(g)}</h3><div class="cfg-table-wrap" style="max-height:none"><table class="cfg-table biz-table"><tr><th>Rule</th><th>In use</th><th>New value</th><th></th></tr>${keys.map(row).join('')}</table></div>`).join('')}`;
+}
+function saveBizRule(k){
+  const v=fval('biz-'+k).replace(/\s*\|\s*/g,'|'),err=bizCheck(k,v);
+  if(err){showToast(bizLabel(k)[0]+': '+err);return;}
+  sheetEdit({tab:rulesTarget,action:'setKv',name:k,value:v},bizLabel(k)[0]+': saved');
+}
+
+/* ---------- flights ---------- */
+const FLIGHT_FIELDS=[
+  ['FLIGHT','Flight','ZZ101'],['AIRLINE','Airline',''],['DAYS','Days','1234567 or daily'],['ETA','ETA','HH:MM'],['ETD','ETD','HH:MM'],
+  ['SEALING','Sealing','HH:MM'],['TRUCK','Truck Dep','HH:MM'],['FLIGHT_IN','Inbound flight',''],['RULE_PROFILE','Profile',''],
+  ['DURATION_MIN','Flight time (min)','long / short haul'],['DEADHEAD','Deadhead positions','G1, G4'],['ACTIVE','Active',''],['NOTES','Notes',''],
+];
+let flightEditing=null;
+function flightRowById(id){return (AngaData.get().flightRows||[]).find(f=>f.id===id);}
+function flightMatch(f){const o=f.raw||{};return o.SI?{SI:o.SI,FLIGHT:o.FLIGHT}:{FLIGHT:o.FLIGHT,DAYS:o.DAYS||''};}
+function flightHint(f,k){
+  if(!f)return '';
+  const auto={ETA:f.src.eta==='auto'&&f.eta,ETD:f.src.etd==='auto'&&f.etd,DAYS:f.src.days==='auto'&&(f.raw.AUTO_DAYS||''),FLIGHT_IN:f.src.flightIn==='auto'&&f.flightIn}[k];
+  if(auto)return 'From API: '+auto;
+  if(k==='SEALING'&&f.src.sealing==='rule'&&f.sealing)return 'Rule: '+f.sealing;
+  if(k==='TRUCK'&&f.src.truck==='rule'&&f.truck)return 'Rule: '+f.truck;
+  if(k==='RULE_PROFILE'&&f.plan)return 'Auto: '+f.plan.profile;
+  return '';
+}
+function openFlightForm(id){
+  flightEditing=id||'new';
+  const f=id?flightRowById(id):null,o=f?f.raw:{},box=document.getElementById('cfg-flight-form');if(!box)return;
+  const names=(AngaData.get().airlines||[]).map(a=>a.name).sort();
+  const input=([k,l,ph])=>{
+    const v=o[k]||'',hint=flightHint(f,k);
+    let ctl;
+    if(k==='RULE_PROFILE')ctl=`<select id="ff-${k}"><option value="">Auto${f&&f.plan?' ('+esc(f.plan.profile)+')':''}</option>${['TURN','DAYSTOP'].map(p=>`<option${String(v).toUpperCase()===p?' selected':''}>${p}</option>`).join('')}</select>`;
+    else if(k==='ACTIVE')ctl=`<select id="ff-${k}">${[['','Yes'],['NO','No'],['CANCELLED','Cancelled']].map(([x,t])=>`<option value="${x}"${String(v).toUpperCase()===x||(x===''&&!['NO','CANCELLED'].includes(String(v).toUpperCase()))?' selected':''}>${t}</option>`).join('')}</select>`;
+    else ctl=`<input id="ff-${k}" value="${esc(v)}" placeholder="${esc(hint||ph)}"${k==='AIRLINE'?' list="ff-airlines"':''}>`;
+    return `<label><span>${esc(l)}</span>${ctl}${hint?`<em class="${/^From API/.test(hint)?'src-a':'src-r'}">${esc(hint)}</em>`:''}</label>`;
+  };
+  box.innerHTML=`<div class="ff-title">${f?'Edit '+esc(f.flight)+(f.si?' (SI '+esc(f.si)+')':''):'New flight'} <span class="biz-note">Empty time = filled by the API (AeroDataBox) or the rule</span></div>
+    <datalist id="ff-airlines">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="ff-grid">${FLIGHT_FIELDS.map(input).join('')}</div>
+    <div class="ff-actions"><button class="btn-primary" onclick="saveFlightForm()">Save</button><button class="cfg-link" onclick="closeFlightForm()">Cancel</button></div>`;
+  box.style.display='';box.scrollIntoView({block:'nearest'});
+  const sec=document.getElementById('cfg-flights-sec');if(sec)sec.classList.add('form-open');
+}
+function closeFlightForm(){flightEditing=null;const b=document.getElementById('cfg-flight-form');if(b){b.style.display='none';b.innerHTML='';}const sec=document.getElementById('cfg-flights-sec');if(sec)sec.classList.remove('form-open');}
+function saveFlightForm(){
+  const f=flightEditing&&flightEditing!=='new'?flightRowById(flightEditing):null,o=f?f.raw:{},values={};
+  for(const [k] of FLIGHT_FIELDS){
+    let v=fval('ff-'+k);
+    if(['ETA','ETD','SEALING','TRUCK'].includes(k)&&v){const m=AngaRules.t2m(v);if(m===null){showToast(k+': use HH:MM');return;}v=AngaRules.m2t(m);}
+    if(k==='DAYS'&&v&&!/^(daily|[0-7]+)$/i.test(v.replace(/\s/g,''))){showToast('Days: 1 to 7, daily or 0');return;}
+    if(k==='DURATION_MIN'&&v&&!/^\d{1,4}$/.test(v)){showToast('Flight time: whole minutes');return;}
+    if(String(o[k]||'')!==v&&(f||v))values[k]=v;
+  }
+  if(!f&&!values.FLIGHT){showToast('Flight number needed');return;}
+  if((values.FLIGHT||o.FLIGHT)&&!AngaRules.normFlight(values.FLIGHT||o.FLIGHT)){showToast('Flight number not understood');return;}
+  if(!Object.keys(values).length){closeFlightForm();return;}
+  const st=AngaData.get();
+  sheetEdit({tab:st.unit,action:'saveRow',match:f?flightMatch(f):null,values},(f?f.flight+' saved':values.FLIGHT+' added')+' in '+st.unit).then(ok=>{if(ok)closeFlightForm();});
+}
+function deleteFlight(id,btn){
+  const f=flightRowById(id);if(!f||!armed(btn))return;
+  const st=AngaData.get();
+  sheetEdit({tab:st.unit,action:'deleteRow',match:flightMatch(f)},f.flight+' deleted from '+st.unit);
+}
+
+/* ---------- airlines ---------- */
+let airlinesAll=false,airlineEditing=null;
+const AIRLINE_FIELDS=[['NAME','Name'],['IATA','IATA'],['ICAO','ICAO'],['CALLSIGN','Callsign'],['COLOR','Colour'],['DEFAULT_PROFILE','Default profile'],['TSU_END','TSU end (HH:MM or min before Box)']];
+function renderAirlinesAdmin(){
+  const el=document.getElementById('cfg-airlines');if(!el)return;
+  const st=AngaData.get(),used=new Map();(st.flightRows||[]).forEach(f=>used.set(f.airline,(used.get(f.airline)||0)+1));
+  const all=(st.airlines||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const list=airlinesAll?all:all.filter(a=>used.has(a.name));
+  const airport=AngaData.setting('AIRPORT_IATA','')||AngaData.setting('AIRPORT_ICAO','')||st.unit;
+  el.innerHTML=`<div class="biz-head"><span class="biz-note">${airlinesAll?'All airlines of the Airlines tab':'Airlines flying at '+esc(airport)+' (with a flight in '+esc(st.unit)+')'} · ${list.length}</span>
+      <button class="cfg-link" onclick="airlinesAll=!airlinesAll;renderAirlinesAdmin()">${airlinesAll?'Only this airport':'Show all'}</button>
+      <button class="cfg-link" onclick="openAirlineForm('')">+ Add airline</button></div>
+    <div id="cfg-airline-form" class="ff-box" style="display:none"></div>
+    <div class="cfg-table-wrap" style="max-height:420px"><table class="cfg-table"><tr><th></th><th>Airline</th><th>IATA</th><th>ICAO</th><th>Default profile</th><th>TSU end</th><th>Flights</th><th></th></tr>${list.map(a=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(a.color||'#888')}"></span></td><td>${esc(a.name)}</td><td>${esc(a.iata||'')}</td><td>${esc(a.icao||'')}</td><td>${esc(a.defaultProfile||'')}</td><td>${esc(a.tsuEnd||'')}</td><td>${used.get(a.name)||''}</td><td><button class="cfg-link" onclick="openAirlineForm('${esc(a.id)}')">Edit</button></td></tr>`).join('')||'<tr><td colspan="8">No airline</td></tr>'}</table></div>`;
+}
+function openAirlineForm(id){
+  const st=AngaData.get(),a=id?(st.airlines||[]).find(x=>x.id===id):null;airlineEditing=a?a.name:'';
+  const v={NAME:a?a.name:'',IATA:a?a.iata:'',ICAO:a?a.icao:'',CALLSIGN:a?a.callsign:'',COLOR:a?a.color:'',DEFAULT_PROFILE:a?a.defaultProfile:'',TSU_END:a?a.tsuEnd:''};
+  const box=document.getElementById('cfg-airline-form');
+  box.innerHTML=`<div class="ff-title">${a?'Edit '+esc(a.name):'New airline'}</div><div class="ff-grid">${AIRLINE_FIELDS.map(([k,l])=>`<label><span>${esc(l)}</span>${k==='DEFAULT_PROFILE'?`<select id="af-${k}"><option value="">-</option>${['TURN','DAYSTOP'].map(p=>`<option${v[k]===p?' selected':''}>${p}</option>`).join('')}</select>`:`<input id="af-${k}" value="${esc(v[k]||'')}"${k==='NAME'&&a?' readonly':''}${k==='COLOR'?' placeholder="#44aaff"':''}>`}</label>`).join('')}</div>
+    <div class="ff-actions"><button class="btn-primary" onclick="saveAirlineForm()">Save</button><button class="cfg-link" onclick="document.getElementById('cfg-airline-form').style.display='none'">Cancel</button></div>`;
+  box.style.display='';box.scrollIntoView({block:'nearest'});
+}
+function saveAirlineForm(){
+  const st=AngaData.get(),a=airlineEditing?(st.airlines||[]).find(x=>x.name===airlineEditing):null,values={};
+  const cur={NAME:a?a.name:'',IATA:a?a.iata:'',ICAO:a?a.icao:'',CALLSIGN:a?a.callsign:'',COLOR:a?a.color:'',DEFAULT_PROFILE:a?a.defaultProfile:'',TSU_END:a?a.tsuEnd:''};
+  for(const [k] of AIRLINE_FIELDS){let v=fval('af-'+k);if(k==='IATA'||k==='ICAO')v=v.toUpperCase();if(v!==String(cur[k]||''))values[k]=v;}
+  if(values.TSU_END&&!AngaRules.parseTsuRule(values.TSU_END)){showToast('TSU end: HH:MM or minutes before the Box Time');return;}
+  if(values.IATA&&!/^[A-Z0-9]{2}$/.test(values.IATA)){showToast('IATA: 2 characters');return;}
+  if(values.ICAO&&!/^[A-Z]{3}$/.test(values.ICAO)){showToast('ICAO: 3 letters');return;}
+  if(!a&&!values.NAME){showToast('Name needed');return;}
+  if(!Object.keys(values).length)return;
+  sheetEdit({tab:'Airlines',action:'saveRow',match:a?{NAME:a.name}:null,values},(a?a.name:values.NAME)+' saved');
+}
+
+/* ---------- devices (demo: kept in this browser; a login per device will come later) ---------- */
+const DEVICE_PAGES=[['timeline','Ops'],['airline','Airlines'],['production','Production'],['tsu','TSU'],['deadhead','Deadhead'],['week','Week']];
+const DEVICES_KEY='oot_devices',DEVICE_KEY='oot_device';
+let devSel=null,devDraft=null,devSearch='';
+function loadDevices(){try{const v=JSON.parse(localStorage.getItem(DEVICES_KEY)||'[]');return Array.isArray(v)?v:[];}catch(e){return [];}}
+function storeDevices(list){try{localStorage.setItem(DEVICES_KEY,JSON.stringify(list));}catch(e){}}
+function unitAirlines(){return [...new Set((AngaData.get().flightRows||[]).map(f=>f.airline).filter(Boolean))].sort((a,b)=>a.localeCompare(b));}
+function newToken(){return Math.random().toString(36).slice(2,6)+Math.random().toString(36).slice(2,6);}
+function defaultAlerts(){return {eta:false,etd:false,seal:true,truck:true};}
+function deviceAlert(d,airline,k){const a=(d.alerts||{})[airline];return a&&a[k]!==undefined?!!a[k]:defaultAlerts()[k];}
+// This screen's device: ?device=TOKEN (remembered on the screen), ?device=none to forget.
+(function(){try{const q=new URLSearchParams(location.search).get('device');if(q!==null){if(q==='none'||q==='')localStorage.removeItem(DEVICE_KEY);else localStorage.setItem(DEVICE_KEY,q);}}catch(e){}})();
+function deviceToken(){try{return localStorage.getItem(DEVICE_KEY)||'';}catch(e){return '';}}
+function currentDevice(){const t=deviceToken();return t?loadDevices().find(d=>d.token===t)||null:null;}
+function useDeviceHere(id){const d=loadDevices().find(x=>x.id===id);if(!d)return;try{localStorage.setItem(DEVICE_KEY,d.token);}catch(e){}applyDevice.done=false;showToast('This screen is now '+(d.name||d.id));fetchGSheet().then(()=>renderDevices());}
+function forgetDevice(){try{localStorage.removeItem(DEVICE_KEY);}catch(e){}showToast('This screen has no device now');setTimeout(()=>location.reload(),800);}
+
+function devToggle(el,on){el.classList.toggle('on',on);}
+function renderDevices(){
+  const el=document.getElementById('cfg-devices');if(!el)return;
+  const list=loadDevices(),me=currentDevice();
+  if(devSel&&devSel!=='new'&&!list.some(d=>d.id===devSel))devSel=null;
+  if(!devSel&&list.length)devSel=(me||list[0]).id;
+  const d=devSel==='new'?devDraft:list.find(x=>x.id===devSel)||null;
+  el.innerHTML=`<div class="dev-wrap">
+    <div class="dev-list">
+      <button class="btn-primary dev-new" onclick="newDevice()">+ New device</button>
+      ${list.map(x=>`<div class="dev-item${x.id===devSel?' sel':''}" onclick="devSel='${esc(x.id)}';devSearch='';renderDevices()"><div class="dev-name">${esc(x.name||x.id)}${me&&me.id===x.id?' <span class="dev-here">this screen</span>':''}</div><div class="dev-sub">${esc(x.id)} · ${x.pages.length?x.pages.length+' pages':'all pages'} · ${x.airlines.length?x.airlines.length+' airlines':'all airlines'}</div></div>`).join('')||'<div class="dev-empty">No device yet. A device is one screen of the unit: a kitchen TV, the office computer...</div>'}
+      ${me?`<button class="cfg-link" style="margin-top:10px" onclick="forgetDevice()">This screen: forget its device</button>`:''}
+    </div>
+    <div class="dev-detail">${d?deviceDetail(d,devSel==='new'):'<div class="dev-empty">Create a device to choose its pages, airlines and alerts.</div>'}</div>
+  </div>`;
+}
+function deviceDetail(d,isNew){
+  const names=unitAirlines(),q=devSearch.toLowerCase(),shown=names.filter(n=>!q||n.toLowerCase().includes(q));
+  const pages=DEVICE_PAGES.map(([v,l])=>`<button class="dev-pill${d.pages.includes(v)?' on':''}" onclick="devPage('${v}')">${esc(l)}</button>`).join('');
+  const sel=new Set(d.airlines.map(a=>a.toLowerCase()));
+  const alList=`<div class="dev-search"><input placeholder="Search an airline" value="${esc(devSearch)}" oninput="devSearch=this.value;devRefreshList()"><button class="cfg-link" onclick="devAirlines(true)">All</button><button class="cfg-link" onclick="devAirlines(false)">None</button></div>
+    <div class="sel-list" id="dev-al-list">${shown.map(n=>`<div class="sel-row${sel.has(n.toLowerCase())?' on':''}" data-n="${esc(n)}" onclick="devAirline(this.dataset.n)"><span class="sel-box"></span>${esc(n)}</div>`).join('')||'<div class="dev-empty">No airline</div>'}</div>
+    <div class="dev-hint">${d.airlines.length?d.airlines.length+' selected':'None selected = all airlines are shown'}</div>`;
+  const alertAir=d.airlines.length?names.filter(n=>sel.has(n.toLowerCase())):names;
+  const goal=(n,k,c,l)=>`<button class="al-tog${deviceAlert(d,n,k)?' on':''}" style="--c:${c}" data-n="${esc(n)}" onclick="devAlert(this.dataset.n,'${k}')">${l}</button>`;
+  const alerts=isNew?'':`<div class="dev-sec"><div class="dev-h">Alerts <span class="dev-hint">per airline, <span class="dev-alert-min">${esc(String(d.min||15))}</span> min before</span></div>
+    <div class="dev-row"><label class="dev-lbl">Warn before</label><input type="number" class="alert-min-num" min="1" max="240" value="${esc(String(d.min||15))}" onchange="devMin(this.value)"><span class="alert-min-unit">min</span>
+      <span class="dev-hint" style="margin-left:14px">All airlines:</span>${ALERT_GOALS.map(([k,l,c])=>`<button class="al-tog" style="--c:${c}" onclick="devAlertAll('${k}',true)">${l} on</button><button class="al-tog off-all" onclick="devAlertAll('${k}',false)">off</button>`).join('')}</div>
+    <div class="cfg-table-wrap dev-alerts"><table class="cfg-table"><tr><th>Airline</th>${ALERT_GOALS.map(g=>`<th>${g[1]}</th>`).join('')}</tr>
+      ${alertAir.map(n=>`<tr><td>${esc(n)}</td>${['eta','etd','seal','truck'].map(k=>{const g=ALERT_GOALS.find(x=>x[0]===k);return `<td>${goal(n,k,g[2],'●')}</td>`;}).join('')}</tr>`).join('')||'<tr><td colspan="5">No airline</td></tr>'}</table></div></div>`;
+  return `<div class="dev-sec dev-ids">
+      <label><span class="dev-lbl">Name</span><input id="dv-name" value="${esc(d.name)}" placeholder="Cold kitchen TV" onchange="devField('name',this.value)"></label>
+      <label><span class="dev-lbl">ID</span><input id="dv-id" value="${esc(d.id)}" placeholder="TV1"${isNew?'':' readonly'} onchange="devField('id',this.value)"></label>
+      <label><span class="dev-lbl">Token (automatic)</span><input value="${esc(d.token)}" readonly></label>
+    </div>
+    <div class="dev-sec"><div class="dev-h">Pages shown <span class="dev-hint">none selected = all pages</span></div><div class="dev-pills">${pages}</div></div>
+    <div class="dev-sec"><div class="dev-h">Airlines shown</div>${alList}</div>
+    ${alerts}
+    <div class="ff-actions">${isNew?`<button class="btn-primary" onclick="createDevice()">Create the device</button><button class="cfg-link" onclick="devSel=null;devDraft=null;renderDevices()">Cancel</button>`
+      :`<button class="cfg-link" onclick="useDeviceHere('${esc(d.id)}')">Use on this screen</button><button class="cfg-link" onclick="duplicateDevice()">Duplicate</button><button class="cfg-link" onclick="testAlert()">Test alert</button><button class="cfg-link dev-del" onclick="deleteDevice(this)">Delete</button>`}</div>`;
+}
+function devCurrent(){return devSel==='new'?devDraft:loadDevices().find(x=>x.id===devSel);}
+function devSave(d,msg){if(devSel==='new'){devDraft=d;renderDevices();return;}const list=loadDevices().map(x=>x.id===d.id?d:x);storeDevices(list);if(msg)showToast(msg);if(currentDevice()&&currentDevice().id===d.id){applyDevice.done=true;fetchGSheet();}renderDevices();}
+function devRefreshList(){const s=document.querySelector('.dev-search input'),pos=s?s.selectionStart:0;renderDevices();const n=document.querySelector('.dev-search input');if(n){n.focus();n.setSelectionRange(pos,pos);}}
+// Text fields: saved without redrawing the page (a redraw during the change event would lose the next click).
+function devField(k,v){const d=devCurrent();if(!d)return;d[k]=String(v||'').trim();if(devSel==='new'){devDraft=d;return;}storeDevices(loadDevices().map(x=>x.id===d.id?d:x));showToast('Saved');
+  const it=document.querySelector('.dev-item.sel .dev-name');if(it&&k==='name')it.firstChild.textContent=d.name||d.id;}
+function devPage(p){const d=devCurrent();if(!d)return;d.pages=d.pages.includes(p)?d.pages.filter(x=>x!==p):d.pages.concat(p);devSave(d);}
+function devAirline(n){const d=devCurrent();if(!d)return;const has=d.airlines.some(a=>a.toLowerCase()===n.toLowerCase());d.airlines=has?d.airlines.filter(a=>a.toLowerCase()!==n.toLowerCase()):d.airlines.concat(n);devSave(d);}
+function devAirlines(all){const d=devCurrent();if(!d)return;d.airlines=all?unitAirlines():[];devSave(d);}
+function devAlert(n,k){const d=devCurrent();if(!d)return;d.alerts=d.alerts||{};const a=Object.assign(defaultAlerts(),d.alerts[n]||{});a[k]=!a[k];d.alerts[n]=a;devSave(d);}
+function devAlertAll(k,on){const d=devCurrent();if(!d)return;d.alerts=d.alerts||{};unitAirlines().forEach(n=>{d.alerts[n]=Object.assign(defaultAlerts(),d.alerts[n]||{},{[k]:on});});devSave(d,'Alerts updated');}
+function devMin(v){const d=devCurrent();if(!d)return;v=Math.round(Number(v));d.min=Number.isFinite(v)&&v>=1?Math.min(240,v):15;storeDevices(loadDevices().map(x=>x.id===d.id?d:x));showToast('Saved');const h=document.querySelector('.dev-alert-min');if(h)h.textContent=d.min;}
+function newDevice(){const n=loadDevices().length+1;devDraft={id:'TV'+n,name:'',token:newToken(),pages:[],airlines:[],alerts:{},min:15};devSel='new';devSearch='';renderDevices();}
+function createDevice(){
+  const d=devDraft;if(!d)return;
+  d.id=fval('dv-id')||d.id;d.name=fval('dv-name');
+  if(!/^[A-Za-z0-9_-]{1,30}$/.test(d.id)){showToast('ID: letters, digits, - or _');return;}
+  const list=loadDevices();if(list.some(x=>x.id.toLowerCase()===d.id.toLowerCase())){showToast('ID already used');return;}
+  list.push(d);storeDevices(list);devSel=d.id;devDraft=null;showToast((d.name||d.id)+' created: set its alerts below');renderDevices();
+}
+function duplicateDevice(){
+  const d=devCurrent();if(!d||devSel==='new')return;
+  const list=loadDevices();let i=2,id=d.id+'-'+i;while(list.some(x=>x.id===id))id=d.id+'-'+(++i);
+  const c=JSON.parse(JSON.stringify(d));c.id=id;c.name=(d.name||d.id)+' (copy)';c.token=newToken();
+  list.push(c);storeDevices(list);devSel=c.id;showToast('Duplicated as '+c.id);renderDevices();
+}
+function deleteDevice(btn){const d=devCurrent();if(!d||!armed(btn))return;storeDevices(loadDevices().filter(x=>x.id!==d.id));devSel=null;showToast(d.id+' deleted');renderDevices();}
+function copyDeviceLink(){const d=devCurrent();if(!d)return;copyText(location.origin+location.pathname+'?unit='+encodeURIComponent(AngaData.get().unit)+'&device='+encodeURIComponent(d.token));}
+function copyText(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>showToast('Link copied')).catch(()=>showToast(t));}
+// Alerts of this screen's device: per airline, per goal. false when the device does not want it.
+function deviceAlertWanted(ev){
+  const d=currentDevice();if(!d)return null;
+  if(!ev.type||!['eta','etd','seal','truck'].includes(ev.type))return true;
+  return deviceAlert(d,ev.airline,ev.type);
+}
+// Called after each Sheet read (applyDataState): pages, airlines shown and alert lead time of this screen.
+function applyDevice(){
+  const d=currentDevice();
+  document.querySelectorAll('.ndrop-item[data-view]').forEach(el=>{el.style.display=d&&d.pages.length&&el.dataset.view!=='config'&&!d.pages.includes(el.dataset.view)?'none':'';});
+  const badge=document.getElementById('device-badge');if(badge){badge.textContent=d?d.name||d.id:'';badge.style.display=d?'':'none';}
+  if(!d)return;
+  if(d.airlines.length){const want=new Set(d.airlines.map(a=>a.toLowerCase()));flights=flights.filter(f=>f.demo||want.has(String(f.airline).toLowerCase()));}
+  if(d.min)alertSettings.min=Math.min(240,Math.max(1,d.min));
+  if(d.pages.length&&!applyDevice.done){
+    applyDevice.done=true;
+    const cur=(document.querySelector('.view.active')||{}).id||'';
+    const curPage=cur==='production-view'?prodMode==='box'?'production':prodMode:cur.replace('-view','');
+    if(curPage!=='config'&&!d.pages.includes(curPage)){const p=d.pages[0];if(p==='tsu'||p==='deadhead')showProd(p);else if(p==='production')showProd('box');else switchView(p);}
+  }
+}
+
+/* ---------- Excel: export of the current flights (plain column names), import of the same file ---------- */
+// [code, column title in the file]. Columns marked (info) are exported for reading and ignored on import.
+const XL_COLS=[
+  ['REF','Row ref (do not change)'],['FLIGHT','Flight number'],['AIRLINE','Airline'],['DAYS','Days (1 = Monday ... 7 = Sunday, or daily)'],
+  ['ETA','Arrival time (ETA)'],['ETD','Departure time (ETD)'],['SEALING','Sealing time'],['TRUCK','Truck departure time'],
+  ['FLIGHT_IN','Inbound flight number'],['RULE_PROFILE','Ground profile (TURN or DAYSTOP, empty = automatic)'],['DURATION_MIN','Flight time (minutes)'],
+  ['DEADHEAD','Deadhead positions'],['ACTIVE','Active (yes / no / cancelled)'],['NOTES','Notes'],
+  ['I_ETA','Arrival from the API (info)'],['I_ETD','Departure from the API (info)'],['I_SEAL','Sealing by the rule (info)'],['I_TRUCK','Truck by the rule (info)'],
+];
+const XL_ALIASES={FLIGHT:['FLIGHT','FLIGHT_NO','FLIGHT_NUMBER','VOL'],AIRLINE:['AIRLINE','COMPAGNIE'],DAYS:['DAYS','JOURS'],ETA:['ETA','STA'],ETD:['ETD','STD'],
+  SEALING:['SEALING','SEAL'],TRUCK:['TRUCK','TRUCK_DEP','TRUCK_DEPARTURE'],FLIGHT_IN:['FLIGHT_IN'],RULE_PROFILE:['RULE_PROFILE','PROFILE'],
+  DURATION_MIN:['DURATION_MIN'],DEADHEAD:['DEADHEAD','DEADHEAD_POSITIONS'],ACTIVE:['ACTIVE'],NOTES:['NOTES'],REF:['REF']};
+function xlCode(h){
+  const t=String(h||'').trim();
+  const c=XL_COLS.find(x=>x[1].toLowerCase()===t.toLowerCase());if(c)return c[0];
+  const k=t.toUpperCase().replace(/[\s/.-]+/g,'_').replace(/^_|_$/g,'');
+  return Object.keys(XL_ALIASES).find(x=>XL_ALIASES[x].includes(k))||'';
+}
+function xlSame(k,a,b){
+  a=String(a===undefined||a===null?'':a).trim();b=String(b===undefined||b===null?'':b).trim();
+  if(a===b)return true;
+  if(['ETA','ETD','SEALING','TRUCK'].includes(k))return AngaRules.t2m(a)!==null&&AngaRules.t2m(a)===AngaRules.t2m(b);
+  if(k==='ACTIVE')return activeIn(a)===activeIn(b);
+  if(k==='FLIGHT'||k==='FLIGHT_IN')return AngaRules.sameFlight(a,b);
+  return a.toUpperCase()===b.toUpperCase()&&(k==='RULE_PROFILE'||k==='DAYS');
+}
+function rowRef(f){const o=f.raw||{};return o.SI?'SI '+o.SI:o.FLIGHT+(o.DAYS?' / '+o.DAYS:'');}
+function refMatch(ref){
+  const r=String(ref||'').trim();if(!r)return null;
+  const f=(AngaData.get().flightRows||[]).find(x=>rowRef(x)===r);
+  return f||null;
+}
+let importPlan=null;
+function loadXlsx(){
+  if(window.XLSX)return Promise.resolve(window.XLSX);
+  return new Promise((ok,ko)=>{const s=document.createElement('script');s.src='js/vendor/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>ko(new Error('Excel reader not loaded'));document.head.appendChild(s);});
+}
+function importTime(v){
+  if(v===''||v===null||v===undefined)return '';
+  if(typeof v==='number'){const m=Math.round((v%1)*1440)%1440;return AngaRules.m2t(m);}
+  let s=String(v).trim(),pm=/PM$/i.test(s),am=/AM$/i.test(s);s=s.replace(/\s*[AP]M$/i,'');
+  let m=AngaRules.t2m(s);if(m===null&&/^\d{3,4}$/.test(s))m=AngaRules.t2m(s.padStart(4,'0').replace(/(\d\d)(\d\d)/,'$1:$2'));
+  if(m===null)return null;if(pm&&m<720)m+=720;if(am&&m>=720)m-=720;return AngaRules.m2t(m);
+}
+function activeIn(v){const s=String(v||'').trim().toLowerCase();return !s||s==='yes'||s==='oui'?'':s.startsWith('cancel')||s.startsWith('annul')?'CANCELLED':s==='no'||s==='non'?'NO':String(v).trim().toUpperCase();}
+function activeOut(v){const s=String(v||'').trim().toUpperCase();return !s?'yes':s==='NO'||s==='FALSE'||s==='0'?'no':s.startsWith('CANCEL')?'cancelled':s.toLowerCase();}
+async function exportExcel(){
+  try{
+    const X=await loadXlsx(),wb=X.utils.book_new(),st=AngaData.get();
+    const data=(st.flightRows||[]).map(f=>{
+      const o=f.raw||{},extra={REF:rowRef(f),ACTIVE:activeOut(o.ACTIVE),I_ETA:f.src.eta==='auto'?f.eta:'',I_ETD:f.src.etd==='auto'?f.etd:'',
+        I_SEAL:f.src.sealing==='rule'?f.sealing:'',I_TRUCK:f.src.truck==='rule'?f.truck:''};
+      return XL_COLS.map(([k])=>k in extra?extra[k]:String(o[k]||''));
+    });
+    const ws=X.utils.aoa_to_sheet([XL_COLS.map(c=>c[1])].concat(data));
+    ws['!cols']=XL_COLS.map(c=>({wch:Math.max(12,Math.min(30,c[1].length))}));
+    X.utils.book_append_sheet(wb,ws,'Flights');
+    X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([['How to use'],
+      ['Change, add or delete lines in the Flights sheet, then import the file in Settings > Flights > Import Excel.'],
+      ['A line with a Row ref updates that flight. A line without Row ref is a new flight. Do not change the Row ref.'],
+      ['Times HH:MM. Days: 1 to 7 (1 = Monday) or daily. Empty arrival / departure: filled by the API. Empty sealing / truck: computed by the rules.'],
+      ['Columns marked (info) are for reading only: they are not imported.'],
+      ['To stop a flight, write no in Active (deleting the line does not delete the flight).']]),'How to use');
+    X.writeFile(wb,'OpsOnTime_flights_'+st.unit+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  }catch(e){showToast('Export failed: '+(e.message||e));}
+}
+async function importExcel(input){
+  const file=input.files[0];input.value='';if(!file)return;
+  const box=document.getElementById('cfg-import');box.style.display='';box.innerHTML='Reading '+esc(file.name)+'…';
+  try{
+    const X=await loadXlsx(),wb=X.read(await file.arrayBuffer(),{type:'array'});
+    const sn=wb.SheetNames.find(n=>/^(flights|vols)$/i.test(n.trim()))||wb.SheetNames[0];
+    const rows=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''});
+    const hi=rows.findIndex(r=>r.some(c=>xlCode(c)==='FLIGHT'));
+    if(hi<0)throw new Error('No "Flight number" column in sheet "'+sn+'"');
+    const head=rows[hi].map(xlCode);
+    const st=AngaData.get(),plan=[],errors=[],fields=XL_COLS.map(c=>c[0]).filter(k=>k!=='REF'&&!/^I_/.test(k));
+    rows.slice(hi+1).forEach((r,i)=>{
+      const line=hi+2+i,v={};head.forEach((k,j)=>{if(k&&r[j]!==undefined)v[k]=r[j];});
+      if(!fields.some(k=>String(v[k]===undefined?'':v[k]).trim()!==''))return;
+      if(!v.FLIGHT||!AngaRules.normFlight(v.FLIGHT)){errors.push('Line '+line+': flight number "'+(v.FLIGHT||'')+'" not understood');return;}
+      v.FLIGHT=String(v.FLIGHT).trim().toUpperCase();
+      for(const k of ['ETA','ETD','SEALING','TRUCK'])if(v[k]!==undefined){const t=importTime(v[k]);if(t===null){errors.push('Line '+line+' '+v.FLIGHT+': time "'+v[k]+'" not understood');return;}v[k]=t;}
+      if(v.DAYS!==undefined){v.DAYS=String(v.DAYS).replace(/\s/g,'');if(v.DAYS&&!/^(daily|[0-7]+)$/i.test(v.DAYS)){errors.push('Line '+line+' '+v.FLIGHT+': days "'+v.DAYS+'" not understood');return;}}
+      if(v.ACTIVE!==undefined)v.ACTIVE=activeIn(v.ACTIVE);
+      if(v.RULE_PROFILE!==undefined){v.RULE_PROFILE=String(v.RULE_PROFILE).trim().toUpperCase();if(v.RULE_PROFILE&&!['TURN','DAYSTOP'].includes(v.RULE_PROFILE)){errors.push('Line '+line+' '+v.FLIGHT+': profile "'+v.RULE_PROFILE+'"');return;}}
+      let old=null;
+      if(String(v.REF||'').trim()){old=refMatch(v.REF);if(!old){errors.push('Line '+line+' '+v.FLIGHT+': row ref "'+v.REF+'" not found (export again)');return;}}
+      const values={};fields.forEach(k=>{if(v[k]!==undefined){const x=String(v[k]).trim();if(old?!xlSame(k,(old.raw||{})[k],x):x!=='')values[k]=x;}});
+      if(old&&!Object.keys(values).length)return; // unchanged
+      plan.push({line,flight:v.FLIGHT,values,match:old?flightMatch(old):null,old});
+    });
+    importPlan={plan,file:file.name};
+    const upd=plan.filter(p=>p.old).length;
+    const chg=p=>Object.entries(p.values).map(([k,x])=>{const lbl=(XL_COLS.find(c=>c[0]===k)||[k,k])[1].replace(/ \(.*\)$/,'');return p.old?lbl+': '+((p.old.raw||{})[k]||'empty')+' → '+(x||'empty'):lbl+': '+x;}).join(' · ');
+    box.innerHTML=`<div class="ff-title">Import ${esc(file.name)} → ${esc(st.unit)}</div>
+      <div><b>${plan.length-upd} new</b> · <b>${upd} changed</b>${errors.length?' · <span class="hl-error">'+errors.length+' lines with an error (not imported)</span>':''}${!plan.length&&!errors.length?' · nothing changed':''}</div>
+      ${errors.length?`<div class="imp-err">${errors.slice(0,30).map(esc).join('<br>')}</div>`:''}
+      ${plan.length?`<div class="cfg-table-wrap" style="max-height:260px;margin-top:8px"><table class="cfg-table"><tr><th>Line</th><th></th><th>Flight</th><th>Changes</th></tr>${plan.map(p=>`<tr><td>${p.line}</td><td>${p.old?'change':'<b>new</b>'}</td><td>${esc(p.flight)}</td><td class="wrap">${esc(chg(p))}</td></tr>`).join('')}</table></div>`:''}
+      <div class="ff-actions"><button class="btn-primary" onclick="applyImport()"${plan.length?'':' disabled'}>Apply to the Sheet</button><button class="cfg-link" onclick="importPlan=null;document.getElementById('cfg-import').style.display='none'">Cancel</button></div>`;
+  }catch(e){box.innerHTML='<span class="hl-error">Import failed: '+esc(e.message||e)+'</span>';}
+}
+async function applyImport(){
+  if(!importPlan||!importPlan.plan.length)return;
+  const st=AngaData.get(),p=importPlan;
+  const ok=await sheetEdit({tab:st.unit,action:'saveRows',rows:p.plan.map(x=>({match:x.match,values:x.values}))},p.plan.length+' flights imported in '+st.unit);
+  if(ok){importPlan=null;document.getElementById('cfg-import').style.display='none';}
+}
