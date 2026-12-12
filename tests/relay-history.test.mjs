@@ -240,7 +240,10 @@ test('the public web app never writes to the Sheet and never calls the schedule 
   assert.equal(e.adbCalls.length, 0);
   assert.equal(e.writes.length, 0);
   assert.equal(JSON.stringify(Object.fromEntries(Object.entries(e.sheets).map(([k, s]) => [k, s.rows]))), before);
-  assert.equal(typeof e.ctx.doPost, 'undefined');
+  const refused = JSON.parse(e.ctx.doPost({ postData: { contents: JSON.stringify({ tab: 'RULES', action: 'setKv', name: 'X', value: '1' }) } }));
+  assert.equal(refused.ok, false);
+  assert.match(refused.error, /EDIT_KEY/);
+  assert.equal(e.writes.length, 0);
 });
 
 test('the public web app stops calling upstream above the per minute limit', () => {
@@ -431,4 +434,51 @@ test('nightly learning from the board reads: AUTO_DAYS only once 7 full days wer
   assert.deepEqual([r.AUTO_DAYS, r.AUTO_FLIGHT_IN, r.STATUS], ['1234567', 'ZZ99', 'Resolved']); // 7 full days read
   assert.equal(e.table('NEWU').find(x => x.FLIGHT === 'QQ999').STATUS, 'Unresolved');
   assert.equal(e.adbCalls.length, 7 * 6); // the nightly runs called nothing
+});
+
+const post = (e, body) => JSON.parse(e.ctx.doPost({ postData: { contents: JSON.stringify(body) } }));
+
+test('Settings edits: refused without EDIT_KEY or with a wrong one', () => {
+  const e = makeEnv();
+  e.at('2026-10-06T09:30:00Z');
+  assert.match(post(e, { key: 'x', action: 'setKv', tab: 'RULES', name: 'TSU_END', value: '120' }).error, /EDIT_KEY/);
+  e.props.EDIT_KEY = 'secret';
+  assert.match(post(e, { key: 'x', action: 'setKv', tab: 'RULES', name: 'TSU_END', value: '120' }).error, /Wrong/);
+  assert.match(post(e, { key: 'secret', action: 'saveRow', tab: 'History', values: { A: 1 } }).error, /not editable/);
+});
+
+test('Settings edits: rule set and added, flight row edited, added and deleted, AUTO_ never written, audited', () => {
+  const e = makeEnv({ props: { EDIT_KEY: 'secret' } });
+  e.at('2026-10-06T09:30:00Z');
+  const k = { key: 'secret' };
+  assert.equal(post(e, { ...k, action: 'setKv', tab: 'RULES', name: 'DAY_STOP_MIN_GROUND', value: '300' }).ok, true);
+  assert.equal(post(e, { ...k, action: 'setKv', tab: 'RULES', name: 'tsu_end', value: 'BOX-120' }).ok, true);
+  const rules = e.sheets.RULES.rows.filter(r => r && r[0]);
+  assert.equal(rules.find(r => r[0] === 'DAY_STOP_MIN_GROUND')[1], '300');
+  assert.equal(rules.find(r => r[0] === 'TSU_END')[1], 'BOX-120');
+  // unit rules tab created when missing
+  assert.equal(post(e, { ...k, action: 'setKv', tab: 'RULES_NEWX', name: 'SEAL_TO_TRUCK_MIN', value: '45' }).ok, true);
+  assert.ok(e.sheets.RULES_NEWX);
+  // edit one flight (matched by number with leading zero), AUTO_ column ignored
+  let r = post(e, { ...k, action: 'saveRow', tab: 'DEMO', match: { FLIGHT: 'ZZ0790' }, values: { ETA: '10:15', AUTO_CALLSIGN: 'HACK', DEADHEAD: 'G1, G4' } });
+  assert.equal(r.ok, true);
+  let row = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
+  assert.equal(row.ETA, '10:15'); assert.equal(row.DEADHEAD, 'G1, G4'); assert.equal(row.AUTO_CALLSIGN, '');
+  // ambiguous match refused
+  assert.match(post(e, { ...k, action: 'saveRow', tab: 'DEMO', match: { FLIGHT: 'XX123' }, values: { ETA: '11:00' } }).error, /Several/);
+  assert.equal(post(e, { ...k, action: 'saveRow', tab: 'DEMO', match: { FLIGHT: 'XX123', ETA: '10:30' }, values: { ETA: '11:00' } }).ok, true);
+  // new flight, then delete it
+  assert.equal(post(e, { ...k, action: 'saveRow', tab: 'DEMO', match: null, values: { FLIGHT: 'QQ1', ETA: '07:00', ETD: '09:00', DAYS: '135' } }).ok, true);
+  assert.ok(e.table('DEMO').find(x => x.FLIGHT === 'QQ1'));
+  assert.equal(post(e, { ...k, action: 'deleteRow', tab: 'DEMO', match: { FLIGHT: 'QQ1' } }).ok, true);
+  assert.ok(!e.table('DEMO').find(x => x.FLIGHT === 'QQ1'));
+  // import: update the match, add the rest
+  r = post(e, { ...k, action: 'saveRows', tab: 'DEMO', rows: [{ match: { FLIGHT: 'VV7' }, values: { ETD: '12:10' } }, { match: { FLIGHT: 'NEW9' }, values: { FLIGHT: 'NEW9', ETA: '05:00' } }] });
+  assert.equal(r.ok, true);
+  assert.equal(e.table('DEMO').find(x => x.FLIGHT === 'VV7').ETD, '12:10');
+  assert.ok(e.table('DEMO').find(x => x.FLIGHT === 'NEW9'));
+  // Devices tab created, audit written
+  assert.equal(post(e, { ...k, action: 'saveRow', tab: 'Devices', match: null, values: { ID: 'TV1', NAME: 'Cold kitchen', TOKEN: 'abc' } }).ok, true);
+  assert.equal(e.sheets.Devices.rows[1][0], 'TV1');
+  assert.ok(e.audit().some(a => a[1] === 'Settings' && /DEMO row \d+ ZZ790 ETA/.test(a[2]) && a[3] === '10:00' && a[4] === '10:15'));
 });
