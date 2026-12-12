@@ -20,10 +20,7 @@
     ['SEAL_TO_TRUCK_MIN', '60', 'Sealing = Truck - this many minutes (narrowbody)'],
     ['SEAL_TO_TRUCK_WIDE_MIN', '120', 'Sealing = Truck - this many minutes (widebody)'],
     ['LONG_HAUL_MIN', '', 'Flight time (minutes) from which a flight is long haul (Sealing gap SEAL_TO_TRUCK_WIDE_MIN). Empty: aircraft type decides'],
-    ['WIDEBODY_AIRLINES', '', 'Airlines treated as widebody when the aircraft type is unknown'],
     ['WIDEBODY_TYPES', 'A330,A332,A333,A338,A339,A340,A343,A346,A350,A359,A35K,A380,A388,B744,B748,B763,B764,B772,B77L,B77W,B778,B779,B788,B789,B78X,747,767,777,787,MD11', 'Aircraft types treated as widebody (matched in the aircraft model)'],
-    ['TRUCK_EXCEPTIONS', '', 'Per flight Truck rule: FLIGHT:ETA or ETD +/- minutes, separated by |'],
-    ['SEAL_EXCEPTIONS', '', 'Per flight Sealing gap: FLIGHT:minutes before Truck, separated by |'],
     ['RECALC_THRESHOLD_MIN', '5', 'A live ETA moves the plan only when it differs by at least this many minutes'],
     ['TIGHT_SLOT_MIN', '30', 'Alert "Slot too tight" when a moved Sealing or Truck is less than this many minutes from now'],
     ['DAYSTOP_MARGIN_MIN', '60', 'DAYSTOP: alert when the live ETA leaves less than this many minutes before Truck'],
@@ -133,16 +130,11 @@
     const raw = k => { const v = get ? get(k) : undefined; return v === undefined || v === null || String(v).trim() === '' ? DEFAULTS[k] : String(v).trim(); };
     const num = k => { const n = Number(String(raw(k)).replace(',', '.')); return Number.isFinite(n) ? n : Number(DEFAULTS[k]); };
     const time = k => { const t = t2m(raw(k)); return t === null ? t2m(DEFAULTS[k]) : t; };
-    const truckExc = new Map();
-    parseExceptions(raw('TRUCK_EXCEPTIONS')).forEach((v, k) => { const o = parseOffset(v, null); if (o) truckExc.set(k, o); });
-    const sealExc = new Map();
-    parseExceptions(raw('SEAL_EXCEPTIONS')).forEach((v, k) => { const n = parseInt(v, 10); if (Number.isFinite(n)) sealExc.set(k, Math.abs(n)); });
     return {
       turnTruck: num('TURN_TRUCK_OFFSET_MIN'), dayStopTruck: num('DAYSTOP_TRUCK_OFFSET_MIN'), dayStopMinGround: num('DAY_STOP_MIN_GROUND'),
       sealToTruck: num('SEAL_TO_TRUCK_MIN'), sealToTruckWide: num('SEAL_TO_TRUCK_WIDE_MIN'),
       longHaul: raw('LONG_HAUL_MIN') === '' || !Number.isFinite(Number(raw('LONG_HAUL_MIN'))) ? null : Number(raw('LONG_HAUL_MIN')),
-      wideAirlines: new Set(listOf(raw('WIDEBODY_AIRLINES'))), wideTypes: listOf(raw('WIDEBODY_TYPES')),
-      truckExc, sealExc,
+      wideTypes: listOf(raw('WIDEBODY_TYPES')),
       threshold: num('RECALC_THRESHOLD_MIN'), tight: num('TIGHT_SLOT_MIN'),
       dayStopMargin: num('DAYSTOP_MARGIN_MIN'), healthGap: num('HEALTH_GAP_MIN'),
       box: {
@@ -152,16 +144,13 @@
     };
   }
 
-  // Long haul: by flight time (DURATION_MIN) when LONG_HAUL_MIN is set; else widebody by aircraft type
-  // when known (AUTO_AIRCRAFT), otherwise by airline.
+  // Long haul: by flight time (DURATION_MIN) when LONG_HAUL_MIN is set; else by aircraft type (AUTO_AIRCRAFT).
+  // No per airline or per flight exception (removed 12/12).
   function isWidebody(row, R) {
     const dur = parseInt(row.durationMin, 10);
     if (R.longHaul !== null && R.longHaul !== undefined && Number.isFinite(dur)) return dur >= R.longHaul;
     const ac = String(row.aircraft || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (ac) return R.wideTypes.some(t => ac.includes(t));
-    const n = normFlight(row.flight);
-    const codes = [n && n.prefix, row.airlineIata, row.airlineIcao].filter(Boolean).map(x => String(x).toUpperCase());
-    return codes.some(c => R.wideAirlines.has(c));
+    return !!ac && R.wideTypes.some(t => ac.includes(t));
   }
 
   // Profile: RULE_PROFILE when set, otherwise from the scheduled ground time (STD - STA).
@@ -212,24 +201,21 @@
   }
 
   // Full plan of one row. Manual Sealing / Truck in the Sheet win; the rule fills what is empty.
-  // row: { flight, eta, etd, sealing, truck, profile, sealToTruck, truckOffset, aircraft, airlineIata, defaultProfile }
+  // row: { flight, eta, etd, sealing, truck, profile, durationMin, aircraft, defaultProfile }
+  // Rules R may be the unit rules or the airline's (Airlines tab columns over the unit rules).
   function computeRow(row, R) {
-    const p = profileOf(row, R), n = normFlight(row.flight);
+    const p = profileOf(row, R);
     const { eta, etd } = p;
-    // Truck rule: TRUCK_OFFSET column, then TRUCK_EXCEPTIONS, then the profile.
-    let tr = parseOffset(row.truckOffset, p.profile === 'TURN' ? 'ETA' : 'ETD'), trSrc = 'TRUCK_OFFSET column';
-    if (!tr && n && R.truckExc.has(n.norm)) { tr = R.truckExc.get(n.norm); trSrc = 'TRUCK_EXCEPTIONS'; }
-    if (!tr) { tr = p.profile === 'TURN' ? { ref: 'ETA', off: R.turnTruck } : { ref: 'ETD', off: R.dayStopTruck }; trSrc = 'profile ' + p.profile; }
+    // Truck rule: from the profile (per flight exceptions removed 12/12).
+    let tr = p.profile === 'TURN' ? { ref: 'ETA', off: R.turnTruck } : { ref: 'ETD', off: R.dayStopTruck }, trSrc = 'profile ' + p.profile;
     if (tr.ref === 'ETA' && eta === null) { tr = { ref: 'ETD', off: R.dayStopTruck }; trSrc = 'no STA: ETD rule'; }
     const refM = tr.ref === 'ETA' ? eta : etd;
     const truckRule = refM === null ? null : refM + tr.off;
-    // Sealing rule: SEAL_TO_TRUCK column, then SEAL_EXCEPTIONS, then widebody / narrowbody.
+    // Sealing rule: short or long haul gap before the truck.
     const wide = isWidebody(row, R);
-    let gap = parseInt(row.sealToTruck, 10), sealSrc = 'SEAL_TO_TRUCK column';
-    if (!Number.isFinite(gap)) { gap = n && R.sealExc.has(n.norm) ? R.sealExc.get(n.norm) : null; sealSrc = 'SEAL_EXCEPTIONS'; }
     const byTime = R.longHaul !== null && R.longHaul !== undefined && Number.isFinite(parseInt(row.durationMin, 10));
-    if (gap === null) { gap = wide ? R.sealToTruckWide : R.sealToTruck; sealSrc = byTime ? (wide ? 'long haul' : 'short haul') : wide ? 'widebody' : 'narrowbody'; }
-    gap = Math.abs(gap);
+    const gap = Math.abs(wide ? R.sealToTruckWide : R.sealToTruck);
+    const sealSrc = byTime ? (wide ? 'long haul' : 'short haul') : wide ? 'widebody' : 'narrowbody';
     const truckManual = t2m(row.truck), sealManual = t2m(row.sealing);
     const truck = truckManual !== null ? alignTo(truckManual, truckRule !== null ? truckRule : etd) : truckRule;
     const sealRule = truckRule === null ? null : truckRule - gap;
@@ -272,10 +258,10 @@
     if (Math.abs(delay) < R.threshold) return out;
     out.moved = true;
     out.truck = plan.truck === null ? null : plan.truck + delay;
-    out.seal = plan.seal === null ? null : plan.seal + delay;
-    // The ETD never moves with the arrival (strip and load, day stop): only the airline changes it.
-    if (plan.box && plan.box.day === 'D') out.box = { day: 'D', m: plan.box.m + delay };
-    else if (plan.box) { out.box = plan.box; out.d1Check = true; }
+    if (out.truck !== null && plan.seal !== null && out.truck < plan.seal) out.truck = plan.seal; // never before the sealing
+    // Sealing never moves with the arrival (time fixed by the client, decided 12/12), nor the Box Time
+    // computed from it. The ETD never moves with the arrival either: only the airline changes it.
+    if (plan.box && plan.box.day === 'D-1') out.d1Check = true;
     out.reason = (delay > 0 ? 'delay +' : 'early ') + Math.round(delay) + ' min';
     return out;
   }

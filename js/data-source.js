@@ -78,8 +78,11 @@
 
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 
+  // Timing rules an airline can set for its own flights (Airlines tab columns, empty = unit rule).
+  const AIRLINE_RULES = ['SEAL_TO_TRUCK_MIN', 'SEAL_TO_TRUCK_WIDE_MIN', 'TURN_TRUCK_OFFSET_MIN', 'DAYSTOP_TRUCK_OFFSET_MIN', 'BOX_D_OFFSET_MIN'];
   function parseAirlines(rows) {
     return parseTable(rows, 'NAME').filter(o => o.NAME).map(o => ({
+      rules: Object.fromEntries(AIRLINE_RULES.filter(k => o[k] !== undefined && String(o[k]).trim() !== '').map(k => [k, String(o[k]).trim()])),
       id: slug(o.NAME), name: o.NAME, color: o.COLOR || '', iata: (o.IATA || '').toUpperCase(), icao: (o.ICAO || '').toUpperCase(),
       callsign: o.CALLSIGN || '', defaultProfile: (o.DEFAULT_PROFILE || '').toUpperCase(), tsuEnd: o.TSU_END || '',
     }));
@@ -187,10 +190,12 @@
       if (!eta && !etd) flag(days.length || !daysText ? 'warn' : 'info', o, 'Unresolved: no ETA / ETD (manual or automatic) yet');
       const row = {
         flight: flightRaw, eta, etd, sealing: time(o.SEALING), truck: time(o.TRUCK),
-        profile: o.RULE_PROFILE || '', sealToTruck: o.SEAL_TO_TRUCK || '', truckOffset: o.TRUCK_OFFSET || '',
+        profile: o.RULE_PROFILE || '',
         aircraft: auto('AIRCRAFT'), durationMin: o.DURATION_MIN || '', airlineIata: al ? al.iata : '', airlineIcao: al ? al.icao : '', defaultProfile: al ? al.defaultProfile : '',
       };
-      const plan = R.computeRow(row, rules);
+      // Airline timing rules (Airlines tab) over the unit rules.
+      const rowRules = al && Object.keys(al.rules || {}).length ? R.readRules(k => (al.rules[k] !== undefined ? al.rules[k] : ctx.settings[k])) : rules;
+      const plan = R.computeRow(row, rowRules);
       if (o.ETA && !time(o.ETA) && auto('STA')) flag('info', o, 'Using AUTO_STA ' + auto('STA'));
       if (!eta && /D-1/i.test(auto('STA'))) flag('info', o, 'Arrives the day before (' + auto('STA') + '): day stop');
       const si = o.SI && /^\d+$/.test(o.SI) ? parseInt(o.SI, 10) : null;
@@ -218,7 +223,7 @@
         status, notes: o.NOTES || '', cancelled, aircraft: row.aircraft, adb,
         src: { eta: time(o.ETA) ? 'manual' : eta ? 'auto' : '', etd: time(o.ETD) ? 'manual' : etd ? 'auto' : '', sealing: plan.sealSource, truck: plan.truckSource,
           days: o.DAYS ? 'manual' : auto('DAYS') ? 'auto' : '', flightIn: o.FLIGHT_IN ? 'manual' : auto('FLIGHT_IN') ? 'auto' : '' },
-        plan, input: row, raw: o,
+        plan, input: row, raw: o, rulesFrom: rowRules === rules ? 'unit' : 'airline', rowRules,
         // TSU end rule of the airline (Airlines tab TSU_END, else RULES TSU_END) and deadhead galley positions.
         tsuRuleText: (al && al.tsuEnd) || ctx.settings.TSU_END || '',
         tsuRuleFrom: al && al.tsuEnd ? 'airline' : ctx.settings.TSU_END ? 'RULES' : '',
@@ -248,7 +253,7 @@
     }));
     // rule gaps on every row, inactive ones included (they may be switched on again)
     rows.forEach(f => {
-      const c = R.checkRow(Object.assign({ si: f.si }, f.input), rules, f.box && f.box.source === 'override' ? R.m2t(f.box.m) : '');
+      const c = R.checkRow(Object.assign({ si: f.si }, f.input), f.rowRules || rules, f.box && f.box.source === 'override' ? R.m2t(f.box.m) : '');
       const say = (what, gap, sheet, rule, text, extra) => {
         if (gap === null || Math.abs(gap) < rules.healthGap) return;
         health.push({ level: 'check', row: f.row, si: f.si || '', flight: f.flight,
@@ -456,5 +461,5 @@
     };
   }
 
-  return { create, unitSettings, parseCSV, parseDays, parseTable, parseAirlines, parseSettings, parseBoxTime, parseAirports, parseDevices, readUnitRows, buildUnit, stats, ALL_WEEK };
+  return { AIRLINE_RULES, create, unitSettings, parseCSV, parseDays, parseTable, parseAirlines, parseSettings, parseBoxTime, parseAirports, parseDevices, readUnitRows, buildUnit, stats, ALL_WEEK };
 });

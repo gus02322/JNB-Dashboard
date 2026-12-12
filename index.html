@@ -841,6 +841,7 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 #cfg-flights-sec.form-open #cfg-flights .cfg-table td { padding: 4px 8px; }
 #cfg-flights-sec.form-open #cfg-flights .fl-act .cfg-link { font-size: 12px; width: 22px; height: 20px; }
 /* Settings editing */
+.al-rules th { white-space: normal !important; vertical-align: bottom; font-size: 11px; } .al-rules .biz-in { max-width: 110px; } .al-rules td:first-child { min-width: 120px; }
 .sys-help { font-size: 12px; color: var(--text-dim); margin: -6px 0 10px; line-height: 1.5; max-width: 900px; }
 .src-key { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; font-size: 12px; }
 .src-key::before { content: ''; width: 10px; height: 10px; border-radius: 2px; background: currentColor; }
@@ -948,7 +949,6 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
       <div class="ptitle ptitle-row"><span>🔔 Alerts</span><button type="button" id="panel-close" onclick="togglePanel()" title="Close the side panel" aria-label="Close the side panel">✕</button></div>
       <div class="trow"><label>Enable</label><label class="tog"><input type="checkbox" id="alert-on" checked><span class="tog-sl"></span></label></div>
       <div class="zrow" style="margin-top:6px;"><label>Warn</label><input type="number" id="alert-min" class="alert-min-num" min="1" max="240" step="1" value="15" inputmode="numeric"><span class="alert-min-unit">min</span></div>
-      <div class="zrow" style="margin-top:6px;"><label>Sound</label><input type="range" id="alert-vol" min="0" max="100" step="5" value="70" oninput="setAlertVolume(this.value)"><span id="alert-vol-v">70</span></div>
       <div style="font-size:9px;color:var(--text-dim);margin-top:4px;"><span id="alert-goals-lbl">Sealing, Truck Dep</span> · <span id="alert-min-lbl">15</span> min before</div>
       <button class="btn-io btn-import" style="margin-top:8px;font-size:9px;" onclick="testAlert()">⚡ Test Alert</button>
     </div>
@@ -1015,7 +1015,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div id="cfg-flight-form" class="ff-box" style="display:none"></div>
     <div id="cfg-flights"></div></div>
   <div class="csec wide" data-stab="rules"><h2>Business rules</h2><div id="cfg-brules"></div></div>
-  <div class="csec wide" data-stab="rules"><h2>TSU end per airline</h2><p class="sys-help">When the TSU production of this airline must be finished: a time (HH:MM, e.g. 14:00) or minutes before the Box Time (e.g. 120). Empty = the general rule above.</p><div id="cfg-al-rules"></div></div>
+  <div class="csec wide" data-stab="rules"><h2>Rules per airline</h2><p class="sys-help">Pre-filled times of each airline's flights, short haul and long haul (by flight time). An empty box uses the general rule above (shown in grey). The Box Time is always before the sealing.</p><div id="cfg-al-rules"></div></div>
   <div class="csec wide" data-stab="admin"><h2>Airlines</h2><div id="cfg-airlines"></div></div>
   <div class="csec wide" data-stab="system"><h2>Editing from the app</h2><p class="sys-help">Changes made in Settings are written to the Sheet through the relay. They need the edit password set in the relay.</p><div class="biz-head"><span class="biz-note">Edit password = EDIT_KEY of the relay (Apps Script, Script properties). Kept for this browser session only.</span></div>
     <div class="biz-head"><input id="cfg-edit-key" type="password" autocomplete="off" placeholder="Edit password"><button class="cfg-link" onclick="setEditKey(document.getElementById('cfg-edit-key').value);showToast('Edit password set')">Set</button></div></div>
@@ -1715,10 +1715,8 @@ function setAlertMin(v){v=Math.round(Number(v));if(!Number.isFinite(v)||v<1)v=al
 const _aon=document.getElementById('alert-on');if(_aon)_aon.addEventListener('change',function(){setAlertOn(this.checked);});
 const _amin=document.getElementById('alert-min');if(_amin)_amin.addEventListener('change',function(){setAlertMin(this.value);});
 
-let alertVolume=(function(){try{const v=parseInt(localStorage.getItem('oot_alert_vol'),10);return Number.isFinite(v)?v:70;}catch(e){return 70;}})();
-function setAlertVolume(v){alertVolume=Math.max(0,Math.min(100,Math.round(Number(v))||0));try{localStorage.setItem('oot_alert_vol',String(alertVolume));}catch(e){}const t=document.getElementById('alert-vol-v');if(t)t.textContent=alertVolume;const r=document.getElementById('alert-vol');if(r&&String(r.value)!==String(alertVolume))r.value=alertVolume;}
 function playAlertSound(duration=3000){
-  const vol=alertVolume/100;if(vol<=0)return;
+  const vol=0.7;
   try{
     const ctx=new(window.AudioContext||window.webkitAudioContext)();
     const endAt=ctx.currentTime+duration/1000;
@@ -2346,7 +2344,7 @@ function renderFlightView(){
     tl=`<div class="fv-tl"><div class="fv-tl-axis"></div>${ticks}${pts.map(p=>`<div class="fv-tl-dia" style="left:${pos(p[1])};background:${p[0]};box-shadow:0 0 8px ${p[0]}88" title="${p[2]} ${m2t(p[1])}"></div>`).join('')}${now}</div>`;}
   // this flight's own rules, from the Sheet
   const rules=[],pl=f.plan;
-  if(pl){rules.push('Profile '+pl.profile+' ('+pl.profileSource+(pl.ground!==null?', ground '+fmtDur(pl.ground):'')+')'+(pl.profile==='DAYSTOP'?': a late arrival does not move the plan':': the plan slides with the ETA'));
+  if(pl){rules.push('Profile '+pl.profile+' ('+pl.profileSource+(pl.ground!==null?', ground '+fmtDur(pl.ground):'')+')'+(pl.profile==='DAYSTOP'?': a late arrival does not move the plan':': the truck follows the ETA, the sealing stays fixed'));
     rules.push('Truck = '+pl.truckText+(f.src&&f.src.truck==='manual'?', Sheet value used':''));
     rules.push('Sealing = '+pl.sealText+(f.src&&f.src.sealing==='manual'?', Sheet value used':''));}
   if(f.status)rules.push('Status '+f.status);
@@ -2551,7 +2549,6 @@ function renderUnitPanels(){
 
 /* INIT */
 document.title=CFG.PRODUCT_NAME;
-setAlertVolume(alertVolume);
 (function(){const n=document.getElementById('logo-name');if(n)n.textContent=CFG.PRODUCT_NAME;const l=document.querySelector('.logo');if(l)l.title=CFG.TAGLINE;
   const md=document.querySelector('meta[name=description]');if(md)md.content=CFG.TAGLINE;})();
 loadData();
