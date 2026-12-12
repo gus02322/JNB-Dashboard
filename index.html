@@ -209,6 +209,11 @@
 #panel-toggle:hover { background: var(--surface2); color: var(--accent); }
 #right-panel:not(.collapsed) #panel-toggle { left: auto; right: -14px; border-radius: 0 3px 3px 0; border: 1px solid var(--border); border-left: none; }
 #panel-toggle-icon { font-style: normal; font-size: 12px; }
+.ptitle-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#panel-close { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--text-dim); cursor: pointer; font-size: 12px; line-height: 1; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center; }
+#panel-close:hover { color: var(--accent); border-color: var(--accent); }
+.panel-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.panel-filters .cfg-fchk { font-size: 10px; padding: 5px 10px; letter-spacing: 0.5px; }
 .ptitle { font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 .progbar  { height: 5px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 5px; }
 .progfill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 1s; }
@@ -809,12 +814,6 @@
       <div class="ndrop-item" data-view="week" onclick="switchView('week');closeHamburger()"><span class="ndrop-dot" style="background:#aa66ff"></span>Week</div>
       <div class="ndrop-item" data-view="config" onclick="switchView('config');closeHamburger()"><span class="ndrop-dot" style="background:#5a6070"></span>Config</div>
       <div class="ndrop-sep"></div>
-      <div class="ndrop-section-lbl">Filters</div>
-      <div class="ndrop-filter" onclick="toggleFilter('eta',!activeFilters.eta)" id="drop-fchk-eta"><span class="ndrop-filter-dot" style="background:#4dffb4"></span><span>ETA</span><span class="ndrop-check">✓</span></div>
-      <div class="ndrop-filter" onclick="toggleFilter('etd',!activeFilters.etd)" id="drop-fchk-etd"><span class="ndrop-filter-dot" style="background:#66aaff"></span><span>ETD</span><span class="ndrop-check">✓</span></div>
-      <div class="ndrop-filter" onclick="toggleFilter('seal',!activeFilters.seal)" id="drop-fchk-seal"><span class="ndrop-filter-dot" style="background:#ffaa44"></span><span>Sealing</span><span class="ndrop-check">✓</span></div>
-      <div class="ndrop-filter" onclick="toggleFilter('truck',!activeFilters.truck)" id="drop-fchk-truck"><span class="ndrop-filter-dot" style="background:#ff6b6b"></span><span>Truck Dep</span><span class="ndrop-check">✓</span></div>
-      <div class="ndrop-sep"></div>
       <div class="ndrop-item" id="drop-live-log" style="display:none" onclick="openLiveLog();closeHamburger()"><span class="ndrop-dot" style="background:#4dffb4"></span>Live log</div>
       <div class="ndrop-item" onclick="togglePanel();closeHamburger()" style="font-size:11px;"><span class="ndrop-dot" style="background:var(--accent)"></span>Side panel</div>
       <div class="ndrop-item" id="drop-demo" style="display:none;font-size:11px;" onclick="toggleDemo();closeHamburger()"><span class="ndrop-dot" style="background:#ffcc00"></span><span id="drop-demo-lbl">Demo</span></div>
@@ -839,7 +838,7 @@
   <div id="right-panel">
     <div id="panel-toggle" onclick="togglePanel()"><span id="panel-toggle-icon">◀</span></div>
     <div class="psec">
-      <div class="ptitle">🔔 Alerts</div>
+      <div class="ptitle ptitle-row"><span>🔔 Alerts</span><button type="button" id="panel-close" onclick="togglePanel()" title="Close the side panel" aria-label="Close the side panel">✕</button></div>
       <div class="trow"><label>Enable</label><label class="tog"><input type="checkbox" id="alert-on" checked><span class="tog-sl"></span></label></div>
       <div class="zrow" style="margin-top:6px;"><label>Warn</label><input type="range" id="alert-min" min="5" max="60" value="15" step="5"><span id="alert-min-v">15 min</span></div>
       <div style="font-size:9px;color:var(--text-dim);margin-top:4px;">Seal &amp; Truck only · <span id="alert-min-lbl">15</span> min before</div>
@@ -870,16 +869,12 @@
       <div class="zrow"><label>Light</label><input type="range" id="bg-bright" min="0" max="100" value="50" step="1"><span id="bg-bright-v">50</span></div>
     </div>
     <div class="psec">
-      <div class="ptitle">Airlines Today</div>
-      <div id="leg"></div>
-    </div>
-    <div class="psec">
-      <div class="ptitle">Event Types</div>
-      <div style="font-size:10px;line-height:1.9;color:var(--text-dim);">
-        <span style="color:#4dffb4;">●</span> ETA Arrival<br>
-        <span style="color:#ffaa44;">●</span> Sealing &amp; Loading<br>
-        <span style="color:#ff6b6b;">●</span> Truck Departure<br>
-        <span style="color:#66aaff;">●</span> ETD Departure
+      <div class="ptitle">Filters</div>
+      <div class="panel-filters">
+        <label class="cfg-fchk cfg-fchk-eta active" id="cfg-fchk-eta"><input type="checkbox" checked onchange="toggleFilter('eta',this.checked)"><span>● ETA</span></label>
+        <label class="cfg-fchk cfg-fchk-etd active" id="cfg-fchk-etd"><input type="checkbox" checked onchange="toggleFilter('etd',this.checked)"><span>● ETD</span></label>
+        <label class="cfg-fchk cfg-fchk-seal active" id="cfg-fchk-seal"><input type="checkbox" checked onchange="toggleFilter('seal',this.checked)"><span>● Sealing</span></label>
+        <label class="cfg-fchk cfg-fchk-truck active" id="cfg-fchk-truck"><input type="checkbox" checked onchange="toggleFilter('truck',this.checked)"><span>● Truck Dep</span></label>
       </div>
     </div>
     <input type="file" id="file-import" accept=".json" onchange="importData(this)" style="display:none">
@@ -896,14 +891,7 @@
   <div class="csec" id="cfg-rules-sec"><h2>Timing rules (read only)</h2><div id="cfg-rules"></div></div>
   <div class="csec" id="cfg-stats-sec"><h2>Flights per day</h2><div id="cfg-stats"></div></div>
   <div class="csec">
-    <h2>Filters</h2>
-    <div class="cfg-filter-row">
-      <label class="cfg-fchk cfg-fchk-eta active" id="cfg-fchk-eta"><input type="checkbox" checked onchange="toggleFilter('eta',this.checked)"><span>● ETA</span></label>
-      <label class="cfg-fchk cfg-fchk-etd active" id="cfg-fchk-etd"><input type="checkbox" checked onchange="toggleFilter('etd',this.checked)"><span>● ETD</span></label>
-      <label class="cfg-fchk cfg-fchk-seal active" id="cfg-fchk-seal"><input type="checkbox" checked onchange="toggleFilter('seal',this.checked)"><span>● Sealing</span></label>
-      <label class="cfg-fchk cfg-fchk-truck active" id="cfg-fchk-truck"><input type="checkbox" checked onchange="toggleFilter('truck',this.checked)"><span>● Truck Dep</span></label>
-    </div>
-    <h2 style="margin-top:20px;">🔔 Alerts: Sealing &amp; Truck only</h2>
+    <h2>🔔 Alerts: Sealing &amp; Truck only</h2>
     <div class="cfg-alert-row">
       <label>Enable alerts</label>
       <label class="tog"><input type="checkbox" id="cfg-alert-on" checked onchange="setAlertOn(this.checked)"><span class="tog-sl"></span></label>
