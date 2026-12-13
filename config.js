@@ -15,7 +15,7 @@
     // The Sheet: one tab per unit (JNB, CLIENT_1...). Unit shown: ?unit=<TAB>, else ACTIVE_UNITS of the RULES tab. Read by tab name (gviz CSV,
     // needs "Anyone with the link: Viewer"), then from the published CSV with the gid below.
     SHEET_ID: '1y9gpbgaqLb1ktilolWX7XbwCyu47obmf0NH11m0PscU',
-    DEFAULT_UNIT: 'JNB',
+    DEFAULT_UNIT: 'CLIENT_1',
     // Published CSV of a tab: SHEET_BASE + '?gid=<gid>&single=true&output=csv'.
     SHEET_BASE_URL: SHEET_BASE,
     // gid of the known tabs, used when the read by name fails. A new tab works by name only.
