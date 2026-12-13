@@ -2574,7 +2574,7 @@ function renderUnitPanels(){
   if(!document.getElementById('cfg-unit'))return;
   const st=AngaData.get(),g=(k,d)=>AngaData.setting(k,d),pad=v=>String(v).padStart(2,'0');
   const fmtAt=at=>{if(!at)return'never';const d=new Date(at+AngaRules.clock.shiftMs(at));return pad(d.getHours())+':'+pad(d.getMinutes())+' ('+Math.round((Date.now()-at)/60000)+' min ago)';};
-  const units=[...new Set([st.unit].concat(String(g('UNITS','')).split(/[,;\s]+/),Object.keys(unitNames())).map(u=>String(u).trim().toUpperCase()).filter(Boolean))];
+  const named=Object.keys(unitNames()),units=[...new Set([st.unit].concat(named.length?named:String(g('UNITS','')).split(/[,;\s]+/)).map(u=>String(u).trim().toUpperCase()).filter(Boolean))];
   const link=AngaData.sheetUrl();
   const opts=units.map(u=>`<option value="${esc(u)}"${u===st.unit?' selected':''}>${esc(unitName(u))}</option>`).join('');
   document.getElementById('cfg-unit').innerHTML=`<dl class="cfg-kv"><dt>Site</dt><dd><select id="cfg-unit-sel" onchange="chooseUnit(this.value)">${opts}</select></dd>
