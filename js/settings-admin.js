@@ -88,8 +88,8 @@ function renderBusinessRules(){
       <td><button class="cfg-link" onclick="saveBizRule('${k}')">Save</button></td></tr>`;
   };
   el.innerHTML=`<div class="biz-head">Save for <select id="biz-target" onchange="rulesTarget=this.value;renderBusinessRules()">
-      <option value="${esc(unitTab)}"${rulesTarget===unitTab?' selected':''}>this unit only (${esc(unitTab)})</option>
-      <option value="RULES"${rulesTarget==='RULES'?' selected':''}>all units (RULES)</option></select>
+      <option value="${esc(unitTab)}"${rulesTarget===unitTab?' selected':''}>this site only (${esc(unitName(st.unit))})</option>
+      <option value="RULES"${rulesTarget==='RULES'?' selected':''}>all sites</option></select>
       <span class="biz-note">A unit value wins over RULES. Empty box + Save = back to the next level. API and system settings are not here.</span></div>
     ${BIZ_GROUPS.map(([g,keys])=>`<h3 class="biz-group">${esc(g)}</h3><div class="cfg-table-wrap" style="max-height:none"><table class="cfg-table biz-table"><tr><th>Rule</th><th>In use</th><th>New value</th><th></th></tr>${keys.map(row).join('')}</table></div>`).join('')}`;
 }
@@ -150,12 +150,12 @@ function saveFlightForm(){
   if((values.FLIGHT||o.FLIGHT)&&!AngaRules.normFlight(values.FLIGHT||o.FLIGHT)){showToast('Flight number not understood');return;}
   if(!Object.keys(values).length){closeFlightForm();return;}
   const st=AngaData.get();
-  sheetEdit({tab:st.unit,action:'saveRow',match:f?flightMatch(f):null,values},(f?f.flight+' saved':values.FLIGHT+' added')+' in '+st.unit).then(ok=>{if(ok)closeFlightForm();});
+  sheetEdit({tab:st.unit,action:'saveRow',match:f?flightMatch(f):null,values},(f?f.flight+' saved':values.FLIGHT+' added')+' in '+unitName(st.unit)).then(ok=>{if(ok)closeFlightForm();});
 }
 function deleteFlight(id,btn){
   const f=flightRowById(id);if(!f||!armed(btn))return;
   const st=AngaData.get();
-  sheetEdit({tab:st.unit,action:'deleteRow',match:flightMatch(f)},f.flight+' deleted from '+st.unit);
+  sheetEdit({tab:st.unit,action:'deleteRow',match:flightMatch(f)},f.flight+' deleted from '+unitName(st.unit));
 }
 
 /* ---------- airlines: names only (codes and colours stay in the Sheet); TSU end per airline in Rules ---------- */
@@ -293,7 +293,7 @@ function duplicateDevice(){
   list.push(c);storeDevices(list);devSel=c.id;showToast('Duplicated as '+c.id);renderDevices();
 }
 function deleteDevice(btn){const d=devCurrent();if(!d||!armed(btn))return;storeDevices(loadDevices().filter(x=>x.id!==d.id));devSel=null;showToast(d.id+' deleted');renderDevices();}
-function copyDeviceLink(){const d=devCurrent();if(!d)return;copyText(location.origin+location.pathname+'?unit='+encodeURIComponent(AngaData.get().unit)+'&device='+encodeURIComponent(d.token));}
+function copyDeviceLink(){const d=devCurrent();if(!d)return;copyText(location.origin+location.pathname+'?device='+encodeURIComponent(d.token));}
 function copyText(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>showToast('Link copied')).catch(()=>showToast(t));}
 // Alerts of this screen's device: per airline, per goal. false when the device does not want it.
 function deviceAlertWanted(ev){
@@ -380,7 +380,7 @@ async function exportExcel(){
       ['Times HH:MM. Days: 1 to 7 (1 = Monday) or daily. Empty arrival / departure: filled by the API. Empty sealing / truck: computed by the rules.'],
       ['Columns marked (info) are for reading only: they are not imported.'],
       ['To stop a flight, write no in Active (deleting the line does not delete the flight).']]),'How to use');
-    X.writeFile(wb,'OpsOnTime_flights_'+st.unit+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
+    X.writeFile(wb,'OpsOnTime_flights_'+unitName(st.unit).replace(/[^A-Za-z0-9]+/g,'_')+'_'+new Date().toISOString().slice(0,10)+'.xlsx');
   }catch(e){showToast('Export failed: '+(e.message||e));}
 }
 async function importExcel(input){
@@ -412,7 +412,7 @@ async function importExcel(input){
     importPlan={plan,file:file.name};
     const upd=plan.filter(p=>p.old).length;
     const chg=p=>Object.entries(p.values).map(([k,x])=>{const lbl=(XL_COLS.find(c=>c[0]===k)||[k,k])[1].replace(/ \(.*\)$/,'');return p.old?lbl+': '+((p.old.raw||{})[k]||'empty')+' → '+(x||'empty'):lbl+': '+x;}).join(' · ');
-    box.innerHTML=`<div class="ff-title">Import ${esc(file.name)} → ${esc(st.unit)}</div>
+    box.innerHTML=`<div class="ff-title">Import ${esc(file.name)} → ${esc(unitName(st.unit))}</div>
       <div><b>${plan.length-upd} new</b> · <b>${upd} changed</b>${errors.length?' · <span class="hl-error">'+errors.length+' lines with an error (not imported)</span>':''}${!plan.length&&!errors.length?' · nothing changed':''}</div>
       ${errors.length?`<div class="imp-err">${errors.slice(0,30).map(esc).join('<br>')}</div>`:''}
       ${plan.length?`<div class="cfg-table-wrap" style="max-height:260px;margin-top:8px"><table class="cfg-table"><tr><th>Line</th><th></th><th>Flight</th><th>Changes</th></tr>${plan.map(p=>`<tr><td>${p.line}</td><td>${p.old?'change':'<b>new</b>'}</td><td>${esc(p.flight)}</td><td class="wrap">${esc(chg(p))}</td></tr>`).join('')}</table></div>`:''}
@@ -422,6 +422,13 @@ async function importExcel(input){
 async function applyImport(){
   if(!importPlan||!importPlan.plan.length)return;
   const st=AngaData.get(),p=importPlan;
-  const ok=await sheetEdit({tab:st.unit,action:'saveRows',rows:p.plan.map(x=>({match:x.match,values:x.values}))},p.plan.length+' flights imported in '+st.unit);
+  const ok=await sheetEdit({tab:st.unit,action:'saveRows',rows:p.plan.map(x=>({match:x.match,values:x.values}))},p.plan.length+' flights imported in '+unitName(st.unit));
   if(ok){importPlan=null;document.getElementById('cfg-import').style.display='none';}
+}
+
+// Site shown on every screen: ACTIVE_UNITS in the RULES tab. All screens follow it at their next refresh.
+async function chooseUnit(u){
+  const cur=AngaData.get().unit;if(!u||u===cur)return;
+  const ok=await sheetEdit({tab:'RULES',action:'setKv',name:'ACTIVE_UNITS',value:u},'Site: '+unitName(u)+' · every screen switches');
+  if(!ok){const s=document.getElementById('cfg-unit-sel');if(s)s.value=cur;}
 }

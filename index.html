@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Ops On Time">
 <meta name="theme-color" content="#13161e">
 <meta property="og:title" content="Ops On Time">
-<meta property="og:image" content="https://gus02322.github.io/JNB-Dashboard/assets/icon-512.png">
+<meta property="og:image" content="https://app.opsontime.com/assets/icon-512.png">
 <meta property="og:description" content="Live catering operations, on one screen.">
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -1031,7 +1031,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
   <div class="csec wide" data-stab="system"><h2>Editing from the app</h2><p class="sys-help">Changes made in Settings are written to the Sheet through the relay. They need the edit password set in the relay.</p><div class="biz-head"><span class="biz-note">Edit password = EDIT_KEY of the relay (Apps Script, Script properties). Kept for this browser session only.</span></div>
     <div class="biz-head"><input id="cfg-edit-key" type="password" autocomplete="off" placeholder="Edit password"><button class="cfg-link" onclick="setEditKey(document.getElementById('cfg-edit-key').value);showToast('Edit password set')">Set</button></div></div>
   <div class="csec wide" data-stab="system" id="cfg-rules-sec"><h2>Other settings (read only: API, system)</h2><p class="sys-help">Technical settings of the RULES tab: data sources, live tracking, time zone. They are changed in the Sheet by the administrator, not here.</p><div id="cfg-rules"></div></div>
-  <div class="csec wide" data-stab="system" id="cfg-unit-sec"><h2>Unit</h2><p class="sys-help">The site shown on this screen (one tab of the Sheet per site), its airport and time zone. The links open another site.</p><div id="cfg-unit"></div></div>
+  <div class="csec wide" data-stab="system" id="cfg-unit-sec"><h2>Site</h2><p class="sys-help">The site shown on all screens, its airport and time zone. Changing it switches every screen at its next refresh.</p><div id="cfg-unit"></div></div>
   <div class="csec" data-stab="system" id="cfg-sync-sec"><h2>Sync and tracking</h2><p class="sys-help">When the flight list was last read from the Sheet, the state of live tracking (API ADSB), and the use of the flight data service (API ADB) (read only on request, to save credits). Refresh now reads the Sheet again.</p><div id="cfg-sync"></div></div>
   <div class="csec" data-stab="system" id="cfg-health-sec"><h2>Data health</h2><p class="sys-help">Checks of the flight list: missing or unreadable times, duplicates, and Sheet times that differ from the rules. Error = row ignored; warning = shown but to check; check = differs from the rule; info = for information.</p><div id="cfg-health"></div></div>
   <div class="csec" data-stab="system" id="cfg-stats-sec"><h2>Flights per day</h2><p class="sys-help">Number of flights and events (arrival, departure, sealing, truck) for each day of the week.</p><div id="cfg-stats"></div></div>
@@ -2047,11 +2047,15 @@ function demoInject(){
   }
   flights=flights.filter(f=>!f.demo).concat(demoFlight);
 }
+// Display name of a unit (UNIT_NAMES in RULES, e.g. "CLIENT_1=Toronto; JNB=Johannesburg"): the Sheet tab
+// name (JNB, CLIENT_1) is never shown on screen.
+function unitNames(){const m={};String(AngaData.setting('UNIT_NAMES','')).split(/[;,]/).forEach(p=>{const i=p.indexOf('=');if(i>0)m[p.slice(0,i).trim().toUpperCase()]=p.slice(i+1).trim();});return m;}
+function unitName(u){const n=unitNames()[String(u||'').toUpperCase()];if(n)return n;const st=AngaData.get();return u===st.unit?(AngaData.setting('UNIT_LABEL','')||AngaData.setting('AIRPORT_IATA','')||u):u;}
 function applyDataState(st){
   AngaRules.clock.setZone(AngaData.setting('TIMEZONE',''));
   flights=st.flights;
-  document.title=CFG.PRODUCT_NAME+' · '+st.unit;
-  const ln=document.getElementById('logo-name');if(ln)ln.textContent=CFG.PRODUCT_NAME+(st.unit!==CFG.DEFAULT_UNIT?' · '+st.unit:'');
+  document.title=CFG.PRODUCT_NAME+' · '+unitName(st.unit);
+  const ln=document.getElementById('logo-name');if(ln)ln.textContent=CFG.PRODUCT_NAME;
   const cv=document.getElementById('config-view');if(cv&&cv.classList.contains('active'))renderUnitPanels();
   demoInject();
   airlines=st.airlines;
@@ -2065,13 +2069,13 @@ function applyDataState(st){
 function fetchGSheet(){
   setSyncStatus('loading','Syncing...');
   return AngaData.refresh().then(function(st){
-    if(st.switchTo){showToast('Active unit changed in the Sheet: '+st.switchTo);setTimeout(()=>location.reload(),1500);return;}
+    if(st.switchTo){showToast('Site changed: '+unitName(st.switchTo));setTimeout(()=>location.reload(),1500);return;}
     applyDataState(st);
     const t=st.tabs.flights,detail=syncDetail(st);
     if(t.source==='sheet'){
       const now=nowDate(),pad=v=>String(v).padStart(2,'0');
       setSyncStatus('ok',pad(now.getHours())+':'+pad(now.getMinutes())+' ✓ '+flights.length+'f',detail);
-      if(!fetchGSheet.done)showToast('✓ '+flights.length+' flights loaded · '+st.unit);fetchGSheet.done=true;
+      if(!fetchGSheet.done)showToast('✓ '+flights.length+' flights loaded · '+unitName(st.unit));fetchGSheet.done=true;
     } else setSyncStatus('error',t.error==='parse'?'Parse error':'Sync failed',detail);
     refreshCurrentView();
   }).catch(function(){setSyncStatus('error','Sync failed');});
@@ -2570,12 +2574,13 @@ function renderUnitPanels(){
   if(!document.getElementById('cfg-unit'))return;
   const st=AngaData.get(),g=(k,d)=>AngaData.setting(k,d),pad=v=>String(v).padStart(2,'0');
   const fmtAt=at=>{if(!at)return'never';const d=new Date(at+AngaRules.clock.shiftMs(at));return pad(d.getHours())+':'+pad(d.getMinutes())+' ('+Math.round((Date.now()-at)/60000)+' min ago)';};
-  const units=String(g('UNITS',st.unit)).split(/[,;\s]+/).filter(Boolean);
+  const named=Object.keys(unitNames()),units=[...new Set([st.unit].concat(named.length?named:String(g('UNITS','')).split(/[,;\s]+/)).map(u=>String(u).trim().toUpperCase()).filter(Boolean))];
   const link=AngaData.sheetUrl();
-  document.getElementById('cfg-unit').innerHTML=`<dl class="cfg-kv"><dt>Active unit</dt><dd>${esc(st.unit)} ${g('UNIT_LABEL','')?'· '+esc(g('UNIT_LABEL','')):''}</dd>
+  const opts=units.map(u=>`<option value="${esc(u)}"${u===st.unit?' selected':''}>${esc(unitName(u))}</option>`).join('');
+  document.getElementById('cfg-unit').innerHTML=`<dl class="cfg-kv"><dt>Site</dt><dd><select id="cfg-unit-sel" onchange="chooseUnit(this.value)">${opts}</select></dd>
     <dt>Airport</dt><dd>${esc(g('AIRPORT_ICAO','-'))} · ${esc(g('AIRPORT_LAT','-'))}, ${esc(g('AIRPORT_LON','-'))}</dd>
     <dt>Time zone</dt><dd>${esc(g('TIMEZONE','browser'))}${AngaRules.clock.zone?'':' (browser time used)'}</dd></dl>
-    <div class="cfg-units" style="margin-top:8px">${units.map(u=>`<a class="cfg-link${u===st.unit?' on':''}" href="?unit=${encodeURIComponent(u)}">${esc(u)}</a>`).join('')}${link?`<a class="cfg-link" href="${esc(link)}" target="_blank" rel="noopener">Open the Sheet ↗</a>`:''}</div>`;
+    ${link?`<div class="cfg-units" style="margin-top:8px"><a class="cfg-link" href="${esc(link)}" target="_blank" rel="noopener">Open the Sheet ↗</a></div>`:''}`;
   const ls=liveOn()?AngaLive.status():null;
   const tabs=Object.values(st.tabs).map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.source)}${t.via?' ('+esc(t.via)+')':''}</td><td>${esc(t.error||'')}</td></tr>`).join('');
   const cnt=k=>st.flightRows.filter(f=>f.status===k).length;
