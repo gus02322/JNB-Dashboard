@@ -1794,7 +1794,8 @@ function showAlertModal(ev,minsLeft,badgeText){
 function dismissAlert(){document.getElementById('alert-modal').classList.remove('show');clearTimeout(_alertDismissTimer);}
 
 function checkAlerts(){
-  if(!alertSettings.on||!isToday(viewDate))return;
+  // No alert from a tab or window that is not on screen (another tab, minimised app window): it would ring unseen.
+  if(!alertSettings.on||!isToday(viewDate)||document.hidden)return;
   const nm=nowMins(),warn=alertSettings.min,evs=todayEvents();
   for(const ev of evs){
     // Goals and airlines chosen in Settings > Alerts (default: Sealing and Truck Dep, every airline)
