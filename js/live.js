@@ -290,13 +290,13 @@
         aircraftChange: a.aircraftChange, aircraft: a.aircraft, reg: a.reg, hex: a.hex, gate: a.gate, terminal: a.terminal, origin: a.origin, dest: a.dest,
         match: { eta: RU.schedMatch(C.t2m(f.eta), a.arr.sched), etd: RU.schedMatch(C.t2m(f.etd), a.dep.sched) },
       };
-      const why = (k, s0) => 'AeroDataBox ' + k + (s0 ? ' (' + s0 + ')' : '') + ', read ' + al.at;
+      const why = (k, s0) => 'live ' + k + (s0 ? ' (' + s0 + ')' : '') + ', read ' + al.at;
       if (al.eta !== undefined && al.eta !== prev.eta) addLog({ flight: f.flight, field: 'ETA', old: f.eta, new: C.m2t(al.eta), reason: why(al.etaKind, al.etaStatus) });
       if (al.etd !== undefined && al.etd !== prev.etd) addLog({ flight: f.flightOut || f.flight, field: 'ETD', old: f.etd, new: C.m2t(al.etd), reason: why(al.etdKind, al.etdStatus) });
       if (al.cancelled && !prev.cancelled) addLog({ flight: f.flight, field: 'Flight', old: f.etd, new: al.diverted ? 'DIVERTED' : 'CANCELLED', reason: why('status', al.etdStatus || al.etaStatus) });
       if (al.aircraftChange && !st.acAlerted) {
         st.acAlerted = true;
-        addLog({ flight: f.flight, field: 'Aircraft', old: al.aircraftChange.from, new: al.aircraftChange.to, reason: 'AeroDataBox: aircraft change, check the galley configuration' });
+        addLog({ flight: f.flight, field: 'Aircraft', old: al.aircraftChange.from, new: al.aircraftChange.to, reason: 'aircraft change, check the galley configuration' });
         tightQueue.push({ flight: f.flight, airline: f.airline, type: 'aircraft', lbl: 'Aircraft change', time: f.etd || f.eta || '', minsLeft: null,
           badge: 'Aircraft change: ' + al.aircraftChange.from + ' to ' + al.aircraftChange.to });
       }
@@ -305,11 +305,11 @@
       if (al.landed !== undefined && st.landedAt !== al.landed) {
         st.landedAt = st.eta = al.landed; st.confidence = 'landed'; st.airborneSeen = true; st.landedBy = 'adb';
         if (st.seenAt === undefined) st.seenAt = Date.now();
-        addLog({ flight: f.flight, field: 'ETA', old: f.eta, new: C.m2t(al.landed), reason: 'landing reported by AeroDataBox' });
+        addLog({ flight: f.flight, field: 'ETA', old: f.eta, new: C.m2t(al.landed), reason: 'landing seen live' });
       }
       if (al.departed !== undefined && st.departedAt !== al.departed) {
         st.departedAt = al.departed; st.depEstimated = false; st.depBy = 'adb';
-        addLog({ flight: f.flightOut || f.flight, field: 'ETD', old: f.etd, new: C.m2t(al.departed), reason: 'take-off reported by AeroDataBox' });
+        addLog({ flight: f.flightOut || f.flight, field: 'ETD', old: f.etd, new: C.m2t(al.departed), reason: 'take-off seen live' });
       }
     });
   }
@@ -344,7 +344,7 @@
     }
     const prev = st.applied || { etd: plan.etd, seal: plan.seal, truck: plan.truck };
     const next = {};
-    const reason = (src === 'airline' ? 'AeroDataBox ETA ' : src === 'landed' ? 'landed ' : 'live ETA ') + C.m2t(eta) + (res.reason ? ' (' + res.reason + ')' : '');
+    const reason = (src === 'airline' ? 'live ETA ' : src === 'landed' ? 'landed ' : 'live ETA ') + C.m2t(eta) + (res.reason ? ' (' + res.reason + ')' : '');
     [['etd', 'ETD'], ['seal', 'Sealing'], ['truck', 'Truck Dep']].forEach(([k, label]) => {
       // A Sealing or Truck already past is done: a late live estimate never moves it afterwards.
       const r = k !== 'etd' && prev[k] !== null && prev[k] < nm ? { value: prev[k], changed: false } : C.applyWithThreshold(prev[k], res[k], p.threshold);

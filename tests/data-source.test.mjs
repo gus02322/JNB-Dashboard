@@ -167,10 +167,10 @@ test('AeroDataBox live columns: kept per row, "No matching hours" in Data health
   const r = b.rows.find(x => x.flight === 'ZZ101');
   assert.deepEqual([r.adb.date, r.adb.arrRevised, r.adb.depStatus, r.adb.checkedAt], ['2026-10-06', '2026-10-06 06:40', 'Expected', '2026-10-06 04:00']);
   assert.equal(r.eta, '06:10'); // the Sheet time stays the plan
-  assert.ok(b.health.some(h => h.msg === 'No matching: theoretical ETD changed: 22:30 (Sheet 21:55, AeroDataBox 2026-10-06)'));
+  assert.ok(b.health.some(h => h.msg === 'No matching: theoretical ETD changed: 22:30 (Sheet 21:55, API ADB 2026-10-06)'));
   const msgs = b.health.filter(h => /No matching hours/.test(h.msg));
   assert.equal(msgs.length, 1);
-  assert.match(msgs[0].msg, /^No matching hours: Sheet ETA 07:00, AeroDataBox 07:15 \(2026-10-06\)$/);
+  assert.match(msgs[0].msg, /^No matching hours: Sheet ETA 07:00, API ADB 07:15 \(2026-10-06\)$/);
   assert.equal(b.rows.find(x => x.flight === 'ZZ109').adb.depSched, '2026-10-06 09:00');
 });
 

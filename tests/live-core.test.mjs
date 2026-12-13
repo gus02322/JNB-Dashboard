@@ -101,7 +101,7 @@ test('map fraction and arrival status', () => {
   assert.equal(C.arrivalStatus(700, 600, null, 5).text, 'ETA in 1h 40m');
   assert.equal(C.arrivalStatus(700, 697, null, 5).text, 'Due now');
   assert.equal(C.arrivalStatus(700, 720, null, 5).text, 'Scheduled time passed, no live confirmation');
-  assert.equal(C.arrivalStatus(700, 720, 712, 5).text, 'Landed 11:52 (detected)');
+  assert.equal(C.arrivalStatus(700, 720, 712, 5).text, 'Landed 11:52 (live)');
 });
 
 test('median ignores non numbers, schedule estimate only inside the flight', () => {
@@ -125,4 +125,22 @@ test('theoretical position: great circle at cruise speed, never before the theor
   assert.ok(mid.lon > 0 && mid.lon < 10);
   assert.equal(C.theoreticalPosition(origin, airport, eta, eta - 5, p).state, 'arriving');
   assert.equal(C.theoreticalPosition(null, airport, eta, eta, p), null);
+});
+
+test('routeProgress: ET848 JNB to ADD, km flown and to go, plane placed on the route', () => {
+  const jnb = { lat: -26.1392, lon: 28.2460 }, add = { lat: 8.9779, lon: 38.7993 };
+  // A point about 915 km before Addis Ababa on the route
+  const p = C.routeProgress(jnb, add, { lat: 0.9, lon: 36.4, gs: 0, ageMin: 0 });
+  assert.ok(p.totalKm > 4000 && p.totalKm < 4100, 'route about 4,060 km');
+  assert.ok(Math.abs(p.leftKm - 935) < 60, 'about 935 km to go, got ' + Math.round(p.leftKm));
+  assert.ok(p.frac > 0.7 && p.frac < 0.85, 'about three quarters done');
+});
+
+test('routeProgress: an old position is moved forward at its speed, never past the destination', () => {
+  const a = { lat: 0, lon: 0 }, b = { lat: 0, lon: 10 };
+  const fresh = C.routeProgress(a, b, { lat: 0, lon: 5, gs: 480, ageMin: 0 });
+  const old = C.routeProgress(a, b, { lat: 0, lon: 5, gs: 480, ageMin: 30 });
+  assert.ok(Math.abs((fresh.leftKm - old.leftKm) - 480 * 1.852 / 2) < 1, '30 min at 480 kt');
+  const way = C.routeProgress(a, b, { lat: 0, lon: 9.9, gs: 480, ageMin: 120 });
+  assert.equal(way.leftKm, 0); assert.equal(way.frac, 1);
 });
