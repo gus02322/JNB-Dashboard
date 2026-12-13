@@ -196,10 +196,10 @@
 .fr-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; display: inline-block; animation: frpulse 1.4s infinite; }
 @keyframes frpulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
 
-.type-eta   .eb-type { color: #4dffb4; }
-.type-seal  .eb-type { color: #ffaa44; }
-.type-truck .eb-type { color: #ff6b6b; }
-.type-etd   .eb-type { color: #66aaff; }
+.type-eta   .eb-type, .type-eta .tlr-type { color: #4dffb4; }
+.type-seal  .eb-type, .type-seal .tlr-type { color: #ffaa44; }
+.type-truck .eb-type, .type-truck .tlr-type { color: #ff6b6b; }
+.type-etd   .eb-type, .type-etd .tlr-type { color: #66aaff; }
 
 /* RIGHT PANEL */
 #right-panel { width: 280px; min-width: 280px; background: var(--surface); border-left: 1px solid var(--border); padding: 16px 18px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 14px; transition: width 0.25s ease, min-width 0.25s ease, padding 0.25s ease; position: relative; }
@@ -894,6 +894,21 @@ body.saving { cursor: progress; }
 button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 .cfg-link { color: #8fd8ff; font-size: 12px; text-decoration: none; border: 1px solid #2f3746; border-radius: 6px; padding: 4px 8px; display: inline-block; margin: 2px 4px 2px 0; }
 .cfg-units a.on { border-color: #00d4ff; color: #00d4ff; }
+/* Timeline "List view": airport-board list */
+.tl-list-tog { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #e8ecf8; cursor: pointer; }
+.tl-list { padding: 4px 16px 40px 16px; }
+.tl-row { display: grid; grid-template-columns: calc(80px * var(--scale)) calc(170px * var(--scale)) calc(90px * var(--scale)) calc(120px * var(--scale)) 1fr; align-items: center; gap: 14px; min-height: calc(30px * var(--scale)); padding: 2px 12px; margin: 2px 0; border-left: 4px solid; border-radius: 6px; background: var(--block-bg); cursor: pointer; }
+.tl-row:hover { background: var(--surface2); }
+.tl-row.past { opacity: 0.45; }
+.tl-row.is-cancelled .tlr-flight { text-decoration: line-through; }
+.tlr-time { font-family: var(--font-mono); font-weight: 700; font-size: calc(15px * var(--scale)); color: #f2f4f8; white-space: nowrap; }
+.tlr-type { font-size: calc(11px * var(--scale)); font-weight: 600; white-space: nowrap; overflow: hidden; }
+.tlr-flight { font-family: var(--font-mono); font-weight: 700; font-size: calc(17px * var(--scale)); color: #f2f4f8; }
+.tlr-al { font-size: calc(12px * var(--scale)); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tlr-sub { font-size: calc(11px * var(--scale)); color: #8fd8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-hour-sep { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); padding: 10px 4px 2px; letter-spacing: 1px; }
+.tl-now-sep { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--now-line); letter-spacing: 1px; }
+.tl-now-sep::after { content: ''; flex: 1; height: 2px; background: var(--now-line); box-shadow: 0 0 8px var(--now-line); }
 </style>
 </head>
 <body>
@@ -993,6 +1008,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
         <label class="cfg-fchk cfg-fchk-truck active" id="cfg-fchk-truck"><input type="checkbox" checked onchange="toggleFilter('truck',this.checked)"><span>● Truck Dep</span></label>
       </div>
       <div class="haul-row"><select class="haul-sel" onchange="setHaul(this.value)" title="Long haul = flight time of LONG_HAUL_MIN or more"><option value="all">All flights</option><option value="long">Long haul</option><option value="short">Short haul</option></select></div>
+      <label class="tl-list-tog"><input type="checkbox" class="tlmode-chk" onchange="setTlMode(this.checked?'list':'cards')"><span>List view</span></label>
     </div>
     <input type="file" id="file-import" accept=".json" onchange="importData(this)" style="display:none">
   </div>
@@ -1079,6 +1095,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
         <label class="dr-fchk dr-fchk-truck active" id="dr-fchk-truck"><input type="checkbox" checked onchange="toggleFilter('truck',this.checked)"><span>● Truck Dep</span></label>
       </div>
       <div class="haul-row"><select class="haul-sel" onchange="setHaul(this.value)" title="Long haul = flight time of LONG_HAUL_MIN or more"><option value="all">All flights</option><option value="long">Long haul</option><option value="short">Short haul</option></select></div>
+      <label class="tl-list-tog"><input type="checkbox" class="tlmode-chk" onchange="setTlMode(this.checked?'list':'cards')"><span>List view</span></label>
     </div>
     <div class="dr-section">
       <div class="dr-section-title">🔔 Alerts (Seal &amp; Truck)</div>
@@ -1257,7 +1274,7 @@ function loadData(){
   airlines=[];flights=[]; // filled by the data source
   const d=localStorage.getItem('cop_display');if(d)ds={...ds,...JSON.parse(d)};
   const fi=localStorage.getItem('cop_filters');if(fi)activeFilters={...activeFilters,...JSON.parse(fi)};
-  setTimeout(()=>document.querySelectorAll('.haul-sel').forEach(el=>{el.value=activeFilters.haul||'all';}),0);
+  setTimeout(()=>{document.querySelectorAll('.haul-sel').forEach(el=>{el.value=activeFilters.haul||'all';});document.querySelectorAll('.tlmode-chk').forEach(el=>{el.checked=tlMode()==='list';});},0);
 }
 function saveData(){
   // flights and airlines not saved here: the data source owns them
@@ -1447,6 +1464,8 @@ function evLabel(ev){
   return ev.lbl;
 }
 
+// Small airliner seen from above, nose pointing right (rotated along the route on the map).
+const PLANE_PATH='M12 0 Q12 -1.6 9.5 -1.6 L3 -1.6 L-3 -10 L-5.6 -10 L-1.8 -1.6 L-7.2 -1.6 L-9.6 -4.8 L-11.4 -4.8 L-10 0 L-11.4 4.8 L-9.6 4.8 L-7.2 1.6 L-1.8 1.6 L-5.6 10 L-3 10 L3 1.6 L9.5 1.6 Q12 1.6 12 0 Z';
 /* EXTERNAL FLIGHT PAGE */
 function getIcaoCode(flight){
   const code=flight.replace(/\s+/g,'').toUpperCase();
@@ -1484,7 +1503,13 @@ function buildTimeline(){
   updateStatus(evs);updateProg(evs);updateLeg();
 }
 
+// Timeline layout (side panel "List view"): cards (default) or list (airport board).
+function tlMode(){return ds.tlMode==='list'?'list':'cards';}
+function setTlMode(v){ds.tlMode=v;document.querySelectorAll('.tlmode-chk').forEach(el=>{el.checked=tlMode()==='list';});saveData();const ti=document.getElementById('tl-inner');if(ti)ti.innerHTML='';buildTimeline();setTimeout(scrollToNow,50);}
 function buildTimelineDesktop(inner,evs,nm){
+  const mode=tlMode();
+  inner.classList.toggle('tl-list',mode==='list');
+  if(mode==='list')return buildTimelineList(inner,evs,nm);
   const pxpm=pxPerMin(),bh=ds.blockH*uiScale(),total=24*60*pxpm;
   inner.style.height=total+'px';inner.style.position='relative';
   for(let h=0;h<24;h++){
@@ -1523,6 +1548,27 @@ function buildTimelineDesktop(inner,evs,nm){
     inner.appendChild(b);
   }
   inner.style.minWidth='unset'; inner.style.width='100%';
+}
+
+// Airport-board list: one row per event, hour separators, a NOW line.
+function buildTimelineList(inner,evs,nm){
+  inner.style.height='auto';inner.style.position='relative';inner.style.minWidth='unset';inner.style.width='100%';
+  let nowInserted=false,lastHour=-1;
+  const now=()=>{const d=document.createElement('div');d.className='tl-now-sep';d.textContent='NOW · '+fmtMins(nm);inner.appendChild(d);};
+  for(const ev of evs){
+    const mins=t2m(ev.time);if(mins<0)continue;
+    const isPast=nm>=0&&mins<nm;
+    if(nm>=0&&!nowInserted&&!isPast){nowInserted=true;now();}
+    const hour=Math.floor(mins/60);
+    if(hour!==lastHour){lastHour=hour;const sep=document.createElement('div');sep.className='tl-hour-sep';sep.textContent=String(hour).padStart(2,'0')+':00';inner.appendChild(sep);}
+    const r=document.createElement('div');
+    r.className=`tl-row ${ev.tc}${isPast?' past':''}${ev.cancelled?' is-cancelled':''}`;r.dataset.key=ev.key;r.dataset.t=ev.time+(ev.cancelled?'x':'');
+    r.style.borderLeftColor=getColor(ev.airline);
+    r.innerHTML=`<span class="tlr-time">${evTimeHtml(ev)}</span><span class="tlr-type">${evLabel(ev)}</span><span class="tlr-flight">${ev.flight}</span><span class="tlr-al">${ev.airline}</span><span class="tlr-sub">${ev.sub||''}</span>`;
+    r.addEventListener('click',()=>openFlightSheet(ev.flightId));
+    inner.appendChild(r);
+  }
+  if(nm>=0&&!nowInserted)now();
 }
 
 function buildTimelineMobile(inner,evs,nm){
@@ -2250,6 +2296,7 @@ function togglePanel(){const collapsed=!document.getElementById('right-panel').c
 function scrollToNow(){
   if(!isToday(viewDate))return;
   if(isMobile()){const s=document.getElementById('tl-scroll');const nowEl=s.querySelector('.mob-now-sep');if(nowEl)nowEl.scrollIntoView({behavior:'smooth',block:'center'});}
+  else if(tlMode()==='list'){const s=document.getElementById('tl-scroll'),n=s&&s.querySelector('.tl-now-sep');if(n)s.scrollTop=Math.max(0,n.offsetTop-160);}
   else{const s=document.getElementById('tl-scroll');if(s)s.scrollTop=Math.max(0,nowMins()*pxPerMin()-220);}
 }
 
@@ -2309,7 +2356,7 @@ function renderFlightView(){
   const nearU=u=>Math.min(uRing,clampU(u));
   const icon=(u,style)=>{const a=q(u),b=q(Math.min(1,u+0.01)),ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
     const path=style==='solid'?'fill="#eef0fa" stroke="#00d4ff" stroke-width="1"':style==='est'?'fill="none" stroke="#9fb4c8" stroke-width="1.6" stroke-dasharray="2.5 2"':style==='theor'?'fill="#2a303b" stroke="#aab3c5" stroke-width="1.6" stroke-dasharray="2.5 2"':'fill="none" stroke="#5f6878" stroke-width="1.4" stroke-dasharray="2 2"';
-    return`<g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="M10 0 L-6 -7 L-3 0 L-6 7 Z" ${path}/></g>`;};
+    return`<g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" ${path}/></g>`;};
   const trail=(u,color,w,op)=>{const pts=[];for(let i=0;i<=40;i++)pts.push(q(u*i/40).map(v=>v.toFixed(1)).join(','));return`<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" opacity="${op||1}"/>`;};
   let posTxt='Waiting for a live position: the aircraft is not in live coverage yet',waiting=true,svg='';
   const fl=(alt)=>typeof alt==='number'?' · FL'+String(Math.round(alt/100)).padStart(3,'0'):'';
@@ -2326,10 +2373,10 @@ function renderFlightView(){
     else{u=nearU(C.mapFraction(L.out.dist*KM,maxKm));km=`${fmtKm(L.out.dist*KM)} from ${esc(hub)}`;}
     const pts=[];for(let i=0;i<=40;i++)pts.push(q(u+(1-u)*i/40).map(v=>v.toFixed(1)).join(','));
     const a=q(u),b=q(Math.max(0,u-0.01)),ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
-    svg=`<polyline points="${pts.join(' ')}" fill="none" stroke="#66aaff" stroke-width="2.5" stroke-linecap="round"/><g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="M10 0 L-6 -7 L-3 0 L-6 7 Z" ${stale?'fill="none" stroke="#9fb4c8" stroke-width="1.6" stroke-dasharray="2.5 2"':'fill="#eef0fa" stroke="#66aaff" stroke-width="1"'}/></g>`+endLbl(dest?dest.iata||dest.icao:(f.adb&&f.adb.dest)||'');
+    svg=`<polyline points="${pts.join(' ')}" fill="none" stroke="#66aaff" stroke-width="2.5" stroke-linecap="round"/><g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" ${stale?'fill="none" stroke="#9fb4c8" stroke-width="1.6" stroke-dasharray="2.5 2"':'fill="#eef0fa" stroke="#66aaff" stroke-width="1"'}/></g>`+endLbl(dest?dest.iata||dest.icao:(f.adb&&f.adb.dest)||'');
     posTxt=`${stale?'Live · estimated · ':''}In flight${dest?' to '+esc(dest.iata||dest.icao):''} · ${km} · ${Math.round(L.out.gs||0)} kt${fl(L.out.alt)} · took off ${m2t(L.departedAt)}`;}
   else if(departed){waiting=false;posTxt='Took off '+m2t(L.departedAt)+' (live)';}
-  else if(level==='landed'){waiting=false;svg=trail(1,'#00d4ff',2.5)+`<g transform="translate(${P2[0]},${P2[1]-22})"><path d="M10 0 L-6 -7 L-3 0 L-6 7 Z" fill="#4dffb4"/></g>`;posTxt='Landed '+m2t(L.landedAt)+' (live)';}
+  else if(level==='landed'){waiting=false;svg=trail(1,'#00d4ff',2.5)+`<g transform="translate(${P2[0]},${P2[1]-22})"><path d="${PLANE_PATH}" fill="#4dffb4"/></g>`;posTxt='Landed '+m2t(L.landedAt)+' (live)';}
   else if((level==='live'&&L.pos)||(level==='airline'&&L.adsb&&L.adsb.level==='live')){waiting=false;const P=level==='live'?L.pos:L.adsb.pos,km=P.dist*KM,org=apOf(f.originIcao);
     let u=nearU(C.mapFraction(km,maxKm)),kmTxt=`${fmtKm(km)} to go`;
     if(org&&Number.isFinite(P.lat)&&Number.isFinite(hubPt.lat)){const pr=C.routeProgress(org,hubPt,{lat:P.lat,lon:P.lon,gs:0,ageMin:0});u=nearU(pr.frac);kmTxt=`${fmtKm(pr.flownKm)} flown · ${fmtKm(km)} to go`;}
@@ -2343,7 +2390,7 @@ function renderFlightView(){
   else if(!liveOn())posTxt='Live tracking is off: scheduled times shown';
   else if(sc.eta===null)posTxt='Departure only: no inbound aircraft to track';
   else if(isToday(viewDate)&&sc.etd!==null&&nowMins()>sc.etd+30&&!(L&&L.airline)){waiting=false;posTxt='Departure scheduled at '+m2t(sc.etd)+': not seen by live tracking yet (no coverage on this route, or the relay trigger has not run). Check the flight tracker link below.';}
-  else if(isToday(viewDate)&&nowMins()>t.eta+30&&!(L&&L.airline)){waiting=false;svg=`<g transform="translate(${P2[0]},${P2[1]-22})" opacity="0.6"><path d="M10 0 L-6 -7 L-3 0 L-6 7 Z" fill="none" stroke="#5f6878" stroke-width="1.4" stroke-dasharray="2 2"/></g>`;posTxt='Arrival time passed: no live confirmation';}
+  else if(isToday(viewDate)&&nowMins()>t.eta+30&&!(L&&L.airline)){waiting=false;svg=`<g transform="translate(${P2[0]},${P2[1]-22})" opacity="0.6"><path d="${PLANE_PATH}" fill="none" stroke="#5f6878" stroke-width="1.4" stroke-dasharray="2 2"/></g>`;posTxt='Arrival time passed: no live confirmation';}
   else{
     // Theoretical position (SHOW_SCHEDULE_ESTIMATE): grey, hollow icon, always labelled, never shown as observed.
     const th=theoretical(f,t.eta);
@@ -2352,7 +2399,7 @@ function renderFlightView(){
     else if(th&&th.state==='arriving'){waiting=false;svg=trail(uRing,'#5f6878',1.6,0.8)+icon(uRing,'theor');posTxt=`Not seen yet · theoretically on final approach (scheduled ETA), not observed`;}
     else if(isToday(viewDate)&&sc.eta>nowMins()+AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))posTxt='Tracking starts '+fmtDur(AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))+' before the scheduled ETA';
   }
-  if(waiting)svg=`<g transform="translate(${P0[0]+14},${P0[1]-6}) rotate(-25)" opacity="0.45"><path d="M10 0 L-6 -7 L-3 0 L-6 7 Z" fill="none" stroke="#8a93a6" stroke-width="1.4"/></g>`;
+  if(waiting)svg=`<g transform="translate(${P0[0]+14},${P0[1]-6}) rotate(-25)" opacity="0.45"><path d="${PLANE_PATH}" fill="none" stroke="#8a93a6" stroke-width="1.4"/></g>`;
   const map=`<div class="fv-map"><svg viewBox="0 0 600 190" preserveAspectRatio="none">
     <path d="M${P0} Q${P1} ${P2}" fill="none" stroke="#3a4352" stroke-width="1.5" stroke-dasharray="4 5"/>
     <circle cx="${P0[0]}" cy="${P0[1]}" r="3" fill="#3a4352"/>
