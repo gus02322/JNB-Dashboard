@@ -129,7 +129,7 @@ function openFlightForm(id){
     else ctl=`<input id="ff-${k}" value="${esc(v)}" placeholder="${esc(hint||ph)}"${k==='AIRLINE'?' list="ff-airlines"':''}>`;
     return `<label><span>${esc(l)}</span>${ctl}${hint?`<em class="${/^From API/.test(hint)?'src-a':'src-r'}">${esc(hint)}</em>`:''}</label>`;
   };
-  box.innerHTML=`<div class="ff-title">${f?'Edit '+esc(f.flight)+(f.si?' (SI '+esc(f.si)+')':''):'New flight'} <span class="biz-note">Empty time = filled by the API (AeroDataBox) or the rule</span></div>
+  box.innerHTML=`<div class="ff-title">${f?'Edit '+esc(f.flight)+(f.si?' (SI '+esc(f.si)+')':''):'New flight'} <span class="biz-note">Empty time = filled by the API (ADB) or the rule</span></div>
     <datalist id="ff-airlines">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
     <div class="ff-grid">${FLIGHT_FIELDS.map(input).join('')}</div>
     <div class="ff-actions"><button class="btn-primary" onclick="saveFlightForm()">Save</button><button class="cfg-link" onclick="closeFlightForm()">Cancel</button></div>`;

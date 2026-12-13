@@ -149,6 +149,19 @@
     };
   }
 
+  // Progress of an aircraft on its route (from -> to): km flown, km to go, fraction done (0..1).
+  // pos: { lat, lon, gs (kt), ageMin }. A position older than a few minutes is moved forward at its
+  // ground speed (estimated), never past the destination.
+  function routeProgress(from, to, pos) {
+    const totalKm = haversineNm(from.lat, from.lon, to.lat, to.lon) * KM_PER_NM;
+    let leftKm = haversineNm(pos.lat, pos.lon, to.lat, to.lon) * KM_PER_NM;
+    const age = Math.max(0, pos.ageMin || 0);
+    if (age > 0 && pos.gs > 0) leftKm -= pos.gs * KM_PER_NM * age / 60;
+    leftKm = Math.max(0, Math.min(totalKm, leftKm));
+    const flownKm = Math.max(0, totalKm - leftKm);
+    return { totalKm, leftKm, flownKm, frac: totalKm > 0 ? flownKm / totalKm : 0 };
+  }
+
   // Position on the schematic map: 0 = far end of the arc, 1 = airport.
   function mapFraction(distKm, maxKm) {
     return 1 - Math.min(Math.max(distKm, 0), maxKm) / maxKm;
@@ -156,7 +169,7 @@
 
   // Arrival status line. Times in minutes of the operating day.
   function arrivalStatus(etaM, nowM, landedAtM, tolMin) {
-    if (landedAtM !== null && landedAtM !== undefined) return { kind: 'landed', text: 'Landed ' + m2t(landedAtM) + ' (detected)' };
+    if (landedAtM !== null && landedAtM !== undefined) return { kind: 'landed', text: 'Landed ' + m2t(landedAtM) + ' (live)' };
     if (etaM === null || etaM === undefined) return { kind: 'none', text: '' };
     if (nowM < etaM - tolMin) {
       const left = Math.round(etaM - nowM), h = Math.floor(left / 60), m = left % 60;
@@ -214,6 +227,6 @@
   return {
     DAY, t2m, m2t, round5, schedule, boxSlotFormula, boxSettings,
     haversineNm, bearingDeg, callsignCandidates, KM_PER_NM, gcInterpolate, arrivalLevel, confidenceFromAge,
-    deadReckon, mapFraction, arrivalStatus, median, scheduleEstimate, theoreticalPosition, cleanCallsign, liveEta, applyWithThreshold,
+    deadReckon, routeProgress, mapFraction, arrivalStatus, median, scheduleEstimate, theoreticalPosition, cleanCallsign, liveEta, applyWithThreshold,
   };
 });

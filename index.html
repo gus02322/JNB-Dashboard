@@ -905,7 +905,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div id="sync-dot" style="width:7px;height:7px;border-radius:50%;background:var(--text-muted);flex-shrink:0;transition:background 0.4s;"></div>
     <div id="sync-lbl" style="font-family:var(--font-mono);font-size:9px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;white-space:nowrap;transition:color 0.4s;">No sync</div>
   </div>
-  <div id="live-status" style="display:none" title="Live aircraft tracking (ADS-B)"><span class="live-dot"></span><span id="live-lbl">Live</span></div>
+  <div id="live-status" style="display:none" title="Live"><span class="live-dot"></span><span id="live-lbl">Live</span></div>
   <div id="date-picker-wrap">
     <span class="dp-lbl">View</span>
     <div id="date-nav-prev" onclick="shiftDate(-1)" title="Previous day">‹</div>
@@ -953,7 +953,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 <!-- TIMELINE VIEW -->
 <div id="timeline-view" class="view active">
   <div id="tl-scroll"><div id="tl-inner"></div></div>
-  <div id="legend" aria-label="Legend"><span class="st-chip st-live">Live</span><span class="st-chip st-estimated">Estimated</span><span class="st-chip st-scheduled">Scheduled</span><span class="st-chip st-delayed">Delayed</span><span class="st-chip st-cancelled">Cancelled</span><span><s class="old-t" style="margin:0">10:00</s> old time</span></div>
+  <div id="legend" aria-label="Legend"><span class="st-chip st-live">Live</span><span class="st-chip st-estimated">Live · estimated</span><span class="st-chip st-scheduled">Theoretical</span><span class="st-chip st-scheduled">Scheduled</span><span class="st-chip st-delayed">Delayed</span><span class="st-chip st-cancelled">Cancelled</span><span><s class="old-t" style="margin:0">10:00</s> old time</span></div>
   <div id="right-panel">
     <div id="panel-toggle" onclick="togglePanel()"><span id="panel-toggle-icon">◀</span></div>
     <div class="psec">
@@ -1032,7 +1032,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div class="biz-head"><input id="cfg-edit-key" type="password" autocomplete="off" placeholder="Edit password"><button class="cfg-link" onclick="setEditKey(document.getElementById('cfg-edit-key').value);showToast('Edit password set')">Set</button></div></div>
   <div class="csec wide" data-stab="system" id="cfg-rules-sec"><h2>Other settings (read only: API, system)</h2><p class="sys-help">Technical settings of the RULES tab: data sources, live tracking, time zone. They are changed in the Sheet by the administrator, not here.</p><div id="cfg-rules"></div></div>
   <div class="csec wide" data-stab="system" id="cfg-unit-sec"><h2>Unit</h2><p class="sys-help">The site shown on this screen (one tab of the Sheet per site), its airport and time zone. The links open another site.</p><div id="cfg-unit"></div></div>
-  <div class="csec" data-stab="system" id="cfg-sync-sec"><h2>Sync and tracking</h2><p class="sys-help">When the flight list was last read from the Sheet, the state of live aircraft tracking (ADS-B), and the use of the AeroDataBox flight data service (read only on request, to save credits). Refresh now reads the Sheet again.</p><div id="cfg-sync"></div></div>
+  <div class="csec" data-stab="system" id="cfg-sync-sec"><h2>Sync and tracking</h2><p class="sys-help">When the flight list was last read from the Sheet, the state of live tracking (API ADSB), and the use of the flight data service (API ADB) (read only on request, to save credits). Refresh now reads the Sheet again.</p><div id="cfg-sync"></div></div>
   <div class="csec" data-stab="system" id="cfg-health-sec"><h2>Data health</h2><p class="sys-help">Checks of the flight list: missing or unreadable times, duplicates, and Sheet times that differ from the rules. Error = row ignored; warning = shown but to check; check = differs from the rule; info = for information.</p><div id="cfg-health"></div></div>
   <div class="csec" data-stab="system" id="cfg-stats-sec"><h2>Flights per day</h2><p class="sys-help">Number of flights and events (arrival, departure, sealing, truck) for each day of the week.</p><div id="cfg-stats"></div></div>
 </div>
@@ -1053,7 +1053,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
   <div class="spill"><div class="lbl">Current</div><div class="val cur" id="mob-cur">-</div></div>
   <div class="spill"><div class="lbl">Next</div><div class="val nxt" id="mob-nxt">-</div></div>
   <div class="spill"><div class="lbl">Events</div><div class="val" id="mob-done">0</div></div>
-  <div id="mob-live" title="Live aircraft tracking (ADS-B)"><span class="live-dot"></span><span id="mob-live-lbl">Live</span></div>
+  <div id="mob-live" title="Live"><span class="live-dot"></span><span id="mob-live-lbl">Live</span></div>
   <div id="mob-sync-status" style="display:flex;flex-direction:column;justify-content:center;align-items:center;width:54px;min-width:54px;flex-shrink:0;border-left:1px solid var(--border);gap:2px;padding:0 4px;">
     <div id="mob-sync-dot" style="width:6px;height:6px;border-radius:50%;background:var(--text-muted);transition:background 0.4s;flex-shrink:0;"></div>
     <div id="mob-sync-lbl" style="font-family:var(--font-mono);font-size:7px;color:var(--text-muted);letter-spacing:0.5px;text-transform:uppercase;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden;max-width:48px;"></div>
@@ -1101,7 +1101,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     </div>
     <div class="dr-section">
       <div class="dr-section-title">More</div>
-      <div class="dr-credit" id="dr-credit" style="display:none">Données : adsb.lol</div>
+      
       <button class="dr-btn" id="dr-demo-btn" style="display:none" onclick="toggleDemo();closeDrawer()">Demo</button>
     </div>
   </div>
@@ -1194,7 +1194,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
   </div>
 </div>
 <div id="toast"></div>
-<div id="live-credit" style="display:none">Données : adsb.lol</div>
+
 <div id="live-log-overlay" onclick="if(event.target===this)closeLiveLog()">
   <div id="live-log-box">
     <div class="ll-head"><span>Live tracking log</span><span class="ll-close" onclick="closeLiveLog()">✕</span></div>
@@ -1349,7 +1349,7 @@ function depLate(f,L){
   if(since===null||since>etd+5||AngaLive.status().state!=='ok')return null;
   return late>=AngaData.setting('DEP_LATE_MIN',15)&&late<=180?late:null;
 }
-const STATUS_LBL={live:'Live',estimated:'Estimated',scheduled:'Scheduled',delayed:'Delayed',cancelled:'Cancelled'};
+const STATUS_LBL={live:'Live',estimated:'Live · estimated',scheduled:'Scheduled',delayed:'Delayed',cancelled:'Cancelled'};
 function todayEvents(){
   const day=viewDayOfWeek(),prevDay=ALLDAYS[(viewDate.getDay()+6)%7],evs=[],m2t=AngaLiveCore.m2t;
   for(const f of flights){
@@ -1400,9 +1400,9 @@ function arrivalEstimate(f,L,sc){
 function evTimeHtml(ev){
   if(ev.cancelled)return`<s class="old-t">${ev.sched}</s>`;
   if(ev.live==='airline'){const thr=AngaData.setting('RECALC_THRESHOLD_MIN',5),d=ev.delay;
-    return`<span class="al-tag" title="Airline time from AeroDataBox">AL</span>${ev.time}${ev.time!==ev.sched?` <s class="old-t">${ev.sched}</s>`:''}${d!==null&&d!==undefined&&Math.abs(d)>=thr?` <span class="dl-tag${d<0?' early':''}" title="Revised minus scheduled (AeroDataBox)">${d>0?'+':''}${d}</span>`:''}`;}
-  if(ev.live==='lost'||ev.live==='hist'||ev.live==='etdest')return`<span class="est-dot" title="Estimated, not observed"></span>≈${ev.time} <s class="old-t">${ev.sched}</s>`;
-  if(ev.live){const est=ev.live==='dep'||ev.live==='landed'?ev.time:'≈'+ev.time;return`<span class="live-dot" title="Live aircraft tracking (ADS-B)"></span>${est}${ev.time!==ev.sched?` <s class="old-t">${ev.sched}</s>`:''}`;}
+    return`<span class="live-dot" title="Live"></span>${ev.time}${ev.time!==ev.sched?` <s class="old-t">${ev.sched}</s>`:''}${d!==null&&d!==undefined&&Math.abs(d)>=thr?` <span class="dl-tag${d<0?' early':''}" title="Live time minus scheduled">${d>0?'+':''}${d}</span>`:''}`;}
+  if(ev.live==='lost'||ev.live==='hist'||ev.live==='etdest')return`<span class="est-dot" title="Live · estimated"></span>≈${ev.time} <s class="old-t">${ev.sched}</s>`;
+  if(ev.live){const est=ev.live==='dep'||ev.live==='landed'?ev.time:'≈'+ev.time;return`<span class="live-dot" title="Live"></span>${est}${ev.time!==ev.sched?` <s class="old-t">${ev.sched}</s>`:''}`;}
   if(ev.auto&&ev.time!==ev.sched)return`${ev.time} <s class="old-t">${ev.sched}</s>`;
   if(ev.nextDay)return`${ev.time} <span class="eb-sched" title="Departure of the previous day's flight">prev. day</span>`;
   return ev.time;
@@ -1410,16 +1410,16 @@ function evTimeHtml(ev){
 function evLabel(ev){
   if(ev.cancelled)return ev.lbl+' <span class="st-chip st-cancelled">Cancelled</span>';
   if(ev.live==='eta')return'ETA <span class="st-chip st-live">Live</span>';
-  if(ev.live==='landed')return'Landed <span class="st-chip st-live">'+(ev.by==='adb'?'Reported':'Detected')+'</span>';
-  if(ev.live==='lost')return'ETA <span class="st-chip st-estimated">Est. '+Math.round(ev.ageMin||0)+'m</span>';
-  if(ev.live==='hist')return'ETA <span class="st-chip st-estimated">History '+ev.histN+'d</span>';
+  if(ev.live==='landed')return'Landed <span class="st-chip st-live">Live</span>';
+  if(ev.live==='lost')return'ETA <span class="st-chip st-estimated" title="Seen live, last seen '+Math.round(ev.ageMin||0)+' min ago">Live · estimated</span>';
+  if(ev.live==='hist')return'ETA <span class="st-chip st-scheduled" title="Not seen live: typical deviation of the last '+ev.histN+' days">Theoretical</span>';
   if(ev.live==='etd')return'ETD <span class="st-chip st-live">Live</span>';
-  if(ev.live==='etdest')return'ETD <span class="st-chip st-estimated">Estimated</span>';
+  if(ev.live==='etdest')return'ETD <span class="st-chip st-estimated">Live · estimated</span>';
   const ac=ev.acChange?' <span class="st-chip st-delayed" title="Aircraft change: '+esc(ev.acChange.from)+' to '+esc(ev.acChange.to)+' (galley configuration)">Aircraft change</span>':'';
-  const pj=ev.type==='etd'&&ev.live==='airline'&&ev.time!==ev.sched?' <span class="st-chip st-delayed" title="The airline ETD (AeroDataBox) differs from the Sheet: theoretical ETD changed">Changed</span>':'';
-  if(ev.live==='dep')return'Departed <span class="st-chip st-live">'+(ev.by==='adb'?'Reported':'Live')+'</span>'+ac;
-  if(ev.live==='airline')return ev.lbl+(pj?'':' <span class="st-chip st-estimated" title="Airline time from AeroDataBox">Airline</span>')+ac+pj;
-  if(ev.late)return'ETD <span class="st-chip st-delayed" title="Live tracking has not seen this flight take off '+ev.late+' min after its departure time">Takeoff not seen · +'+ev.late+' min</span>';
+  const pj=ev.type==='etd'&&ev.live==='airline'&&ev.time!==ev.sched?' <span class="st-chip st-delayed" title="The live ETD differs from the Sheet: theoretical ETD changed">Changed</span>':'';
+  if(ev.live==='dep')return'Departed <span class="st-chip st-live">Live</span>'+ac;
+  if(ev.live==='airline')return ev.lbl+(pj?'':' <span class="st-chip st-live">Live</span>')+ac+pj;
+  if(ev.late)return'ETD <span class="st-chip st-delayed" title="Not seen taking off '+ev.late+' min after its departure time">Takeoff not seen · +'+ev.late+' min</span>';
   if(ev.type==='etd'&&ev.depGround)return'ETD <span class="st-chip st-scheduled">At the gate</span>'+ac+pj;
   if(ac||pj)return ev.lbl+ac+pj;
   if(ev.auto&&ev.time!==ev.sched)return ev.lbl+' <span class="auto-badge" title="Recalculated automatically from the ETA">Auto updated</span>';
@@ -2105,13 +2105,13 @@ function openFlightSheet(flightId){
   const CONF={far:'far from the airport',approach:'on approach',final:'final approach',landed:'landed'};
   function liveOf(key){
     if(!L)return null;
-    if(key==='eta'&&L.level==='landed')return{t:m2t(L.landedAt),label:L.landedBy==='adb'?'Landed (AeroDataBox)':'Landed (detected)',dot:true,note:''};
-    if(key==='eta'&&L.level==='lost')return{t:'≈'+m2t(L.eta),label:'Estimated ETA',dot:false,note:'estimated, not observed · last seen '+Math.round(L.ageMin)+' min ago'};
-    if(key==='eta'&&L.level==='live')return{t:'≈'+m2t(L.eta),label:'Live estimated ETA',dot:true,note:CONF[L.confidence]||''};
-    if(key==='eta'&&L.level==='airline')return{t:m2t(L.eta),label:'Airline ETA',dot:false,note:'AeroDataBox '+(L.airline.etaKind||'')+(L.airline.etaStatus?' · '+L.airline.etaStatus:'')+' · updated '+L.airline.at};
-    if(key==='etd'&&L.departedAt!==undefined)return{t:m2t(L.departedAt),label:L.depBy==='adb'?'Departed (AeroDataBox)':'Departed (live)',dot:true,note:''};
-    if(key==='etd'&&L.airline&&L.airline.etd!==undefined)return{t:m2t(L.airline.etd),label:'Airline ETD',dot:false,note:'AeroDataBox '+(L.airline.etdKind||'')+(L.airline.etdStatus?' · '+L.airline.etdStatus:'')+' · updated '+L.airline.at};
-    if(key==='etd'&&L.etd!==undefined)return{t:'≈'+m2t(L.etd),label:L.level==='lost'?'Estimated ETD':'Live estimated ETD',dot:L.level!=='lost',note:L.dayStop?'day stop, ETD kept':''};
+    if(key==='eta'&&L.level==='landed')return{t:m2t(L.landedAt),label:'Landed (live)',dot:true,note:''};
+    if(key==='eta'&&L.level==='lost')return{t:'≈'+m2t(L.eta),label:'Live · estimated ETA',dot:false,note:'last seen '+Math.round(L.ageMin)+' min ago'};
+    if(key==='eta'&&L.level==='live')return{t:'≈'+m2t(L.eta),label:'Live ETA',dot:true,note:CONF[L.confidence]||''};
+    if(key==='eta'&&L.level==='airline')return{t:m2t(L.eta),label:'Live ETA',dot:true,note:(L.airline.etaKind||'')+(L.airline.etaStatus?' · '+L.airline.etaStatus:'')+' · updated '+L.airline.at};
+    if(key==='etd'&&L.departedAt!==undefined)return{t:m2t(L.departedAt),label:'Departed (live)',dot:true,note:''};
+    if(key==='etd'&&L.airline&&L.airline.etd!==undefined)return{t:m2t(L.airline.etd),label:'Live ETD',dot:true,note:(L.airline.etdKind||'')+(L.airline.etdStatus?' · '+L.airline.etdStatus:'')+' · updated '+L.airline.at};
+    if(key==='etd'&&L.etd!==undefined)return{t:'≈'+m2t(L.etd),label:L.level==='lost'?'Live · estimated ETD':'Live ETD',dot:L.level!=='lost',note:L.dayStop?'day stop, ETD kept':''};
     if(key==='sealing'&&L.sealAuto)return{t:m2t(L.seal),label:'Sealing',auto:true,note:''};
     if(key==='truck'&&L.truckAuto)return{t:m2t(L.truck),label:'Truck Dep',auto:true,note:''};
     return null;
@@ -2266,12 +2266,12 @@ function renderFlightView(){
   const departed=!!(L&&L.departedAt!==undefined),inFlight=departed&&!!L.out;
   const fallback=status&&status.state!=='ok'&&liveOn()&&!f.demo&&!(L&&L.airline);
   const cx=!!(f.cancelled||(L&&L.cancelled)),simOn=!!(L&&L.simulated&&Number.isFinite(L.delay));
-  const pill=cx?'<span class="fv-pill cancelled">Cancelled</span>':simOn?'<span class="fv-pill sim">Demo · '+(L.delay>0?'delay +'+L.delay+' min':'early '+L.delay+' min')+'</span>':inFlight?'<span class="fv-pill live"><span class="live-dot"></span>Live · in flight</span>':departed?'<span class="fv-pill live">Departed</span>'
+  const pill=cx?'<span class="fv-pill cancelled">Cancelled</span>':simOn?'<span class="fv-pill sim">Demo · '+(L.delay>0?'delay +'+L.delay+' min':'early '+L.delay+' min')+'</span>':inFlight?(L.out.seenAt&&(Date.now()-L.out.seenAt)/60000>AngaData.setting('LIVE_STALE_MIN',10)?'<span class="fv-pill est">Live · estimated</span>':'<span class="fv-pill live"><span class="live-dot"></span>Live · in flight</span>'):departed?'<span class="fv-pill live">Departed · live</span>'
     :level==='live'?'<span class="fv-pill live"><span class="live-dot"></span>Live</span>'
-    :level==='lost'?'<span class="fv-pill est">Estimated</span>'
-    :level==='landed'?'<span class="fv-pill live">Landed ('+(L.landedBy==='adb'?'AeroDataBox':'detected')+')</span>'
-    :level==='airline'?(L.adsb&&L.adsb.level==='live'?'<span class="fv-pill live"><span class="live-dot"></span>Airline time · seen live</span>':'<span class="fv-pill est">Airline time</span>')
-    :fallback?'<span class="fv-pill fallback">Scheduled times</span>':theoretical(f,sc.eta)&&isToday(viewDate)&&sc.eta!==null&&nowMins()<sc.eta+30?'<span class="fv-pill est">Not seen yet · theoretical</span>':'<span class="fv-pill sched">Scheduled times</span>';
+    :level==='lost'?'<span class="fv-pill est">Live · estimated</span>'
+    :level==='landed'?'<span class="fv-pill live">Landed · live</span>'
+    :level==='airline'?'<span class="fv-pill live"><span class="live-dot"></span>Live</span>'
+    :fallback?'<span class="fv-pill fallback">Scheduled times</span>':theoretical(f,sc.eta)&&isToday(viewDate)&&sc.eta!==null&&nowMins()<sc.eta+30?'<span class="fv-pill est">Theoretical</span>':'<span class="fv-pill sched">Scheduled times</span>';
   const dir=sc.eta===null?'departure only':f.flightIn?'arrives as '+esc(f.flightIn)+', departs as '+esc(f.flight):'inbound';
   // schematic map: hub on the right; arrival placed by remaining distance (p = 1 - min(d, MAP_MAX_KM) / MAP_MAX_KM, or / route length for a theoretical position)
   const hub=AngaData.setting('AIRPORT_ICAO','')||'HUB';
@@ -2287,19 +2287,31 @@ function renderFlightView(){
   const trail=(u,color,w,op)=>{const pts=[];for(let i=0;i<=40;i++)pts.push(q(u*i/40).map(v=>v.toFixed(1)).join(','));return`<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" opacity="${op||1}"/>`;};
   let posTxt='Waiting for a live position: the aircraft is not in live coverage yet',waiting=true,svg='';
   const fl=(alt)=>typeof alt==='number'?' · FL'+String(Math.round(alt/100)).padStart(3,'0'):'';
-  if(inFlight){waiting=false;const u=1-Math.min(0.96,Math.max(0.04,L.out.dist/400));
+  // Airports of the route (Airports tab): progress on the route, km flown and km to go.
+  const apOf=code=>{const c=String(code||'').toUpperCase();return c?AngaData.get().airports.find(a=>a.icao===c||a.iata===c)||null:null;};
+  const hubPt={lat:AngaData.setting('AIRPORT_LAT',NaN),lon:AngaData.setting('AIRPORT_LON',NaN)};
+  const STALE=AngaData.setting('LIVE_STALE_MIN',10);
+  const endLbl=code=>code?`<text x="${P0[0]}" y="${P0[1]+18}" fill="#8a93a6" font-size="11" text-anchor="middle" font-family="Inter,sans-serif" letter-spacing="1">${esc(code)}</text>`:'';
+  if(inFlight){waiting=false;
+    const dest=apOf(f.adb&&f.adb.dest),ageMin=L.out.seenAt?(Date.now()-L.out.seenAt)/60000:0,stale=ageMin>STALE;
+    let u,km;
+    if(dest&&Number.isFinite(hubPt.lat)){const pr=C.routeProgress(hubPt,dest,{lat:L.out.lat,lon:L.out.lon,gs:L.out.gs,ageMin});u=Math.min(0.98,Math.max(0.02,1-pr.frac));
+      km=`${fmtKm(pr.flownKm)} flown · ${fmtKm(pr.leftKm)} to go`;}
+    else{u=nearU(C.mapFraction(L.out.dist*KM,maxKm));km=`${fmtKm(L.out.dist*KM)} from ${esc(hub)}`;}
     const pts=[];for(let i=0;i<=40;i++)pts.push(q(u+(1-u)*i/40).map(v=>v.toFixed(1)).join(','));
     const a=q(u),b=q(Math.max(0,u-0.01)),ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
-    svg=`<polyline points="${pts.join(' ')}" fill="none" stroke="#66aaff" stroke-width="2.5" stroke-linecap="round"/><g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="M10 0 L-6 -7 L-3 0 L-6 7 Z" fill="#eef0fa" stroke="#66aaff" stroke-width="1"/></g>`;
-    posTxt=`In flight · ${Math.round(L.out.dist)} nm from ${esc(hub)} · ${Math.round(L.out.gs||0)} kt${fl(L.out.alt)} · took off ${L.depEstimated?'about ':''}${m2t(L.departedAt)}`;}
-  else if(departed){waiting=false;posTxt='Took off '+(L.depEstimated?'about ':'')+m2t(L.departedAt)+(L.depBy==='adb'?' (AeroDataBox)':' (live), now out of live coverage');}
-  else if(level==='landed'){waiting=false;svg=trail(1,'#00d4ff',2.5)+`<g transform="translate(${P2[0]},${P2[1]-22})"><path d="M10 0 L-6 -7 L-3 0 L-6 7 Z" fill="#4dffb4"/></g>`;posTxt='Landed '+m2t(L.landedAt)+(L.landedBy==='adb'?' (AeroDataBox)':' (detected)');}
-  else if((level==='live'&&L.pos)||(level==='airline'&&L.adsb&&L.adsb.level==='live')){waiting=false;const P=level==='live'?L.pos:L.adsb.pos,km=P.dist*KM,u=nearU(C.mapFraction(km,maxKm));
-    svg=trail(u,'#00d4ff',2.5)+icon(u,'solid');posTxt=`${fmtKm(km)} from ${esc(hub)} · ${Math.round(P.gs||0)} kt${fl(P.alt)}${level==='airline'?' · live aircraft tracking (ADS-B)':''}`;}
+    svg=`<polyline points="${pts.join(' ')}" fill="none" stroke="#66aaff" stroke-width="2.5" stroke-linecap="round"/><g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="M10 0 L-6 -7 L-3 0 L-6 7 Z" ${stale?'fill="none" stroke="#9fb4c8" stroke-width="1.6" stroke-dasharray="2.5 2"':'fill="#eef0fa" stroke="#66aaff" stroke-width="1"'}/></g>`+endLbl(dest?dest.iata||dest.icao:(f.adb&&f.adb.dest)||'');
+    posTxt=`${stale?'Live · estimated · ':''}In flight${dest?' to '+esc(dest.iata||dest.icao):''} · ${km} · ${Math.round(L.out.gs||0)} kt${fl(L.out.alt)} · took off ${m2t(L.departedAt)}`;}
+  else if(departed){waiting=false;posTxt='Took off '+m2t(L.departedAt)+' (live)';}
+  else if(level==='landed'){waiting=false;svg=trail(1,'#00d4ff',2.5)+`<g transform="translate(${P2[0]},${P2[1]-22})"><path d="M10 0 L-6 -7 L-3 0 L-6 7 Z" fill="#4dffb4"/></g>`;posTxt='Landed '+m2t(L.landedAt)+' (live)';}
+  else if((level==='live'&&L.pos)||(level==='airline'&&L.adsb&&L.adsb.level==='live')){waiting=false;const P=level==='live'?L.pos:L.adsb.pos,km=P.dist*KM,org=apOf(f.originIcao);
+    let u=nearU(C.mapFraction(km,maxKm)),kmTxt=`${fmtKm(km)} to go`;
+    if(org&&Number.isFinite(P.lat)&&Number.isFinite(hubPt.lat)){const pr=C.routeProgress(org,hubPt,{lat:P.lat,lon:P.lon,gs:0,ageMin:0});u=nearU(pr.frac);kmTxt=`${fmtKm(pr.flownKm)} flown · ${fmtKm(km)} to go`;}
+    svg=trail(u,'#00d4ff',2.5)+icon(u,'solid')+endLbl(org?org.iata||org.icao:'');posTxt=`In flight${org?' from '+esc(org.iata||org.icao):''} · ${kmTxt} · ${Math.round(P.gs||0)} kt${fl(P.alt)}`;}
   else if((level==='lost'&&L.dr)||(level==='airline'&&L.adsb&&L.adsb.dr)){waiting=false;const LL=level==='lost'?L:L.adsb,dr=LL.dr,u=nearU(C.mapFraction(dr.distKm,maxKm)),du=dr.uncKm/maxKm;
     const seg=[];for(let i=0;i<=20;i++)seg.push(q(Math.max(0,u-du)+(Math.min(1,u+du)-Math.max(0,u-du))*i/20).map(v=>v.toFixed(1)).join(','));
     svg=trail(u,'#4a6274',2,0.9)+`<polyline points="${seg.join(' ')}" fill="none" stroke="#00d4ff" stroke-width="12" stroke-linecap="round" opacity="0.18"/>`+icon(dr.arrived?1:u,'est');
-    posTxt=(dr.arrived?'Probably arrived, not confirmed. ':'Estimated position, not observed. ')+`Last seen ${fmtAge(LL.ageMin)} ago`+(dr.arrived?'':` · about ${fmtKm(dr.distKm)} ± ${fmtKm(dr.uncKm)} · confidence ${dr.confidence}`);}
+    posTxt=(dr.arrived?'Live · estimated: probably arrived. ':'Live · estimated position. ')+`Last seen ${fmtAge(LL.ageMin)} ago`+(dr.arrived?'':` · about ${fmtKm(dr.distKm)} ± ${fmtKm(dr.uncKm)} · confidence ${dr.confidence}`);}
   else if(cx){waiting=false;posTxt='Flight cancelled: events struck, alerts off, Box Time on hold';}
   else if(simOn){waiting=false;posTxt='Demo simulation: ETA '+m2t(L.eta)+' instead of '+m2t(sc.eta)+(L.dayStop?' · day stop: plan kept':'');}
   else if(!liveOn())posTxt='Live tracking is off: scheduled times shown';
@@ -2309,7 +2321,7 @@ function renderFlightView(){
   else{
     // Theoretical position (SHOW_SCHEDULE_ESTIMATE): grey, hollow icon, always labelled, never shown as observed.
     const th=theoretical(f,t.eta);
-    if(th&&th.state==='enroute'){waiting=false;const u=nearU(th.totalKm>0?C.mapFraction(th.distKm,th.totalKm):C.mapFraction(th.distKm,maxKm)),a=q(u);svg=trail(u,'#5f6878',1.6,0.8)+icon(u,'theor')+`<text x="${a[0].toFixed(1)}" y="${(a[1]-14).toFixed(1)}" fill="#9aa3b5" font-size="11" text-anchor="middle" font-family="Inter,sans-serif">~${fmtKm(th.distKm)}</text>`+(f.originIcao?`<text x="${P0[0]}" y="${P0[1]+18}" fill="#8a93a6" font-size="11" text-anchor="middle" font-family="Inter,sans-serif" letter-spacing="1">${esc(f.originIcao)}</text>`:'');posTxt=`Theoretical position based on the ${level==='airline'?'airline':'scheduled'} ETA and a typical cruise speed, not observed · about ${fmtKm(th.distKm)} from ${esc(hub)}`;}
+    if(th&&th.state==='enroute'){waiting=false;const u=nearU(th.totalKm>0?C.mapFraction(th.distKm,th.totalKm):C.mapFraction(th.distKm,maxKm)),a=q(u);svg=trail(u,'#5f6878',1.6,0.8)+icon(u,'theor')+`<text x="${a[0].toFixed(1)}" y="${(a[1]-14).toFixed(1)}" fill="#9aa3b5" font-size="11" text-anchor="middle" font-family="Inter,sans-serif">~${fmtKm(th.distKm)}</text>`+(f.originIcao?`<text x="${P0[0]}" y="${P0[1]+18}" fill="#8a93a6" font-size="11" text-anchor="middle" font-family="Inter,sans-serif" letter-spacing="1">${esc(f.originIcao)}</text>`:'');posTxt=`Theoretical position (not seen live), from the ETA and a typical cruise speed · about ${fmtKm(th.distKm)} from ${esc(hub)}`;}
     else if(th&&th.state==='notdeparted'){posTxt=`Not seen yet · theoretical take-off from ${esc(f.originIcao)} about ${m2t(th.depM)} (scheduled ETA minus the flight time), not observed`;}
     else if(th&&th.state==='arriving'){waiting=false;svg=trail(uRing,'#5f6878',1.6,0.8)+icon(uRing,'theor');posTxt=`Not seen yet · theoretically on final approach (scheduled ETA), not observed`;}
     else if(isToday(viewDate)&&sc.eta>nowMins()+AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))posTxt='Tracking starts '+fmtDur(AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))+' before the scheduled ETA';
@@ -2325,31 +2337,31 @@ function renderFlightView(){
   </svg><div class="fv-clock" id="fv-clock"></div><div class="fv-pos${waiting?' fv-wait':''}" id="fv-pos">${posTxt}</div><div class="fv-note">Schematic view, not to scale</div></div>`;
   // headline: arrival (or departure for a departure-only flight or once the aircraft took off)
   const headKey=departed||sc.eta===null?'etd':'eta',headM=t[headKey];
-  const headLbl=cx?(L&&L.airline&&L.airline.diverted?'Diverted':'Cancelled'):departed?(L.depBy==='adb'?'Took off (AeroDataBox)':'Took off (live'+(L.depEstimated?', estimated':'')+')')
-    :headKey==='eta'?(level==='sim'?'Simulated ETA (demo)':level==='live'?'Live estimated ETA':level==='lost'?'Estimated ETA (last seen '+fmtAge(L.ageMin)+' ago)':level==='landed'?(L.landedBy==='adb'?'Landed (AeroDataBox)':'Landed (detected)'):level==='airline'?'Airline ETA ('+(L.airline.etaKind||'AeroDataBox')+')':level==='hist'?'ETA estimated (history, '+hist.n+' days)':'Scheduled ETA')
-    :(L&&L.airline&&L.airline.etd!==undefined&&!L.simulated?'Airline ETD ('+(L.airline.etdKind||'AeroDataBox')+')':L&&L.etd!==undefined?(level==='lost'||level==='airline'?'Estimated ETD':'Live estimated ETD'):'Scheduled ETD');
+  const headLbl=cx?(L&&L.airline&&L.airline.diverted?'Diverted':'Cancelled'):departed?'Took off (live)'
+    :headKey==='eta'?(level==='sim'?'Simulated ETA (demo)':level==='live'?'Live ETA':level==='lost'?'Live · estimated ETA (last seen '+fmtAge(L.ageMin)+' ago)':level==='landed'?'Landed (live)':level==='airline'?'Live ETA':level==='hist'?'Theoretical ETA (last '+hist.n+' days)':'Scheduled ETA')
+    :(L&&L.airline&&L.airline.etd!==undefined&&!L.simulated?'Live ETD':L&&L.etd!==undefined?(level==='lost'?'Live · estimated ETD':'Live ETD'):'Scheduled ETD');
   const lblCls=level==='live'||level==='landed'||departed||level==='airline'?'':level==='lost'||level==='hist'?' est':' sched';
   const eta=`<div class="fv-eta"><div><div class="fv-eta-lbl${lblCls}">${headLbl}</div><div class="fv-eta-time">${headM===null?'-':m2t(headM)}</div></div>
     <div class="fv-eta-right"><div class="fv-count" id="fv-count"></div><div class="fv-upd" id="fv-upd"></div></div></div>`;
   // cards
   const box=boxes[0];
   const card=(c,lbl,m,sched,badge,sub)=>`<div class="fv-card${/truck/i.test(lbl)?' fv-key':''}" data-lbl="${esc(String(lbl).replace(/<[^>]*>/g,''))}" style="border-top-color:${c};--c:${c}"><div class="fv-card-lbl" style="color:${c}">${lbl}${badge||''}</div><div class="fv-card-time">${m===null||m===undefined?'-':m2t(m)}</div><div class="fv-card-sub">${sub!==undefined?sub:sched!==null&&sched!==undefined?'Scheduled '+m2t(sched):'Not planned'}</div></div>`;
-  const liveB='<span class="fv-mini live"><span class="live-dot"></span>Live</span>',estB='<span class="fv-mini est">Estimated</span>',autoB=' <span class="auto-badge">Auto</span>';
-  const alB='<span class="fv-mini est">Airline</span>';
-  const etaB=level==='sim'?'<span class="fv-mini sim">Demo</span>':level==='airline'?alB:level==='live'?liveB:level==='lost'||level==='hist'?estB:level==='landed'?'<span class="fv-mini live">'+(L.landedBy==='adb'?'Reported':'Detected')+'</span>':'';
+  const liveB='<span class="fv-mini live"><span class="live-dot"></span>Live</span>',estB='<span class="fv-mini est">Live · estimated</span>',autoB=' <span class="auto-badge">Auto</span>';
+  const alB=liveB,thB='<span class="fv-mini est">Theoretical</span>';
+  const etaB=level==='sim'?'<span class="fv-mini sim">Demo</span>':level==='airline'?alB:level==='live'?liveB:level==='lost'?estB:level==='hist'?thB:level==='landed'?liveB:'';
   const nd=t.etd!==null&&t.etd>=1440?' · next day':'';
   // Sheet time against the airline's scheduled time (AeroDataBox): OK, or "No matching hours".
   const al=L&&!L.simulated?L.airline:null,thr=AngaData.setting('RECALC_THRESHOLD_MIN',5);
   const cmp=(k,sched,kind,delay)=>{if(!al)return undefined;const mt=al.match&&al.match[k];
     // ETD: never derived from the arrival; when the airline ETD differs from the Sheet, it is the theoretical ETD that changed.
-    if(k==='etd'&&al.etd!==undefined&&sched!==null&&AngaRules.diff(al.etd,sched)!==0)return'<span class="fv-nomatch" title="The airline (AeroDataBox) gives another departure time than the Sheet">No matching · theoretical ETD changed: '+m2t(al.etd)+'</span> · Sheet '+m2t(sched)+(kind?' · '+kind:'');
+    if(k==='etd'&&al.etd!==undefined&&sched!==null&&AngaRules.diff(al.etd,sched)!==0)return'<span class="fv-nomatch" title="The live departure time differs from the Sheet">No matching · theoretical ETD changed: '+m2t(al.etd)+'</span> · Sheet '+m2t(sched)+(kind?' · '+kind:'');
     const base=mt==='ok'?'<span class="fv-ok" title="Sheet time equals the airline scheduled time">✓ Sheet = airline '+m2t(sched)+'</span>':mt?'<span class="fv-nomatch" title="Check the Sheet or the airline schedule">No matching hours: Sheet '+m2t(mt.sheet)+' · airline '+m2t(mt.airline)+'</span>':'Sheet '+(sched===null?'-':m2t(sched));
     return base+(delay!==null&&delay!==undefined&&Math.abs(delay)>=thr?' · <b>'+(delay>0?'+':'')+delay+' min</b>':'')+(kind?' · '+kind:'');};
   const etaSub=cmp('eta',sc.eta,al&&al.etaKind,al&&al.arrDelay),etdSub=cmp('etd',sc.etd,al&&al.etdKind,al&&al.depDelay);
   const projB='';
   // Cards in chronological order: a D-1 Box Time comes first (day before), the rest by time of day.
   const boxKey=box?(box.day==='D-1'?box.m-1440:box.m):null;
-  const cardList=[[t.eta,card('#4dffb4','ETA',t.eta,sc.eta,etaB,etaSub)],[t.seal,card('#ffaa44','Sealing',t.seal,sc.seal,L&&L.sealAuto?autoB:'')],[boxKey,card('#c8aaff','Box Time',box?box.m:null,null,box&&box.hold?' <span class="st-chip st-cancelled">Hold</span>':box&&box.auto?autoB:box&&box.flagged?' <span class="gap-badge">Check</span>':'',box?(box.hold?'Hold production · ':'')+(box.day==='D-1'?'Day before (D-1)':'Same day (D)')+(box.auto?' · scheduled '+m2t(box.base):'')+(box.rule?' · rule':' · override'):'No slot')],[t.truck,card('#ff6b6b','Truck Departure',t.truck,sc.truck,L&&L.truckAuto?autoB:'')],[t.etd,card('#66aaff','ETD',t.etd,sc.etd,(level==='sim'?(L.etdAuto?autoB:''):L&&L.departedAt!==undefined?liveB:L&&L.airline&&L.airline.etd!==undefined?alB:L&&L.etd!==undefined?(level==='lost'||level==='airline'?estB:liveB):'')+projB,(L&&L.departedAt!==undefined?'Took off ('+(L.depBy==='adb'?'AeroDataBox':'live'+(L.depEstimated?', estimated':''))+') · scheduled '+(sc.etd===null?'-':m2t(sc.etd)):etdSub!==undefined?etdSub:'Scheduled '+(sc.etd===null?'-':m2t(sc.etd)))+nd)]];
+  const cardList=[[t.eta,card('#4dffb4','ETA',t.eta,sc.eta,etaB,etaSub)],[t.seal,card('#ffaa44','Sealing',t.seal,sc.seal,L&&L.sealAuto?autoB:'')],[boxKey,card('#c8aaff','Box Time',box?box.m:null,null,box&&box.hold?' <span class="st-chip st-cancelled">Hold</span>':box&&box.auto?autoB:box&&box.flagged?' <span class="gap-badge">Check</span>':'',box?(box.hold?'Hold production · ':'')+(box.day==='D-1'?'Day before (D-1)':'Same day (D)')+(box.auto?' · scheduled '+m2t(box.base):'')+(box.rule?' · rule':' · override'):'No slot')],[t.truck,card('#ff6b6b','Truck Departure',t.truck,sc.truck,L&&L.truckAuto?autoB:'')],[t.etd,card('#66aaff','ETD',t.etd,sc.etd,(level==='sim'?(L.etdAuto?autoB:''):L&&L.departedAt!==undefined?liveB:L&&L.airline&&L.airline.etd!==undefined?alB:L&&L.etd!==undefined?(level==='lost'?estB:liveB):'')+projB,(L&&L.departedAt!==undefined?'Took off (live) · scheduled '+(sc.etd===null?'-':m2t(sc.etd)):etdSub!==undefined?etdSub:'Scheduled '+(sc.etd===null?'-':m2t(sc.etd)))+nd)]];
   if(f.tsu)cardList.push([f.tsu.dayOff*1440+f.tsu.m,card('#b388ff','TSU end',f.tsu.m,null,'',(f.tsu.day==='D'?'Same day (D)':'Day '+f.tsu.day)+' · '+esc(f.tsu.rule)+((f.deadhead||[]).length?' · deadhead '+esc(f.deadhead.join(', ')):''))]);
   const keyOf=(k,i)=>k===null||k===undefined?1e6+i:k;
   const cards=`<div class="fv-cards${cx?' fv-cancelled':''}">
@@ -2372,13 +2384,13 @@ function renderFlightView(){
   const meal=mt?` · ${mt==='halal'?'Halal':mt==='western'?'Western':esc(mt)}`:'';
   const inbTxt=sc.eta!==null&&!cx?inboundText(f,L,false):'',lateM=departed||cx?null:depLate(f,L);
   const acTxt=al&&al.aircraftChange?`<div class="fv-inb late">Aircraft change: ${esc(al.aircraftChange.from)} to ${esc(al.aircraftChange.to)} · check the galley configuration</div>`:'';
-  const cxTxt=al&&al.cancelled?`<div class="fv-inb late">${al.diverted?'Diverted':'Cancelled'} today according to AeroDataBox (${esc(al.etdStatus||al.etaStatus)}). Back to normal tomorrow; the Sheet is not changed.</div>`:'';
+  const cxTxt=al&&al.cancelled?`<div class="fv-inb late">${al.diverted?'Diverted':'Cancelled'} today (${esc(al.etdStatus||al.etaStatus)}). Back to normal tomorrow; the Sheet is not changed.</div>`:'';
   const adbInfo=al?[al.aircraft&&'Aircraft '+esc(al.aircraft)+(al.reg?' ('+esc(al.reg)+')':''),al.origin&&'From '+esc(al.origin),al.dest&&'To '+esc(al.dest),al.terminal&&'Terminal '+esc(al.terminal),al.gate&&'Gate '+esc(al.gate)].filter(Boolean).join(' · '):'';
   const inbStrip=cxTxt+acTxt+(lateM?`<div class="fv-inb late">Takeoff of ${esc(f.flightOut||f.flight)} not seen by live tracking, ${lateM} min after its departure time ${m2t(t.etd)}</div>`:'')+(inbTxt&&!departed?`<div class="fv-inb">${inbTxt}</div>`:'')+(adbInfo?`<div class="fv-inb">${adbInfo}</div>`:'');
   const demoBanner=f.demo?'<div class="fv-demo">Demo: fictive flight with simulated observations, not real data.</div>':simOn||cx&&L&&L.simulated?'<div class="fv-demo">Demo simulation on this screen only: nothing is written to the Sheet.</div>':'';
   const demoCtl=demoOn()?`<div class="fv-sim"><span class="fv-sim-lbl">Demo</span>${[15,30,60].map(m=>`<button onclick="simFlight('${f.id}','delay',${m})">Delay +${m}</button>`).join('')}<button onclick="simFlight('${f.id}','delay',prompt('Delay in minutes','45'))">Custom</button><button onclick="simFlight('${f.id}','early',20)">Early -20</button><button onclick="simFlight('${f.id}','cancel')">Cancel flight</button><button class="fv-sim-reset" onclick="simFlight('${f.id}','reset')">Reset</button></div>`:'';
   document.getElementById('fv-box').innerHTML=`<div class="fv-head"><span class="fv-dot" style="background:${color}"></span><span class="fv-flight">${esc(f.flight)}</span><span class="fv-sub">${esc(f.airline)} · ${dir}${meal}</span>${pill}<span class="fv-close" onclick="closeFlightView()" title="Close">✕</span></div>
-    ${demoBanner}${inbStrip}${map}${eta}${cards}${tl}${demoCtl}<div class="fv-links"><a href="${trackerUrl(CFG.TRACKER_LIVE_URL,f.flight)}" target="_blank" rel="noopener">Open in a flight tracker ↗</a><a href="${trackerUrl(CFG.TRACKER_HISTORY_URL,f.flight)}" target="_blank" rel="noopener">Flight history ↗</a></div><div class="fv-rules">Rules for this flight: ${rules.join(' · ')||'no timing in the Sheet'}${level!=='sched'?' · Times come from AeroDataBox (airline schedule, revised and actual times); live aircraft tracking (ADS-B) adds the position and detects landings and take-offs; past days give an estimate when nothing else is known.':''}</div>`;
+    ${demoBanner}${inbStrip}${map}${eta}${cards}${tl}${demoCtl}<div class="fv-links"><a href="${trackerUrl(CFG.TRACKER_LIVE_URL,f.flight)}" target="_blank" rel="noopener">Open in a flight tracker ↗</a><a href="${trackerUrl(CFG.TRACKER_HISTORY_URL,f.flight)}" target="_blank" rel="noopener">Flight history ↗</a></div>`;
   tickFlightView();
 }
 function tickFlightView(){
@@ -2397,16 +2409,16 @@ function tickFlightView(){
   }
   if(upd){
     const age=s=>fmtAge((Date.now()-s)/60000);
-    if(departed&&L.out&&L.out.seenAt)upd.textContent='Position updated '+age(L.out.seenAt)+' ago · live aircraft tracking (ADS-B)';
-    else if(departed)upd.textContent=L.depBy==='adb'?'Take-off reported by AeroDataBox (actual time)':'Take-off detected by live aircraft tracking (ADS-B)'+(L.depEstimated?', time estimated from distance and speed':'');
-    else if(level==='live')upd.textContent='Position updated '+age(L.seenAt)+' ago · live aircraft tracking (ADS-B)';
-    else if(level==='lost')upd.textContent='Estimated position, not observed. Last seen '+age(L.seenAt)+' ago · confidence '+(L.dr?L.dr.confidence:'low');
-    else if(level==='landed')upd.textContent=L.landedBy==='adb'?'Landing reported by AeroDataBox (actual time)'+(L.airline?', updated '+L.airline.at:''):'Landing detected by live aircraft tracking (ADS-B)';
+    if(departed&&L.out&&L.out.seenAt)upd.textContent='Live · position updated '+age(L.out.seenAt)+' ago';
+    else if(departed)upd.textContent='Take-off seen live';
+    else if(level==='live')upd.textContent='Live · position updated '+age(L.seenAt)+' ago';
+    else if(level==='lost')upd.textContent='Live · estimated position, last seen '+age(L.seenAt)+' ago';
+    else if(level==='landed')upd.textContent='Landing seen live';
     else if(level==='sim')upd.textContent='Demo simulation on this screen, not observed';
     else if(level==='airline'){const ag=AngaRules.minutesSince(L.airline.checkedAt,nowDate()),stale=ag!==null&&ag>AngaData.setting('ADB_STALE_MIN',300);
-      upd.textContent=(stale?'⚠ ':'')+'Updated '+L.airline.at+(ag!==null?' ('+fmtDur(Math.max(0,ag))+' ago)':'')+' · AeroDataBox'+(L.airline.etaStatus?' · '+L.airline.etaStatus:'')+(L.adsb&&L.adsb.level==='live'?' · position '+age(L.adsb.seenAt)+' ago (ADS-B)':'');
+      upd.textContent=(stale?'⚠ ':'')+'Updated '+L.airline.at+(ag!==null?' ('+fmtDur(Math.max(0,ag))+' ago)':'')+' · Live'+(L.airline.etaStatus?' · '+L.airline.etaStatus:'')+(L.adsb&&L.adsb.level==='live'?' · position '+age(L.adsb.seenAt)+' ago':'');
       upd.classList.toggle('fv-stale',stale);}
-    else if(level==='hist')upd.textContent='Scheduled ETA plus the median deviation of '+hist.n+' past days, not observed';
+    else if(level==='hist')upd.textContent='Theoretical: scheduled ETA plus the usual deviation of the last '+hist.n+' days (not seen live)';
     else upd.textContent='Scheduled time from the planning';
   }
 }
@@ -2437,7 +2449,7 @@ function esc(v){return String(v===undefined||v===null?'':v).replace(/[&<>"]/g,c=
 function openLiveLog(){
   const pad=v=>String(v).padStart(2,'0'),C=AngaLiveCore;
   const st=AngaLive.status();
-  let h=`<div>Status: ${esc(st.state)}${st.error?' ('+esc(st.error)+')':''}. Airline times come from AeroDataBox; live aircraft tracking (ADS-B) adds positions and detects landings and take-offs.</div>`;
+  let h=`<div>Status: ${esc(st.state)}${st.error?' ('+esc(st.error)+')':''}. Live data: airline times, positions, landings and take-offs.</div>`;
   const log=AngaLive.log();
   h+='<h3>Recalculations (this screen)</h3>';
   h+=log.length?'<table><tr><th>Time</th><th>Flight</th><th>Field</th><th>Old</th><th>New</th><th>Reason</th></tr>'+log.map(e=>{const d=new Date(Date.parse(e.at)+AngaRules.clock.shiftMs(Date.parse(e.at)));return`<tr${e.sim?' style="color:#ffcc00"':''}><td>${pad(d.getHours())}:${pad(d.getMinutes())}${e.sim?' demo':''}</td><td>${esc(e.flight)}</td><td>${esc(e.field)}</td><td>${esc(e.old)}</td><td>${esc(e.new)}</td><td>${esc(e.reason)}</td></tr>`;}).join('')+'</table>':'<div>No recalculation yet.</div>';
@@ -2569,18 +2581,18 @@ function renderUnitPanels(){
   const cnt=k=>st.flightRows.filter(f=>f.status===k).length;
   document.getElementById('cfg-sync').innerHTML=`<dl class="cfg-kv"><dt>Last Sheet sync</dt><dd>${fmtAt(st.syncedAt)}</dd>
     <dt>Live tracking</dt><dd>${liveOn()?esc(ls.state)+(ls.at?' · '+fmtAt(ls.at):'')+(ls.error?' · '+esc(ls.error):''):'off'}</dd>
-    <dt>Refresh</dt><dd>${Math.round(g('ADSB_REFRESH_SEC',1200)/60)} min (ADS-B) · ${Math.round(CFG.SHEET_REFRESH_MS/60000)} min (Sheet)</dd>
+    <dt>Refresh</dt><dd>${Math.round(g('ADSB_REFRESH_SEC',1200)/60)} min (API ADSB) · ${Math.round(CFG.SHEET_REFRESH_MS/60000)} min (Sheet)</dd>
     <dt>Schedules</dt><dd>${cnt('Resolved')} resolved · ${cnt('Manual override')} manual · ${cnt('Unresolved')} unresolved</dd>
     <dt>AeroDataBox</dt><dd>${(u=>u.MONTH?esc(u.UNITS_USED||0)+' / '+esc(u.MONTHLY_UNITS||'?')+' units this month ('+esc(u.CALLS||0)+' calls) · mode <b class="adb-mode-'+esc(u.MODE)+'">'+esc(u.MODE||'normal')+'</b> · last call '+esc(u.LAST_CALL_AT||'never')+(u.LAST_RESULT?' · '+esc(u.LAST_RESULT):''):'no call yet (ApiUsage tab written by the relay)')(st.apiUsage||{})}</dd>
     <dt>AeroDataBox schedule</dt><dd>${esc(g('ADB_SCHEDULE','@00:00|04:00|08:00|11:00|14:00|18:00'))} · ${esc(g('ADB_UNITS_PER_CALL','2'))} units per call</dd></dl>
-    <div style="margin-top:8px"><button class="cfg-link" onclick="forceRefresh()" title="Reloads the Sheet (with the last AeroDataBox times) and live tracking now. Shortcut: Shift + R. AeroDataBox itself is read by the relay on its schedule, or from the Sheet menu Ops On Time > Read AeroDataBox now.">↻ Refresh now</button></div>
+    <div style="margin-top:8px"><button class="cfg-link" onclick="forceRefresh()" title="Reloads the Sheet (with the last API ADB times) and live tracking now. Shortcut: Shift + R. API ADB itself is read by the relay on its schedule, or from the Sheet menu Ops On Time > Read AeroDataBox now.">↻ Refresh now</button></div>
     <div class="cfg-table-wrap" style="margin-top:8px;max-height:200px"><table class="cfg-table"><tr><th>Tab</th><th>Source</th><th>Error</th></tr>${tabs}</table></div>`;
   const lv={error:0,warn:0,check:0,info:0};st.health.forEach(h=>lv[h.level]++);
   document.getElementById('cfg-health').innerHTML=`<div>${Object.entries(lv).map(([k,n])=>`<span class="hl-count hl-${k}">${n} ${k}</span>`).join('')}</div>
     <div class="cfg-table-wrap" style="margin-top:8px;max-height:320px"><table class="cfg-table"><tr><th>Level</th><th>Row</th><th>Flight</th><th>Message</th></tr>${st.health.map(h=>`<tr><td class="hl-${h.level}">${h.level}</td><td>${h.si?'SI '+esc(h.si):h.row?esc(h.row):''}</td><td>${esc(h.flight)}</td><td class="wrap">${esc(h.msg)}</td></tr>`).join('')||'<tr><td colspan="4">No problem found</td></tr>'}</table></div>`;
   const src=(f,k)=>f.src&&f.src[k]==='auto'?' class="src-a" title="Automatic (AUTO_ column)"':f.src&&f.src[k]==='rule'?' class="src-r" title="Computed by the rule"':'';
   const m2t=AngaRules.m2t;
-  document.getElementById('cfg-flights').innerHTML=`<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px"><span class="src-key src-s">Typed in the Sheet</span><span class="src-key src-a">From API (AeroDataBox)</span><span class="src-key src-r">Computed by the rules</span></div><div class="cfg-table-wrap"><table class="cfg-table"><tr><th>Flight</th><th>In</th><th>Airline</th><th>Days</th><th>ETA</th><th>ETD</th><th>Truck</th><th>Sealing</th><th>Box</th><th>TSU end</th><th>Deadhead</th><th>Profile</th><th>Status</th></tr>${st.flightRows.map(f=>`<tr class="${f.days.length?'':'off'}"><td class="fl-act"><button class="cfg-link" title="Edit" onclick="openFlightForm('${esc(f.id)}')">✎</button><button class="cfg-link" title="Delete" onclick="deleteFlight('${esc(f.id)}',this)">✕</button> ${esc(f.flight)}</td><td${src(f,'flightIn')}>${esc(f.flightIn||'')}</td><td class="wrap">${esc(f.airline)}</td><td${src(f,'days')}>${esc(f.days.map(d=>d.slice(0,2)).join(' ')||'off')}</td><td${src(f,'eta')}>${esc(f.eta||'-')}</td><td${src(f,'etd')}>${esc(f.etd||'-')}</td><td${src(f,'truck')}>${esc(f.truck||'-')}</td><td${src(f,'sealing')}>${esc(f.sealing||'-')}</td><td>${f.box?esc(f.box.day+' '+m2t(f.box.m))+(f.box.source==='override'?'':' <span class="src-r">r</span>'):'-'}</td><td title="${esc(f.tsu?f.tsu.rule+' ('+f.tsu.from+')':'No TSU_END rule for this airline')}">${f.tsu?esc(f.tsu.day+' '+m2t(f.tsu.m)):'-'}</td><td>${esc((f.deadhead||[]).join(', ')||'-')}</td><td>${f.plan?esc(f.plan.profile):''}</td><td>${esc(f.cancelled?'Cancelled':f.status)}</td></tr>`).join('')}</table></div>`;
+  document.getElementById('cfg-flights').innerHTML=`<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px"><span class="src-key src-s">Typed in the Sheet</span><span class="src-key src-a">From API (ADB)</span><span class="src-key src-r">Computed by the rules</span></div><div class="cfg-table-wrap"><table class="cfg-table"><tr><th>Flight</th><th>In</th><th>Airline</th><th>Days</th><th>ETA</th><th>ETD</th><th>Truck</th><th>Sealing</th><th>Box</th><th>TSU end</th><th>Deadhead</th><th>Profile</th><th>Status</th></tr>${st.flightRows.map(f=>`<tr class="${f.days.length?'':'off'}"><td class="fl-act"><button class="cfg-link" title="Edit" onclick="openFlightForm('${esc(f.id)}')">✎</button><button class="cfg-link" title="Delete" onclick="deleteFlight('${esc(f.id)}',this)">✕</button> ${esc(f.flight)}</td><td${src(f,'flightIn')}>${esc(f.flightIn||'')}</td><td class="wrap">${esc(f.airline)}</td><td${src(f,'days')}>${esc(f.days.map(d=>d.slice(0,2)).join(' ')||'off')}</td><td${src(f,'eta')}>${esc(f.eta||'-')}</td><td${src(f,'etd')}>${esc(f.etd||'-')}</td><td${src(f,'truck')}>${esc(f.truck||'-')}</td><td${src(f,'sealing')}>${esc(f.sealing||'-')}</td><td>${f.box?esc(f.box.day+' '+m2t(f.box.m))+(f.box.source==='override'?'':' <span class="src-r">r</span>'):'-'}</td><td title="${esc(f.tsu?f.tsu.rule+' ('+f.tsu.from+')':'No TSU_END rule for this airline')}">${f.tsu?esc(f.tsu.day+' '+m2t(f.tsu.m)):'-'}</td><td>${esc((f.deadhead||[]).join(', ')||'-')}</td><td>${f.plan?esc(f.plan.profile):''}</td><td>${esc(f.cancelled?'Cancelled':f.status)}</td></tr>`).join('')}</table></div>`;
   if(flightEditing&&flightEditing!=='new'&&!flightRowById(flightEditing))closeFlightForm();
   const biz=new Set(BIZ_GROUPS.flatMap(g=>g[1])),known=new Set(AngaRules.RULE_DEFS.map(r=>r[0]).concat([...biz]).concat(HIDDEN_RULES));
   const rows=AngaRules.RULE_DEFS.filter(r=>!biz.has(r[0])&&!HIDDEN_RULES.includes(r[0])).map(r=>[r[0],st.settings[r[0]]!==undefined&&st.settings[r[0]]!==''?st.settings[r[0]]:r[1]+' (default)',r[2]])

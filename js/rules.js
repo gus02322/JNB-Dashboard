@@ -34,7 +34,7 @@
     ['THEORETICAL_MARGIN_MIN', '20', 'Theoretical position: taxi, climb and approach time added to the flight time, minutes'],
     ['DEP_LATE_MIN', '15', 'Departure not seen airborne this many minutes after the ETD: shown Not airborne'],
     ['HEALTH_GAP_MIN', '5', 'Data health: flag a Sheet time that differs from the rule by at least this many minutes'],
-    ['ADB_STALE_MIN', '300', 'AeroDataBox data older than this many minutes: the Updated time is shown as a warning'],
+    ['ADB_STALE_MIN', '300', 'API ADB data older than this many minutes: the Updated time is shown as a warning'],
   ];
   const DEFAULTS = Object.fromEntries(RULE_DEFS.map(r => [r[0], r[1]]));
 
