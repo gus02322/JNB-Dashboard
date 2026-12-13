@@ -1305,6 +1305,8 @@ function flightStatus(f,L){
   return'scheduled';
 }
 // Incoming flight of a departure (the aircraft arrives under another number, e.g. 763 for 764).
+// Number of the incoming flight: FLIGHT_IN (typed or filled by the relay), else the one found live today.
+function incomingNumber(f,L){const i=L&&L.inbound;return f.flightIn||(i&&i.number&&!i.guessed?i.number:'');}
 function inboundText(f,L,short){
   const i=L&&L.inbound,known=f.flightIn||'',al=L&&L.airline;
   // Not seen by live tracking but known to AeroDataBox: its status, no "not seen" message.
@@ -1358,9 +1360,14 @@ function todayEvents(){
       if(f.sealing&&activeFilters.seal){const a=!cx&&L&&L.sealAuto;evs.push({...b,key:f.id+'_sl',time:a?m2t(L.seal):f.sealing,sched:f.sealing,auto:a,type:'seal',lbl:'Sealing',tc:'type-seal'});}
       if(f.truck&&activeFilters.truck){const a=!cx&&L&&L.truckAuto;evs.push({...b,key:f.id+'_tr',time:a?m2t(L.truck):f.truck,sched:f.truck,auto:a,type:'truck',lbl:'Truck Dep',tc:'type-truck'});}
       if(f.eta&&activeFilters.eta){
-        const sub=cx?'':inboundText(f,L,true);
-        if(sim&&!cx){evs.push({...b,key:f.id+'_et',time:m2t(L.eta),sched:f.eta,auto:L.eta!==sc.eta,simEta:true,type:'eta',lbl:'ETA',tc:'type-eta',sub});}
-        else{const ae=cx?{kind:null,time:f.eta}:arrivalEstimate(f,L,sc);evs.push({...b,key:f.id+'_et',time:ae.time,sched:f.eta,live:ae.kind,ageMin:ae.ageMin,histN:ae.histN,delay:ae.delay,by:ae.by,type:'eta',lbl:'ETA',tc:'type-eta',sub});}
+        // The ETA belongs to the incoming flight (e.g. EK767 for the departure EK768): its number is shown,
+        // with "for EK768" below. Unknown incoming number: the departure number, as before.
+        const inNum=incomingNumber(f,L),stx=cx?'':inboundText(f,L,true);
+        const rest=inNum?stx.replace('◂ '+esc(inNum),'').trim():'';
+        const sub=inNum?'for '+esc(f.flight)+(rest?' · '+rest.replace(/^◂\s*/,''):''):stx;
+        const be={...b,flight:inNum||f.flight};
+        if(sim&&!cx){evs.push({...be,key:f.id+'_et',time:m2t(L.eta),sched:f.eta,auto:L.eta!==sc.eta,simEta:true,type:'eta',lbl:'ETA',tc:'type-eta',sub});}
+        else{const ae=cx?{kind:null,time:f.eta}:arrivalEstimate(f,L,sc);evs.push({...be,key:f.id+'_et',time:ae.time,sched:f.eta,live:ae.kind,ageMin:ae.ageMin,histN:ae.histN,delay:ae.delay,by:ae.by,type:'eta',lbl:'ETA',tc:'type-eta',sub});}
       }
       // An ETD earlier than the ETA is on the next day: shown on the next day's board.
       if(f.etd&&!sc.nextDayEtd&&activeFilters.etd){
