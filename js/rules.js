@@ -19,6 +19,7 @@
     ['DAY_STOP_MIN_GROUND', '360', 'Scheduled ground time (STD - STA) from which a flight is a DAYSTOP, minutes'],
     ['SEAL_TO_TRUCK_MIN', '60', 'Sealing = Truck - this many minutes (narrowbody)'],
     ['SEAL_TO_TRUCK_WIDE_MIN', '120', 'Sealing = Truck - this many minutes (widebody)'],
+    ['HAUL_FILTER_MIN', '360', 'Long / short haul filter of the screens: flight time (minutes) from which a flight is long haul, when LONG_HAUL_MIN is empty'],
     ['LONG_HAUL_MIN', '', 'Flight time (minutes) from which a flight is long haul (Sealing gap SEAL_TO_TRUCK_WIDE_MIN). Empty: aircraft type decides'],
     ['WIDEBODY_TYPES', 'A330,A332,A333,A338,A339,A340,A343,A346,A350,A359,A35K,A380,A388,B744,B748,B763,B764,B772,B77L,B77W,B778,B779,B788,B789,B78X,747,767,777,787,MD11', 'Aircraft types treated as widebody (matched in the aircraft model)'],
     ['RECALC_THRESHOLD_MIN', '5', 'A live ETA moves the plan only when it differs by at least this many minutes'],

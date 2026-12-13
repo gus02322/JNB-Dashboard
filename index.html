@@ -436,7 +436,8 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .fv-demo { padding: 8px 18px; font-size: 12px; font-weight: 600; color: #13161e; background: #ffcc00; }
 .fv-close { cursor: pointer; color: #8a93a6; font-size: 18px; padding: 2px 6px; margin-left: 6px; }
 .fv-map { position: relative; height: 190px; border-bottom: 1px solid #2c3442; background-color: #161a23; background-image: linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px); background-size: 28px 28px; overflow: hidden; }
-.fv-from-prod .fv-map { display: none !important; } /* no aircraft map from Production (meeting 12/12) */
+.fv-from-prod .fv-map { display: none !important; }
+.haul-row { margin-top: 8px; } .haul-sel { width: 100%; background: #1b2030; color: #e8ecf8; border: 1px solid #2c3442; border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 12px; } /* no aircraft map from Production (meeting 12/12) */
 .fv-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fv-clock { position: absolute; top: 10px; left: 14px; font-size: 15px; font-weight: 700; color: #ffcc00; }
 .fv-pos { position: absolute; top: 31px; left: 14px; font-size: 11px; color: #8a93a6; }
@@ -935,6 +936,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
       <div class="ndrop-sep"></div>
       <div class="ndrop-item" id="drop-live-log" style="display:none" onclick="openLiveLog();closeHamburger()"><span class="ndrop-dot" style="background:#4dffb4"></span>Live log</div>
       <div class="ndrop-item" onclick="togglePanel();closeHamburger()"><span class="ndrop-dot" style="background:var(--accent)"></span>Side panel</div>
+      <div class="ndrop-item" onclick="setAlertOn(!alertSettings.on);closeHamburger()"><span class="ndrop-dot" style="background:#ff6b6b"></span><span id="drop-alerts-lbl">Alerts: on</span></div>
       <div class="ndrop-item" id="drop-demo" style="display:none;" onclick="toggleDemo();closeHamburger()"><span class="ndrop-dot" style="background:#ffcc00"></span><span id="drop-demo-lbl">Demo</span></div>
     </div>
   </div>
@@ -990,6 +992,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
         <label class="cfg-fchk cfg-fchk-seal active" id="cfg-fchk-seal"><input type="checkbox" checked onchange="toggleFilter('seal',this.checked)"><span>● Sealing</span></label>
         <label class="cfg-fchk cfg-fchk-truck active" id="cfg-fchk-truck"><input type="checkbox" checked onchange="toggleFilter('truck',this.checked)"><span>● Truck Dep</span></label>
       </div>
+      <div class="haul-row"><select class="haul-sel" onchange="setHaul(this.value)" title="Long haul = flight time of LONG_HAUL_MIN or more"><option value="all">All flights</option><option value="long">Long haul</option><option value="short">Short haul</option></select></div>
     </div>
     <input type="file" id="file-import" accept=".json" onchange="importData(this)" style="display:none">
   </div>
@@ -1075,6 +1078,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
         <label class="dr-fchk dr-fchk-seal active" id="dr-fchk-seal"><input type="checkbox" checked onchange="toggleFilter('seal',this.checked)"><span>● Sealing</span></label>
         <label class="dr-fchk dr-fchk-truck active" id="dr-fchk-truck"><input type="checkbox" checked onchange="toggleFilter('truck',this.checked)"><span>● Truck Dep</span></label>
       </div>
+      <div class="haul-row"><select class="haul-sel" onchange="setHaul(this.value)" title="Long haul = flight time of LONG_HAUL_MIN or more"><option value="all">All flights</option><option value="long">Long haul</option><option value="short">Short haul</option></select></div>
     </div>
     <div class="dr-section">
       <div class="dr-section-title">🔔 Alerts (Seal &amp; Truck)</div>
@@ -1253,6 +1257,7 @@ function loadData(){
   airlines=[];flights=[]; // filled by the data source
   const d=localStorage.getItem('cop_display');if(d)ds={...ds,...JSON.parse(d)};
   const fi=localStorage.getItem('cop_filters');if(fi)activeFilters={...activeFilters,...JSON.parse(fi)};
+  setTimeout(()=>document.querySelectorAll('.haul-sel').forEach(el=>{el.value=activeFilters.haul||'all';}),0);
 }
 function saveData(){
   // flights and airlines not saved here: the data source owns them
@@ -1285,6 +1290,20 @@ function applyNightMode(){
   }
 }
 
+// Long / short haul filter: flight time from DURATION_MIN, else the great-circle distance from the origin
+// airport (Airports tab) at THEORETICAL_SPEED_KMH. Limit: LONG_HAUL_MIN, else HAUL_FILTER_MIN (360).
+// A flight whose time is unknown shows only under All.
+function airportOf(code){const c=String(code||'').toUpperCase();return c?(AngaData.get().airports||[]).find(a=>a.icao===c||a.iata===c)||null:null;}
+function flightTimeMin(f){
+  if(f.durationMin)return f.durationMin;
+  const o=airportOf(f.originIcao),lat=AngaData.setting('AIRPORT_LAT',NaN),lon=AngaData.setting('AIRPORT_LON',NaN);
+  if(!o||!Number.isFinite(lat)||!Number.isFinite(lon))return null;
+  const km=AngaLiveCore.haversineNm(o.lat,o.lon,lat,lon)*AngaLiveCore.KM_PER_NM;
+  return Math.round(km/AngaData.setting('THEORETICAL_SPEED_KMH',850)*60);
+}
+function haulOf(f){const t=flightTimeMin(f);if(t===null)return null;const lim=AngaData.setting('LONG_HAUL_MIN',0)||AngaData.setting('HAUL_FILTER_MIN',360);return t>=lim?'long':'short';}
+function haulVisible(f){const h=activeFilters.haul||'all';return h==='all'||haulOf(f)===h;}
+function setHaul(v){activeFilters.haul=v;document.querySelectorAll('.haul-sel').forEach(el=>{el.value=v;});saveData();buildTimeline();const on=id=>{const el=document.getElementById(id);return el&&el.classList.contains('active');};if(on('airline-view'))buildAirlineView();if(on('production-view'))buildProductionView();if(on('week-view'))buildWeekView();}
 function mealTypeVisible(f){
   const mt=(f.mealType||'').toLowerCase();
   if(mt==='halal') return activeFilters.halal;
@@ -1353,6 +1372,7 @@ const STATUS_LBL={live:'Live',estimated:'Live · estimated',scheduled:'Scheduled
 function todayEvents(){
   const day=viewDayOfWeek(),prevDay=ALLDAYS[(viewDate.getDay()+6)%7],evs=[],m2t=AngaLiveCore.m2t;
   for(const f of flights){
+    if(!haulVisible(f))continue;
     const sc=AngaLiveCore.schedule(f),base={flight:f.flight,airline:f.airline,flightId:f.id};
     if(f.days.includes(day)){
       const L=liveFor(f),cx=!!(f.cancelled||(L&&L.cancelled)),stt=flightStatus(f,L),sim=!!(L&&L.simulated);
@@ -1700,7 +1720,7 @@ let alertSettings={on:true,min:15,goals:{eta:false,seal:true,truck:true,etd:fals
 
 function loadAlertSettings(){
   const s=localStorage.getItem('cop_alerts');if(s)alertSettings={...alertSettings,...JSON.parse(s)};
-  ['alert-on','dr-alert-on','cfg-alert-on'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=alertSettings.on;});
+  ['alert-on','dr-alert-on','cfg-alert-on'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=alertSettings.on;});{const dl=document.getElementById('drop-alerts-lbl');if(dl)dl.textContent='Alerts: '+(alertSettings.on?'on':'off');}
   ['alert-min','dr-alert-min','cfg-alert-min'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=alertSettings.min;});
   updateAlertMinLabel();renderAlertChoices();
 }
@@ -1731,7 +1751,7 @@ function updateAlertMinLabel(){
   ['alert-min-v','dr-alert-min-v','cfg-alert-min-v'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=v+' min';});
   const lbl=document.getElementById('alert-min-lbl');if(lbl)lbl.textContent=v;
 }
-function setAlertOn(v){alertSettings.on=v;['alert-on','dr-alert-on','cfg-alert-on'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=v;});saveAlertSettings();}
+function setAlertOn(v){alertSettings.on=v;const dl=document.getElementById('drop-alerts-lbl');if(dl)dl.textContent='Alerts: '+(v?'on':'off');['alert-on','dr-alert-on','cfg-alert-on'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=v;});saveAlertSettings();}
 function setAlertMin(v){v=Math.round(Number(v));if(!Number.isFinite(v)||v<1)v=alertSettings.min||15;v=Math.min(240,v);alertSettings.min=v;['alert-min','dr-alert-min','cfg-alert-min'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=v;});updateAlertMinLabel();saveAlertSettings();}
 const _aon=document.getElementById('alert-on');if(_aon)_aon.addEventListener('change',function(){setAlertOn(this.checked);});
 const _amin=document.getElementById('alert-min');if(_amin)_amin.addEventListener('change',function(){setAlertMin(this.value);});
@@ -1814,7 +1834,7 @@ function buildAirlineView(){
   const container=document.getElementById('airline-cards');
   updateDateDisplay();container.innerHTML='';
   const byAirline={};
-  for(const f of flights){if(!f.days.includes(day))continue;if(!byAirline[f.airline])byAirline[f.airline]=[];byAirline[f.airline].push(f);}
+  for(const f of flights){if(!f.days.includes(day)||!haulVisible(f))continue;if(!byAirline[f.airline])byAirline[f.airline]=[];byAirline[f.airline].push(f);}
   let totalMeals=0;
   const allAl=airlineList();
   const airlineOrder=allAl.map(a=>a.name).filter(n=>byAirline[n]);
@@ -1893,6 +1913,7 @@ function prodSlots(){
   const C=AngaLiveCore,out=[],dow=off=>ALLDAYS[(viewDate.getDay()+off)%7];
   const label=off=>off?'for '+dow(off).slice(0,1)+dow(off).slice(1).toLowerCase():'';
   for(const f of flights){
+    if(!haulVisible(f))continue;
     if(prodMode==='box'){
       if(!f.box)continue;
       const isD=f.box.day==='D',off=isD?0:1;
@@ -1993,7 +2014,7 @@ function buildWeekView(){
     head.className='wk-col-head'+(isTodayCol?' is-today':'');
     head.innerHTML='<div class="wk-day">'+DN[d]+'</div><div class="wk-date">'+colDate.getDate()+' '+MS[colDate.getMonth()]+'</div>';
     col.appendChild(head);
-    const dayFlights=flights.filter(f=>f.days&&f.days.includes(dayKey))
+    const dayFlights=flights.filter(f=>f.days&&f.days.includes(dayKey)&&haulVisible(f))
       .sort((a,b)=>t2m(a.truck||a.sealing||'00:00')-t2m(b.truck||b.sealing||'00:00'));
     if(!dayFlights.length){
       const empty=document.createElement('div');empty.className='wk-empty';empty.textContent='No flights';col.appendChild(empty);

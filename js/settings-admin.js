@@ -28,7 +28,7 @@ function fval(id){const el=document.getElementById(id);return el?String(el.value
 /* ---------- business rules (no API / system key) ---------- */
 const BIZ_GROUPS=[
   ['Truck departure',['TURN_TRUCK_OFFSET_MIN','DAYSTOP_TRUCK_OFFSET_MIN','DAY_STOP_MIN_GROUND']],
-  ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','WIDEBODY_TYPES']],
+  ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','HAUL_FILTER_MIN','WIDEBODY_TYPES']],
   ['Box Time',['BOX_THRESHOLD_ETD','BOX_D_OFFSET_MIN','BOX_D1_OFFSET_MIN','BOX_D1_CAP','BOX_D1_LATE_SLOT']],
   ['TSU and Deadhead',['TSU_END']],
   ['Live changes and alerts',['RECALC_THRESHOLD_MIN','TIGHT_SLOT_MIN','DAYSTOP_MARGIN_MIN','ALERT_DEFAULT_MIN']],
@@ -43,6 +43,7 @@ const BIZ_LABELS={
   DAY_STOP_MIN_GROUND:['Ground time that makes a flight a day stop','A flight scheduled on the ground at least this many minutes is a day stop; shorter, it is a quick turn. This choice sets the truck rule above.'],
   SEAL_TO_TRUCK_MIN:['Sealing before the truck, short haul','The trolleys are sealed this many minutes before the truck leaves, for short haul flights.'],
   SEAL_TO_TRUCK_WIDE_MIN:['Sealing before the truck, long haul','The trolleys are sealed this many minutes before the truck leaves, for long haul flights (more services on board).'],
+  HAUL_FILTER_MIN:['Long haul filter: flight time','The screens\' Long haul / Short haul filter puts a flight of at least this many minutes in Long haul. Used when the setting above is empty.'],
   LONG_HAUL_MIN:['Flight time from which a flight is long haul','A flight of at least this many minutes is long haul and uses the long haul sealing time. Empty: the aircraft type decides (list below).'],
   WIDEBODY_TYPES:['Long haul aircraft types','Only used when the flight time is not known: these aircraft types count as long haul. Codes separated by commas.'],
   BOX_THRESHOLD_ETD:['Box Time on the day for departures after','Flights departing after this time are prepared on the day (Box Time on day D). Earlier departures are prepared the day before (D-1).'],
