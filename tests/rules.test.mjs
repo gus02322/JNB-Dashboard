@@ -84,8 +84,9 @@ test('exceptions removed (12/12): RULES exceptions, widebody airlines and row of
   assert.ok(!R.RULE_DEFS.some(r => /EXCEPTIONS|WIDEBODY_AIRLINES/.test(r[0])));
 });
 
-test('long haul by aircraft type when the flight time is unknown', () => {
-  assert.equal(t(R.computeRow({ flight: 'QQ1', eta: '16:15', etd: '19:10', aircraft: 'Airbus A350-900' }, rules).seal), '13:45');
+test('flight time unknown: short haul, even for a widebody aircraft (12/12)', () => {
+  assert.equal(t(R.computeRow({ flight: 'QQ1', eta: '16:15', etd: '19:10', aircraft: 'Airbus A350-900' }, rules).seal), '14:45');
+  assert.equal(t(R.computeRow({ flight: 'QQ1', eta: '16:15', etd: '19:10', aircraft: 'Airbus A350-900', durationMin: '600' }, rules).seal), '13:45');
   assert.equal(t(R.computeRow({ flight: 'XW1', eta: '16:15', etd: '19:10', aircraft: 'Airbus A320' }, rules).seal), '14:45');
 });
 
@@ -115,16 +116,21 @@ test('Box Time: long haul ETD - 12h, short haul ETD - 3h, D-1 when it falls the 
   assert.equal(R.dayOffOf('D'), 0);
 });
 
-test('long or short haul: flight time first, aircraft type otherwise', () => {
+test('long or short haul: flight time only, never the aircraft type (12/12)', () => {
   const r = R.readRules(k => ({ LONG_HAUL_MIN: '360' })[k]);
   assert.equal(R.isLongHaul({ haulMin: 420 }, r), true);
   assert.equal(R.isLongHaul({ haulMin: 120, aircraft: 'B77W' }, r), false);
-  assert.equal(R.isLongHaul({ aircraft: 'B77W' }, r), true);
+  assert.equal(R.isLongHaul({ durationMin: '400' }, r), true);
+  assert.equal(R.isLongHaul({ aircraft: 'B77W' }, r), false); // unknown flight time: short haul
   assert.equal(R.isLongHaul({ aircraft: 'A320' }, r), false);
+  const dflt = R.readRules(() => undefined); // LONG_HAUL_MIN empty: HAUL_FILTER_MIN (360)
+  assert.equal(R.isLongHaul({ haulMin: 360 }, dflt), true);
+  assert.equal(R.isLongHaul({ haulMin: 359, aircraft: 'A388' }, dflt), false);
+  assert.ok(!R.RULE_DEFS.some(d => d[0] === 'WIDEBODY_TYPES'));
 });
 
 test('delay in TURN: only the Truck slides from the threshold; Sealing, Box Time and ETD stay fixed', () => {
-  const plan = R.computeRow({ flight: 'QQ764', eta: '16:15', etd: '19:10', aircraft: 'B77W' }, rules);
+  const plan = R.computeRow({ flight: 'QQ764', eta: '16:15', etd: '19:10', aircraft: 'B77W', durationMin: '600' }, rules);
   const small = R.applyEta(plan, plan.eta + 4, rules);
   assert.equal(small.moved, false);
   const d = R.applyEta(plan, plan.eta + 30, rules);
@@ -138,7 +144,7 @@ test('delay in TURN: only the Truck slides from the threshold; Sealing, Box Time
 });
 
 test('delay on a D-1 flight: the slot does not move, it is marked Check', () => {
-  const plan = R.computeRow({ flight: 'QQ852', eta: '06:25', etd: '08:10', aircraft: 'B77W' }, rules);
+  const plan = R.computeRow({ flight: 'QQ852', eta: '06:25', etd: '08:10', aircraft: 'B77W', durationMin: '600' }, rules);
   assert.equal(plan.box.day, 'D-1');
   assert.equal(t(plan.box.m), '20:10');
   const d = R.applyEta(plan, plan.eta + 30, rules);
@@ -250,15 +256,17 @@ test('TSU end slot from the Box Time slot', () => {
   assert.equal(R.tsuSlot({ day: 'D', m: 600 }, null), null);
 });
 
-test('long haul by flight time when LONG_HAUL_MIN is set, aircraft type otherwise', () => {
+test('sealing gap: long haul by flight time only (LONG_HAUL_MIN, else HAUL_FILTER_MIN)', () => {
   const base = { flight: 'ZZ1', eta: '10:00', etd: '11:00', aircraft: 'B789' };
-  assert.equal(R.computeRow(base, rules).sealGap, 120);
+  assert.equal(R.computeRow(base, rules).sealGap, 60); // no flight time: short haul, whatever the aircraft
+  assert.equal(R.computeRow(Object.assign({ durationMin: '480' }, base), rules).sealGap, 120);
+  assert.match(R.computeRow(Object.assign({ durationMin: '480' }, base), rules).sealText, /long haul/);
   const lh = R.readRules(k => ({ LONG_HAUL_MIN: '240' })[k]);
   assert.equal(lh.longHaul, 240);
   assert.equal(R.computeRow(Object.assign({ durationMin: '120' }, base), lh).sealGap, 60);
   assert.match(R.computeRow(Object.assign({ durationMin: '120' }, base), lh).sealText, /short haul/);
   assert.equal(R.computeRow(Object.assign({ durationMin: '600' }, base, { aircraft: 'A320' }), lh).sealGap, 120);
-  assert.equal(R.computeRow(base, lh).sealGap, 120); // no flight time: aircraft type
+  assert.equal(R.computeRow(base, lh).sealGap, 60); // no flight time: short haul
   assert.equal(R.readRules(() => undefined).longHaul, null);
 });
 
