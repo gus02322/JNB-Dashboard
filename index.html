@@ -443,6 +443,14 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .fv-pos { position: absolute; top: 31px; left: 14px; right: 14px; font-size: 11px; color: #8a93a6; text-shadow: 0 1px 3px #0b0d12, 0 0 8px #0b0d12; } /* stays inside the map on a phone */
 .fv-pos.fv-wait { top: auto; bottom: 30px; left: 0; right: 0; text-align: center; font-size: 13px; color: #8a93a6; }
 .fv-note { position: absolute; bottom: 8px; left: 14px; font-size: 10px; color: #5f6878; }
+/* airports of the route on the map: city and code, airport name below */
+.fv-ap { position: absolute; max-width: 46%; font-size: 11px; line-height: 1.3; color: #8a93a6; text-shadow: 0 1px 3px #0b0d12, 0 0 8px #0b0d12; pointer-events: none; }
+.fv-ap b { display: block; color: #d3d9e6; font-weight: 600; letter-spacing: 0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fv-ap span { display: block; font-size: 10px; color: #7d8698; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fv-ap-from { left: 10px; top: 54%; }
+.fv-ap-hub { right: 10px; top: 75%; text-align: right; }
+.fv-ap-to { right: 10px; top: 48px; text-align: right; }
+.fv-ap-to b { color: #66aaff; }
 .fv-eta { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid #2c3442; flex-wrap: wrap; }
 .fv-eta-lbl { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #4dffb4; margin-bottom: 4px; }
 .fv-eta-lbl.sched { color: #8a93a6; }
@@ -473,6 +481,8 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
   #fv-overlay { padding: 0; align-items: flex-end; }
   #fv-box { max-height: 92vh; border-radius: 16px 16px 0 0; }
   .fv-map { height: 150px; }
+  .fv-ap span { display: none; }
+  .fv-ap-hub { top: 80%; }
   .fv-eta-time { font-size: 38px; }
   .fv-cards { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
   .fv-card { border-bottom: 1px solid #2c3442; }
@@ -2386,9 +2396,12 @@ function renderFlightView(){
   const fl=(alt)=>typeof alt==='number'?' · FL'+String(Math.round(alt/100)).padStart(3,'0'):'';
   // Airports of the route (Airports tab): progress on the route, km flown and km to go.
   const apOf=code=>{const c=String(code||'').toUpperCase();return c?AngaData.get().airports.find(a=>a.icao===c||a.iata===c)||null:null;};
+  // "Calgary · YYC" and "Calgary International Airport" (Airports tab), else the raw code.
+  const apHtml=(code,cls,prefix)=>{const c=String(code||'').toUpperCase();if(!c)return'';const a=apOf(c),id=a?(a.iata||a.icao):c;
+    return`<div class="fv-ap ${cls}"><b>${prefix||''}${a&&a.city?esc(a.city)+' · ':''}${esc(id)}</b>${a&&a.name?'<span>'+esc(a.name)+'</span>':''}</div>`;};
   const hubPt={lat:AngaData.setting('AIRPORT_LAT',NaN),lon:AngaData.setting('AIRPORT_LON',NaN)};
   const STALE=AngaData.setting('LIVE_STALE_MIN',10);
-  const endLbl=code=>code?`<text x="${P0[0]}" y="${P0[1]+18}" fill="#8a93a6" font-size="11" text-anchor="middle" font-family="Inter,sans-serif" letter-spacing="1">${esc(code)}</text>`:'';
+  const apLine=code=>{const a=apOf(code);return a?(a.city?esc(a.city)+' ('+esc(a.iata||a.icao)+(a.name?', '+esc(a.name):'')+')':esc(a.iata||a.icao)+(a.name?' ('+esc(a.name)+')':'')):esc(code);};
   if(inFlight){waiting=false;
     const dest=apOf(f.adb&&f.adb.dest),ageMin=L.out.seenAt?(Date.now()-L.out.seenAt)/60000:0,stale=ageMin>STALE;
     let u,km;
@@ -2397,14 +2410,14 @@ function renderFlightView(){
     else{u=nearU(C.mapFraction(L.out.dist*KM,maxKm));km=`${fmtKm(L.out.dist*KM)} from ${esc(hub)}`;}
     const pts=[];for(let i=0;i<=40;i++)pts.push(q(u+(1-u)*i/40).map(v=>v.toFixed(1)).join(','));
     const a=q(u),b=q(Math.max(0,u-0.01)),ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
-    svg=`<polyline points="${pts.join(' ')}" fill="none" stroke="#66aaff" stroke-width="2.5" stroke-linecap="round"/><g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" ${stale?'fill="none" stroke="#9fb4c8" stroke-width="1.6" stroke-dasharray="2.5 2"':'fill="#eef0fa" stroke="#66aaff" stroke-width="1"'}/></g>`+endLbl(dest?dest.iata||dest.icao:(f.adb&&f.adb.dest)||'');
+    svg=`<polyline points="${pts.join(' ')}" fill="none" stroke="#66aaff" stroke-width="2.5" stroke-linecap="round"/><g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" ${stale?'fill="none" stroke="#9fb4c8" stroke-width="1.6" stroke-dasharray="2.5 2"':'fill="#eef0fa" stroke="#66aaff" stroke-width="1"'}/></g>`;
     posTxt=`${stale?'Live · estimated · ':''}In flight${dest?' to '+esc(dest.iata||dest.icao):''} · ${km} · ${Math.round(L.out.gs||0)} kt${fl(L.out.alt)} · took off ${m2t(L.departedAt)}`;}
   else if(departed){waiting=false;posTxt='Took off '+m2t(L.departedAt)+' (live)';}
   else if(level==='landed'){waiting=false;svg=trail(1,'#00d4ff',2.5)+`<g transform="translate(${P2[0]},${P2[1]-22})"><path d="${PLANE_PATH}" fill="#4dffb4"/></g>`;posTxt='Landed '+m2t(L.landedAt)+' (live)';}
   else if((level==='live'&&L.pos)||(level==='airline'&&L.adsb&&L.adsb.level==='live')){waiting=false;const P=level==='live'?L.pos:L.adsb.pos,km=P.dist*KM,org=apOf(f.originIcao);
     let u=nearU(C.mapFraction(km,maxKm)),kmTxt=`${fmtKm(km)} to go`;
     if(org&&Number.isFinite(P.lat)&&Number.isFinite(hubPt.lat)){const pr=C.routeProgress(org,hubPt,{lat:P.lat,lon:P.lon,gs:0,ageMin:0});u=nearU(pr.frac);kmTxt=`${fmtKm(pr.flownKm)} flown · ${fmtKm(km)} to go`;}
-    svg=trail(u,'#00d4ff',2.5)+icon(u,'solid')+endLbl(org?org.iata||org.icao:'');posTxt=`In flight${org?' from '+esc(org.iata||org.icao):''} · ${kmTxt} · ${Math.round(P.gs||0)} kt${fl(P.alt)}`;}
+    svg=trail(u,'#00d4ff',2.5)+icon(u,'solid');posTxt=`In flight${org?' from '+esc(org.iata||org.icao):''} · ${kmTxt} · ${Math.round(P.gs||0)} kt${fl(P.alt)}`;}
   else if((level==='lost'&&L.dr)||(level==='airline'&&L.adsb&&L.adsb.dr)){waiting=false;const LL=level==='lost'?L:L.adsb,dr=LL.dr,u=nearU(C.mapFraction(dr.distKm,maxKm)),du=dr.uncKm/maxKm;
     const seg=[];for(let i=0;i<=20;i++)seg.push(q(Math.max(0,u-du)+(Math.min(1,u+du)-Math.max(0,u-du))*i/20).map(v=>v.toFixed(1)).join(','));
     svg=trail(u,'#4a6274',2,0.9)+`<polyline points="${seg.join(' ')}" fill="none" stroke="#00d4ff" stroke-width="12" stroke-linecap="round" opacity="0.18"/>`+icon(dr.arrived?1:u,'est');
@@ -2418,20 +2431,24 @@ function renderFlightView(){
   else{
     // Theoretical position (SHOW_SCHEDULE_ESTIMATE): grey, hollow icon, always labelled, never shown as observed.
     const th=theoretical(f,t.eta);
-    if(th&&th.state==='enroute'){waiting=false;const u=nearU(th.totalKm>0?C.mapFraction(th.distKm,th.totalKm):C.mapFraction(th.distKm,maxKm)),a=q(u);svg=trail(u,'#5f6878',1.6,0.8)+icon(u,'theor')+`<text x="${a[0].toFixed(1)}" y="${(a[1]-14).toFixed(1)}" fill="#9aa3b5" font-size="11" text-anchor="middle" font-family="Inter,sans-serif">~${fmtKm(th.distKm)}</text>`+(f.originIcao?`<text x="${P0[0]}" y="${P0[1]+18}" fill="#8a93a6" font-size="11" text-anchor="middle" font-family="Inter,sans-serif" letter-spacing="1">${esc(f.originIcao)}</text>`:'');posTxt=`Theoretical position (not seen live), from the ETA and a typical cruise speed · about ${fmtKm(th.distKm)} from ${esc(hub)}`;}
+    if(th&&th.state==='enroute'){waiting=false;const u=nearU(th.totalKm>0?C.mapFraction(th.distKm,th.totalKm):C.mapFraction(th.distKm,maxKm)),a=q(u);svg=trail(u,'#5f6878',1.6,0.8)+icon(u,'theor')+`<text x="${a[0].toFixed(1)}" y="${(a[1]-14).toFixed(1)}" fill="#9aa3b5" font-size="11" text-anchor="middle" font-family="Inter,sans-serif">~${fmtKm(th.distKm)}</text>`;posTxt=`Theoretical position (not seen live), from the ETA and a typical cruise speed · about ${fmtKm(th.distKm)} from ${esc(hub)}`;}
     else if(th&&th.state==='notdeparted'){posTxt=`Not seen yet · theoretical take-off from ${esc(f.originIcao)} about ${m2t(th.depM)} (scheduled ETA minus the flight time), not observed`;}
     else if(th&&th.state==='arriving'){waiting=false;svg=trail(uRing,'#5f6878',1.6,0.8)+icon(uRing,'theor');posTxt=`Not seen yet · theoretically on final approach (scheduled ETA), not observed`;}
     else if(isToday(viewDate)&&sc.eta>nowMins()+AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))posTxt='Tracking starts '+fmtDur(AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))+' before the scheduled ETA';
   }
   if(waiting)svg=`<g transform="translate(${P0[0]+14},${P0[1]-6}) rotate(-25)" opacity="0.45"><path d="${PLANE_PATH}" fill="none" stroke="#8a93a6" stroke-width="1.4"/></g>`;
+  // Route airports: outbound flight in the air = the map goes to its destination (left end); otherwise
+  // origin on the left, destination named next to the hub.
+  const destCode=f.adb&&f.adb.dest,origCode=f.originIcao;
+  const apLabels=(inFlight?apHtml(destCode,'fv-ap-from','To '):sc.eta!==null?apHtml(origCode,'fv-ap-from','From '):'')
+    +apHtml(hub==='HUB'?'':hub,'fv-ap-hub')+(!inFlight&&destCode?apHtml(destCode,'fv-ap-to','To '):'');
   const map=`<div class="fv-map"><svg viewBox="0 0 600 190" preserveAspectRatio="none">
     <path d="M${P0} Q${P1} ${P2}" fill="none" stroke="#3a4352" stroke-width="1.5" stroke-dasharray="4 5"/>
     <circle cx="${P0[0]}" cy="${P0[1]}" r="3" fill="#3a4352"/>
     ${svg}
     <circle cx="${P2[0]}" cy="${P2[1]}" r="44" fill="none" stroke="#2f3746" stroke-dasharray="3 4"/>
     <circle cx="${P2[0]}" cy="${P2[1]}" r="8" fill="none" stroke="#4dffb4" stroke-width="2"/><circle cx="${P2[0]}" cy="${P2[1]}" r="3" fill="#4dffb4"/>
-    <text x="${P2[0]}" y="${P2[1]+26}" fill="#8a93a6" font-size="11" text-anchor="middle" font-family="Inter,sans-serif" letter-spacing="1">${esc(hub)}</text>
-  </svg><div class="fv-clock" id="fv-clock"></div><div class="fv-pos${waiting?' fv-wait':''}" id="fv-pos">${posTxt}</div><div class="fv-note">Schematic view, not to scale</div></div>`;
+  </svg>${apLabels}<div class="fv-clock" id="fv-clock"></div><div class="fv-pos${waiting?' fv-wait':''}" id="fv-pos">${posTxt}</div><div class="fv-note">Schematic view, not to scale</div></div>`;
   // headline: arrival (or departure for a departure-only flight or once the aircraft took off)
   const headKey=departed||sc.eta===null?'etd':'eta',headM=t[headKey];
   const headLbl=cx?(L&&L.airline&&L.airline.diverted?'Diverted':'Cancelled'):departed?'Took off (live)'
@@ -2482,7 +2499,7 @@ function renderFlightView(){
   const inbTxt=sc.eta!==null&&!cx?inboundText(f,L,false):'',lateM=departed||cx?null:depLate(f,L);
   const acTxt=al&&al.aircraftChange?`<div class="fv-inb late">Aircraft change: ${esc(al.aircraftChange.from)} to ${esc(al.aircraftChange.to)} · check the galley configuration</div>`:'';
   const cxTxt=al&&al.cancelled?`<div class="fv-inb late">${al.diverted?'Diverted':'Cancelled'} today (${esc(al.etdStatus||al.etaStatus)}). Back to normal tomorrow; the Sheet is not changed.</div>`:'';
-  const adbInfo=al?[al.aircraft&&'Aircraft '+esc(al.aircraft)+(al.reg?' ('+esc(al.reg)+')':''),al.origin&&'From '+esc(al.origin),al.dest&&'To '+esc(al.dest),al.terminal&&'Terminal '+esc(al.terminal),al.gate&&'Gate '+esc(al.gate)].filter(Boolean).join(' · '):'';
+  const adbInfo=al?[al.aircraft&&'Aircraft '+esc(al.aircraft)+(al.reg?' ('+esc(al.reg)+')':''),al.origin&&sc.eta!==null&&'From '+apLine(al.origin),al.dest&&'To '+apLine(al.dest),al.terminal&&'Terminal '+esc(al.terminal),al.gate&&'Gate '+esc(al.gate)].filter(Boolean).join(' · '):'';
   const inbStrip=cxTxt+acTxt+(lateM?`<div class="fv-inb late">Takeoff of ${esc(f.flightOut||f.flight)} not seen by live tracking, ${lateM} min after its departure time ${m2t(t.etd)}</div>`:'')+(inbTxt&&!departed?`<div class="fv-inb">${inbTxt}</div>`:'')+(adbInfo?`<div class="fv-inb">${adbInfo}</div>`:'');
   const demoBanner=f.demo?'<div class="fv-demo">Demo: fictive flight with simulated observations, not real data.</div>':simOn||cx&&L&&L.simulated?'<div class="fv-demo">Demo simulation on this screen only: nothing is written to the Sheet.</div>':'';
   const demoCtl=demoOn()?`<div class="fv-sim"><span class="fv-sim-lbl">Demo</span>${[15,30,60].map(m=>`<button onclick="simFlight('${f.id}','delay',${m})">Delay +${m}</button>`).join('')}<button onclick="simFlight('${f.id}','delay',prompt('Delay in minutes','45'))">Custom</button><button onclick="simFlight('${f.id}','early',20)">Early -20</button><button onclick="simFlight('${f.id}','cancel')">Cancel flight</button><button class="fv-sim-reset" onclick="simFlight('${f.id}','reset')">Reset</button></div>`:'';

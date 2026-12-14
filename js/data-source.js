@@ -106,7 +106,9 @@
 
   // Optional "Airports" tab (only used by the schedule based estimate, off by default).
   function parseAirports(rows) {
-    return parseTable(rows, 'ICAO').filter(o => o.ICAO && o.LAT && o.LON).map(o => ({ icao: o.ICAO.toUpperCase(), iata: (o.IATA || '').toUpperCase(), lat: parseFloat(o.LAT), lon: parseFloat(o.LON) }))
+    return parseTable(rows, 'ICAO').filter(o => o.ICAO && o.LAT && o.LON).map(o => ({ icao: o.ICAO.toUpperCase(), iata: (o.IATA || '').toUpperCase(), lat: parseFloat(o.LAT), lon: parseFloat(o.LON),
+      // CITY and AIRPORT_NAME (optional columns): shown on the flight sheet; NAME is the older short label.
+      city: o.CITY || o.NAME || '', name: o.AIRPORT_NAME || '' }))
       .filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lon));
   }
 
