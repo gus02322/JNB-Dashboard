@@ -431,3 +431,50 @@ async function chooseUnit(u){
   const ok=await sheetEdit({tab:'RULES',action:'setKv',name:'ACTIVE_UNITS',value:u},'Site: '+unitName(u)+' · every screen switches');
   if(!ok){const s=document.getElementById('cfg-unit-sel');if(s)s.value=cur;}
 }
+
+/* ---------- flights shown or hidden (Sheet column ACTIVE: empty = shown, NO = hidden) ---------- */
+// Ticks are kept here until Save, then written in one relay call. A cancelled flight stays cancelled.
+let flightQuery='',flightShowPending={};
+function flightActiveRaw(f){return String((f.raw||{}).ACTIVE||'').trim().toUpperCase();}
+function flightShownInSheet(f){return !['NO','FALSE','0'].includes(flightActiveRaw(f));}
+function flightShown(f){return Object.prototype.hasOwnProperty.call(flightShowPending,f.id)?flightShowPending[f.id]:flightShownInSheet(f);}
+function flightSearchKey(s){return String(s||'').toUpperCase().replace(/[\s-]+/g,'');}
+function flightMatchesQuery(f){
+  const q=flightSearchKey(flightQuery);if(!q)return true;
+  const n=AngaRules.normFlight(flightQuery),hay=[f.flight,f.flightIn,f.airline,(f.raw||{}).FLIGHT].map(flightSearchKey);
+  if(hay.some(h=>h.includes(q)))return true;
+  return !!(n&&[f.flight,f.flightIn].some(x=>x&&AngaRules.sameFlight(x,flightQuery)));
+}
+function visibleFlightRows(){return (AngaData.get().flightRows||[]).filter(flightMatchesQuery);}
+function flightPendingCount(){return Object.keys(flightShowPending).length;}
+function renderFlightVisibility(){
+  const el=document.getElementById('cfg-fvis');if(!el)return;
+  for(const id of Object.keys(flightShowPending)){const f=flightRowById(id);if(!f||flightShowPending[id]===flightShownInSheet(f))delete flightShowPending[id];}
+  const all=AngaData.get().flightRows||[],rows=visibleFlightRows(),on=rows.filter(flightShown).length,n=flightPendingCount();
+  const shownAll=all.filter(flightShown).length;
+  el.innerHTML=`<label class="fvis-all"><input type="checkbox" id="fvis-all" onchange="toggleAllFlights(this.checked)"${rows.length&&on===rows.length?' checked':''}${rows.length?'':' disabled'}> All${flightQuery?' (found)':''}</label>
+    <span class="biz-note">${shownAll} of ${all.length} flights shown on screens${flightQuery?' · '+rows.length+' found':''}</span>
+    ${n?`<button class="btn-primary" onclick="saveFlightVisibility()">Save (${n} change${n>1?'s':''})</button><button class="cfg-link" onclick="flightShowPending={};renderUnitPanels()">Cancel</button>`:''}`;
+  const cb=document.getElementById('fvis-all');if(cb)cb.indeterminate=on>0&&on<rows.length;
+}
+function setFlightQuery(v){flightQuery=String(v||'');renderUnitPanels();}
+function setFlightShown(f,on){if(on===flightShownInSheet(f))delete flightShowPending[f.id];else flightShowPending[f.id]=on;}
+function toggleFlightShown(id,on){const f=flightRowById(id);if(!f)return;setFlightShown(f,on);renderUnitPanels();}
+function toggleAllFlights(on){visibleFlightRows().forEach(f=>setFlightShown(f,on));renderUnitPanels();}
+// Same row in the Sheet as the relay's findRow: every match field equal (flight numbers compared normalised).
+function flightMatchUnique(f){
+  const m=flightMatch(f),keys=Object.keys(m),same=(a,b)=>{const x=String(a||'').trim().toUpperCase(),y=String(b||'').trim().toUpperCase();return x===y||!!(AngaRules.normFlight(x)&&AngaRules.sameFlight(x,y));};
+  return (AngaData.get().flightRows||[]).filter(g=>keys.every(k=>same((g.raw||{})[k],m[k]))).length===1;
+}
+async function saveFlightVisibility(){
+  const st=AngaData.get(),ids=Object.keys(flightShowPending),items=ids.map(id=>[flightRowById(id),flightShowPending[id]]).filter(x=>x[0]);
+  if(!items.length){flightShowPending={};renderUnitPanels();return;}
+  const value=(f,on)=>on?(flightActiveRaw(f).startsWith('CANCEL')?flightActiveRaw(f):''):'NO';
+  // Rows the relay can find without doubt go in one call; the others one by one (the relay refuses an unclear match).
+  const sure=items.filter(([f])=>flightMatchUnique(f)),unsure=items.filter(([f])=>!flightMatchUnique(f));
+  const label=items.length===1?items[0][0].flight+(items[0][1]?' shown':' hidden'):items.length+' flights updated';
+  let ok=true;
+  if(sure.length)ok=await sheetEdit({tab:st.unit,action:'saveRows',rows:sure.map(([f,on])=>({match:flightMatch(f),values:{ACTIVE:value(f,on)}}))},label);
+  for(const [f,on] of unsure){if(!ok)break;ok=await sheetEdit({tab:st.unit,action:'saveRow',match:flightMatch(f),values:{ACTIVE:value(f,on)}},label);}
+  if(ok){flightShowPending={};renderUnitPanels();}
+}
