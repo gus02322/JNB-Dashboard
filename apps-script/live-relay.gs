@@ -69,7 +69,7 @@ var TODAY_CACHE_SEC = 120;
 
 
 var SCHEDULE_SHEET = 'ScheduleCache';
-var SCHEDULE_HEAD = ['AIRPORT', 'DATE', 'DIR', 'NUMBER', 'TIME', 'CALLSIGN', 'AIRCRAFT', 'REG', 'AIRLINE', 'STATUS', 'FETCHED_AT', 'ORIGIN'];
+var SCHEDULE_HEAD = ['AIRPORT', 'DATE', 'DIR', 'NUMBER', 'TIME', 'CALLSIGN', 'AIRCRAFT', 'REG', 'AIRLINE', 'STATUS', 'FETCHED_AT', 'ORIGIN', 'DEST'];
 var AUDIT_SHEET = 'Audit';
 var AUDIT_HEAD = ['DATE', 'SOURCE', 'KEY', 'OLD', 'NEW'];
 var AUTO_COLS = ['AUTO_STA', 'AUTO_STD', 'AUTO_DAYS', 'AUTO_FLIGHT_IN', 'AUTO_CALLSIGN', 'AUTO_AIRLINE', 'AUTO_AIRCRAFT', 'AUTO_ORIGIN', 'STATUS'];
@@ -667,12 +667,17 @@ function resolveRow(r, sched, days, dayStopMin) {
     if (byReg.length) inNum = mode(byReg);
   }
   if (!inNum) {
+    // Number - 1 or + 1 is a guess: when the destination is known, the guess must come back from it
+    // (AC92 to Santiago is paired with AC93 from Santiago, never AC91 from Sao Paulo).
+    var dest = mode(depsT.map(function (d) { return d.dest; }).filter(String)) || String(r.auto.AUTO_DEST || '').toUpperCase();
     var k0 = parseInt(n.number, 10);
     [k0 - 1, k0 + 1, k0].some(function (k) {
       if (k <= 0) return false;
       var cand = n.prefix + k + n.suffix, hits = arrivalsFor(cand);
-      if (hits.length && hits.length * 2 >= depsT.length) { inNum = cand; return true; }
-      return false;
+      if (!hits.length || hits.length * 2 < depsT.length) return false;
+      var from = mode(hits.map(function (h) { return h.arr.origin; }).filter(String));
+      if (k !== k0 && dest && from && from !== dest) return false;
+      inNum = cand; return true;
     });
   }
   var pairs = inNum ? arrivalsFor(inNum) : [];
@@ -735,7 +740,7 @@ function loadSchedule(ss, airport, dates, noFetch) {
   rows.forEach(function (o) {
     if (o.AIRPORT !== airport || o.DIR === 'WINDOW' || o.DIR === 'FIDS' || /cancel/i.test(o.STATUS || '')) return;
     out.any = true;
-    var it = { date: o.DATE, time: o.TIME, number: o.NUMBER, callsign: o.CALLSIGN || '', aircraft: o.AIRCRAFT || '', reg: o.REG || '', airline: o.AIRLINE || '', origin: o.ORIGIN || '' };
+    var it = { date: o.DATE, time: o.TIME, number: o.NUMBER, callsign: o.CALLSIGN || '', aircraft: o.AIRCRAFT || '', reg: o.REG || '', airline: o.AIRLINE || '', origin: o.ORIGIN || '', dest: o.DEST || '' };
     if (o.DIR === 'DEP') {
       (out.dep[o.NUMBER] = out.dep[o.NUMBER] || []).push(it);
       if (o.CALLSIGN) (out.depCs[o.CALLSIGN] = out.depCs[o.CALLSIGN] || []).push(it);
@@ -798,7 +803,9 @@ function adbFetch(airport, date, half) {
       AIRCRAFT: String((x.aircraft && x.aircraft.model) || ''), REG: String((x.aircraft && x.aircraft.reg) || '').toUpperCase(),
       AIRLINE: String((x.airline && x.airline.name) || ''), STATUS: String(x.status || ''),
       // arrivals: airport the flight comes from (departure leg, or the movement's other airport)
-      ORIGIN: mv.dir === 'ARR' ? String(((x.departure && x.departure.airport) || (x.movement && x.movement.airport) || {}).icao || '').toUpperCase() : '' });
+      ORIGIN: mv.dir === 'ARR' ? String(((x.departure && x.departure.airport) || (x.movement && x.movement.airport) || {}).icao || '').toUpperCase() : '',
+      // departures: airport the flight goes to
+      DEST: mv.dir === 'DEP' ? String(((x.arrival && x.arrival.airport) || (x.movement && x.movement.airport) || {}).icao || '').toUpperCase() : '' });
   });
   return { items: items };
 }
@@ -1094,7 +1101,8 @@ function matchBoard(rows, moves, stamp) {
     var pastDay = cur && cur < String(stamp).slice(0, 10) && !(r.auto.AUTO_DEP_SCHED && minutesBetween(r.auto.AUTO_DEP_SCHED, stamp) < 720);
     if (cur && opDay > cur && !liveDone(r.auto) && !pastDay) return;
     var v = {}, fresh = cur !== opDay;
-    if (fresh) LIVE_COLS.forEach(function (c) { if (c !== 'AUTO_AIRCRAFT' && c !== 'AUTO_ORIGIN' && c !== 'AUTO_AIRCRAFT_PREV') v[c] = ''; });
+    // Origin and destination of a flight number do not change from one day to the next: kept until a new read.
+    if (fresh) LIVE_COLS.forEach(function (c) { if (c !== 'AUTO_AIRCRAFT' && c !== 'AUTO_ORIGIN' && c !== 'AUTO_DEST' && c !== 'AUTO_AIRCRAFT_PREV') v[c] = ''; });
     v.AUTO_LIVE_DATE = opDay;
     var am = aBest && aBest.m, dm = best && best.m;
     if (am) {
@@ -1103,7 +1111,8 @@ function matchBoard(rows, moves, stamp) {
     }
     if (dm) {
       v.AUTO_DEP_STATUS = dm.status; v.AUTO_DEP_SCHED = dm.sched; v.AUTO_DEP_REVISED = dm.revised; v.AUTO_DEP_ACTUAL = dm.actual;
-      v.AUTO_DEST = dm.other; v.AUTO_TERMINAL = dm.terminal; v.AUTO_GATE = dm.gate;
+      if (dm.other) v.AUTO_DEST = dm.other;
+      v.AUTO_TERMINAL = dm.terminal; v.AUTO_GATE = dm.gate;
     }
     var ac = dm && dm.model ? dm : am && am.model ? am : dm || am;
     v.AUTO_REG = ac.reg || (am && am.reg) || '';
@@ -1146,7 +1155,7 @@ function feedScheduleCache(ss, airport, moves, now, tz, plan) {
   });
   moves.forEach(function (m) {
     add({ AIRPORT: airport, DATE: m.sched.slice(0, 10), DIR: m.dir, NUMBER: m.number, TIME: m.sched.slice(11, 16), CALLSIGN: m.callsign,
-      AIRCRAFT: m.model, REG: m.reg, AIRLINE: m.airline, STATUS: m.status, FETCHED_AT: at, ORIGIN: m.dir === 'ARR' ? m.other : '' });
+      AIRCRAFT: m.model, REG: m.reg, AIRLINE: m.airline, STATUS: m.status, FETCHED_AT: at, ORIGIN: m.dir === 'ARR' ? m.other : '', DEST: m.dir === 'DEP' ? m.other : '' });
   });
   // Coverage marker: the window read, in local minutes, for the nightly resolution.
   var from = new Date(now.getTime() - 120 * 60000), to = new Date(now.getTime() + 600 * 60000);
@@ -1406,7 +1415,7 @@ function scheduleSheet(ss) {
     sh = ss.insertSheet(SCHEDULE_SHEET);
     sh.getRange(1, 1, 1, SCHEDULE_HEAD.length).setNumberFormat('@').setValues([SCHEDULE_HEAD]).setFontWeight('bold');
     sh.setFrozenRows(1);
-  }
+  } else sh.getRange(1, 1, 1, SCHEDULE_HEAD.length).setNumberFormat('@').setValues([SCHEDULE_HEAD]).setFontWeight('bold'); // DEST added after ORIGIN
   return sh;
 }
 

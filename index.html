@@ -16,11 +16,11 @@
 <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="config.js?v=20261214c"></script>
-<script src="js/rules.js?v=20261214c"></script>
-<script src="js/data-source.js?v=20261214c"></script>
-<script src="js/live-core.js?v=20261214c"></script>
-<script src="js/live.js?v=20261214c"></script>
+<script src="config.js?v=20261214f"></script>
+<script src="js/rules.js?v=20261214f"></script>
+<script src="js/data-source.js?v=20261214f"></script>
+<script src="js/live-core.js?v=20261214f"></script>
+<script src="js/live.js?v=20261214f"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -451,6 +451,7 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .fv-ap-hub { right: 10px; top: 75%; text-align: right; }
 .fv-ap-to { right: 10px; top: 48px; text-align: right; }
 .fv-ap-to b { color: #66aaff; }
+.fv-ap-next { display: block; font-style: normal; font-size: 11px; color: #66aaff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fv-eta { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid #2c3442; flex-wrap: wrap; }
 .fv-eta-lbl { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #4dffb4; margin-bottom: 4px; }
 .fv-eta-lbl.sched { color: #8a93a6; }
@@ -1243,7 +1244,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
   </div>
 </div>
 
-<script src="js/settings-admin.js?v=20261214c"></script>
+<script src="js/settings-admin.js?v=20261214f"></script>
 <script>
 const CFG=window.ANGA_CONFIG;
 // Wall clock of the unit (TIMEZONE in RULES / RULES_<UNIT>): every "now" of the app reads it.
@@ -2403,8 +2404,9 @@ function renderFlightView(){
   // Airports of the route (Airports tab): progress on the route, km flown and km to go.
   const apOf=code=>{const c=String(code||'').toUpperCase();return c?AngaData.get().airports.find(a=>a.icao===c||a.iata===c)||null:null;};
   // "Calgary · YYC" and "Calgary International Airport" (Airports tab), else the raw code.
-  const apHtml=(code,cls,prefix)=>{const c=String(code||'').toUpperCase();if(!c)return'';const a=apOf(c),id=a?(a.iata||a.icao):c;
-    return`<div class="fv-ap ${cls}"><b>${prefix||''}${a&&a.city?esc(a.city)+' · ':''}${esc(id)}</b>${a&&a.name?'<span>'+esc(a.name)+'</span>':''}</div>`;};
+  const apShort=code=>{const c=String(code||'').toUpperCase(),a=apOf(c);return(a&&a.city?esc(a.city)+' · ':'')+esc(a?(a.iata||a.icao):c);};
+  const apHtml=(code,cls,prefix,extra)=>{const c=String(code||'').toUpperCase();if(!c)return'';const a=apOf(c);
+    return`<div class="fv-ap ${cls}"><b>${prefix||''}${apShort(c)}</b>${a&&a.name?'<span>'+esc(a.name)+'</span>':''}${extra||''}</div>`;};
   const hubPt={lat:AngaData.setting('AIRPORT_LAT',NaN),lon:AngaData.setting('AIRPORT_LON',NaN)};
   const STALE=AngaData.setting('LIVE_STALE_MIN',10);
   const apLine=code=>{const a=apOf(code);return a?(a.city?esc(a.city)+' ('+esc(a.iata||a.icao)+(a.name?', '+esc(a.name):'')+')':esc(a.iata||a.icao)+(a.name?' ('+esc(a.name)+')':'')):esc(code);};
@@ -2453,8 +2455,10 @@ function renderFlightView(){
   // Route airports, one at each end: the hub on the right; on the left the destination for a departure
   // (departure only, or the aircraft has taken off), otherwise the origin of the inbound flight.
   const destCode=f.adb&&f.adb.dest,origCode=f.originIcao,outbound=departed||sc.eta===null;
+  // A turnaround still inbound: the next leg's destination under the hub ("Then to Santiago · SCL").
+  const nextLeg=!outbound&&destCode?'<i class="fv-ap-next">Then to '+apShort(destCode)+'</i>':'';
   const apLabels=(outbound?apHtml(destCode,'fv-ap-from','To '):apHtml(origCode,'fv-ap-from','From '))
-    +apHtml(hub==='HUB'?'':hub,'fv-ap-hub');
+    +apHtml(hub==='HUB'?'':hub,'fv-ap-hub','',nextLeg);
   const map=`<div class="fv-map"><svg viewBox="0 0 600 190" preserveAspectRatio="none">
     <path d="M${P0} Q${P1} ${P2}" fill="none" stroke="#3a4352" stroke-width="1.5" stroke-dasharray="4 5"/>
     <circle cx="${P0[0]}" cy="${P0[1]}" r="3" fill="#3a4352"/>
@@ -2513,11 +2517,14 @@ function renderFlightView(){
   const acTxt=al&&al.aircraftChange?`<div class="fv-inb late">Aircraft change: ${esc(al.aircraftChange.from)} to ${esc(al.aircraftChange.to)} · check the galley configuration</div>`:'';
   const cxTxt=al&&al.cancelled?`<div class="fv-inb late">${al.diverted?'Diverted':'Cancelled'} today (${esc(al.etdStatus||al.etaStatus)}). Back to normal tomorrow; the Sheet is not changed.</div>`:'';
   const adbInfo=al?[al.aircraft&&'Aircraft '+esc(al.aircraft)+(al.reg?' ('+esc(al.reg)+')':''),al.origin&&sc.eta!==null&&'From '+apLine(al.origin),al.dest&&'To '+apLine(al.dest),al.terminal&&'Terminal '+esc(al.terminal),al.gate&&'Gate '+esc(al.gate)].filter(Boolean).join(' · '):'';
+  // Tracker links of each leg: the incoming flight (arrival) and the departing flight, each under its own number.
+  const inTrk=sc.eta!==null?incomingNumber(f,L):'',legs=inTrk&&inTrk.toUpperCase()!==f.flight.toUpperCase()?[[inTrk,'arrival'],[f.flight,'departure']]:[[f.flight,'']];
+  const trkLinks=legs.map(([n,w])=>`<a href="${trackerUrl(CFG.TRACKER_LIVE_URL,n)}" target="_blank" rel="noopener">Track ${esc(n)}${w?' ('+w+')':''} ↗</a><a href="${trackerUrl(CFG.TRACKER_HISTORY_URL,n)}" target="_blank" rel="noopener">${esc(n)} history ↗</a>`).join('');
   const inbStrip=cxTxt+acTxt+(lateM?`<div class="fv-inb late">Takeoff of ${esc(f.flightOut||f.flight)} not seen by live tracking, ${lateM} min after its departure time ${m2t(t.etd)}</div>`:'')+(inbTxt&&!departed?`<div class="fv-inb">${inbTxt}</div>`:'')+(adbInfo?`<div class="fv-inb">${adbInfo}</div>`:'');
   const demoBanner=f.demo?'<div class="fv-demo">Demo: fictive flight with simulated observations, not real data.</div>':simOn||cx&&L&&L.simulated?'<div class="fv-demo">Demo simulation on this screen only: nothing is written to the Sheet.</div>':'';
   const demoCtl=demoOn()?`<div class="fv-sim"><span class="fv-sim-lbl">Demo</span>${[15,30,60].map(m=>`<button onclick="simFlight('${f.id}','delay',${m})">Delay +${m}</button>`).join('')}<button onclick="simFlight('${f.id}','delay',prompt('Delay in minutes','45'))">Custom</button><button onclick="simFlight('${f.id}','early',20)">Early -20</button><button onclick="simFlight('${f.id}','cancel')">Cancel flight</button><button class="fv-sim-reset" onclick="simFlight('${f.id}','reset')">Reset</button></div>`:'';
   document.getElementById('fv-box').innerHTML=`<div class="fv-head"><span class="fv-dot" style="background:${color}"></span><span class="fv-flight">${esc(f.flight)}</span><span class="fv-sub">${esc(f.airline)} · ${dir}${meal}</span>${pill}<span class="fv-close" onclick="closeFlightView()" title="Close">✕</span></div>
-    ${demoBanner}${inbStrip}${map}${eta}${cards}${tl}${demoCtl}<div class="fv-links"><a href="${trackerUrl(CFG.TRACKER_LIVE_URL,f.flight)}" target="_blank" rel="noopener">Open in a flight tracker ↗</a><a href="${trackerUrl(CFG.TRACKER_HISTORY_URL,f.flight)}" target="_blank" rel="noopener">Flight history ↗</a></div>`;
+    ${demoBanner}${inbStrip}${map}${eta}${cards}${tl}${demoCtl}<div class="fv-links">${trkLinks}</div>`;
   tickFlightView();
 }
 function tickFlightView(){
