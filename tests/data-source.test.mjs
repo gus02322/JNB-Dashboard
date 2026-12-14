@@ -229,14 +229,15 @@ test('Devices tab: one row per screen, lists split on commas', () => {
 
 test('timing rules per airline (Airlines tab) win over the unit rules for its flights only', () => {
   const tab = 'FLIGHT,AIRLINE,DAYS,ETA,ETD,DURATION_MIN\nZZ101,Demo Air One,1,16:15,19:10,600\nZY202,Demo Two,1,16:15,19:10,600\n';
-  const al = 'NAME,IATA,ICAO,SEAL_TO_TRUCK_WIDE_MIN,TURN_TRUCK_OFFSET_MIN,BOX_D_OFFSET_MIN\nDemo Air One,ZZ,ZZZ,90,-20,-180\nDemo Two,ZY,ZZY,,,\n';
+  const al = 'NAME,IATA,ICAO,SEAL_TO_TRUCK_WIDE_MIN,TURN_TRUCK_OFFSET_MIN,BOX_LONG_HAUL_MIN\nDemo Air One,ZZ,ZZZ,90,-20,600\nDemo Two,ZY,ZZY,,,\n';
   const b = DS.buildUnit(DS.readUnitRows(DS.parseCSV(tab, true)), { unit: 'U', defaultUnit: 'U', airlines: DS.parseAirlines(DS.parseCSV(al)), settings: { LONG_HAUL_MIN: '300' }, boxTime: [] });
   const [a, c] = b.flights;
   assert.equal(a.rulesFrom, 'airline');
   assert.equal(a.truck, '15:55'); // ETA - 20
   assert.equal(a.sealing, '14:25'); // long haul: Truck - 90
-  assert.equal(a.box.m, 14 * 60 + 25 - 180);
+  assert.equal(a.box.m, 9 * 60 + 10); // long haul: ETD 19:10 - 10h (airline)
   assert.equal(c.rulesFrom, 'unit');
   assert.equal(c.truck, '15:45');
   assert.equal(c.sealing, '13:45');
+  assert.equal(c.box.m, 7 * 60 + 10); // long haul: ETD 19:10 - 12h (unit)
 });
