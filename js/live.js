@@ -382,7 +382,7 @@
   // level: 'live' (fresh position), 'lost' (seen then lost: estimated, never shown as live),
   // 'landed' (detected on the ground after being seen in flight), 'sim' (demo simulation).
   function forFlight(f) {
-    if (!f) return null;
+    if (!f || !data) return null; // before start() (first drawing of the page): no settings yet, nothing live to show
     if (sims[f.id]) return simView(f);
     if (demo && f.id === demo.id) return demo.view();
     const st = state && state.day === todayKey(unitNow()) ? state.flights[f.id] : null;
