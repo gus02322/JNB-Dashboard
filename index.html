@@ -2533,7 +2533,7 @@ function renderFlightView(){
     tl=`<div class="fv-tl"><div class="fv-tl-axis"></div>${ticks}${pts.map(p=>`<div class="fv-tl-dia" style="left:${pos(p[1])};background:${p[0]};box-shadow:0 0 8px ${p[0]}88" title="${p[2]} ${m2t(p[1])}"></div>`).join('')}${now}</div>`;}
   // this flight's own rules, from the Sheet
   const rules=[],pl=f.plan;
-  if(pl){rules.push('Profile '+pl.profile+' ('+pl.profileSource+(pl.ground!==null?', ground '+fmtDur(pl.ground):'')+')'+(pl.profile==='DAYSTOP'?': a late arrival moves the Strip truck only':': the truck follows the ETA, the sealing stays fixed'));
+  if(pl){rules.push('Profile '+pl.profile+' ('+pl.profileSource+(pl.ground!==null?', ground '+fmtDur(pl.ground):'')+')'+(pl.profile==='DAYSTOP'?': a late arrival moves the Strip truck only':': one truck, ETD rule, never before the ETA rule; the sealing stays fixed'));
     if(pl.strip!==null&&pl.strip!==undefined)rules.push('Truck Strip = '+pl.stripText);
     rules.push((pl.strip!==null&&pl.strip!==undefined?'Truck Load = ':'Truck = ')+pl.truckText+(f.src&&f.src.truck==='manual'?', Sheet value used':''));
     rules.push('Sealing = '+pl.sealText+(f.src&&f.src.sealing==='manual'?', Sheet value used':''));}

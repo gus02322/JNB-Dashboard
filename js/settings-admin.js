@@ -28,7 +28,7 @@ function fval(id){const el=document.getElementById(id);return el?String(el.value
 /* ---------- business rules (no API / system key) ---------- */
 const PROFILE_LBL={TURN:'Strip & load',DAYSTOP:'Day stop'};
 const BIZ_GROUPS=[
-  ['Truck departure',['DAY_STOP_MIN_GROUND','TURN_TRUCK_OFFSET_MIN','DAYSTOP_STRIP_OFFSET_MIN','DAYSTOP_TRUCK_OFFSET_MIN']],
+  ['Truck departure',['DAY_STOP_MIN_GROUND','TURN_TRUCK_ETD_OFFSET_MIN','TURN_TRUCK_OFFSET_MIN','DAYSTOP_STRIP_OFFSET_MIN','DAYSTOP_TRUCK_OFFSET_MIN']],
   ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','HAUL_FILTER_MIN']],
   ['Box Time',['BOX_LONG_HAUL_MIN','BOX_SHORT_HAUL_MIN']],
   ['TSU and Deadhead',['TSU_END']],
@@ -39,7 +39,8 @@ const BIZ_GROUPS=[
 const HIDDEN_RULES=['WIDEBODY_AIRLINES','WIDEBODY_TYPES','TRUCK_EXCEPTIONS','SEAL_EXCEPTIONS'];
 // Plain labels shown to users: [label, help]. The rule code stays in the tooltip.
 const BIZ_LABELS={
-  TURN_TRUCK_OFFSET_MIN:['Strip & load: when the truck leaves','Quick turn: one truck empties the aircraft and loads the outbound meals in the same visit. It leaves this many minutes before (-) or after (+) the arrival. Example: -30 = 30 min before the aircraft lands. Moves with a late arrival.'],
+  TURN_TRUCK_ETD_OFFSET_MIN:['Strip & load: when the truck leaves','One truck empties the aircraft and loads the outbound meals in the same visit. It leaves this many minutes before the departure. Example: -180 = 3 h before take-off. Never earlier than the limit below.'],
+  TURN_TRUCK_OFFSET_MIN:['Strip & load: earliest truck vs arrival','The strip & load truck never leaves before this many minutes before (-) or after (+) the arrival: the aircraft must be there. Example: -30 = not before 30 min before landing. On a short turn, or when the aircraft is late, the truck follows the arrival.'],
   DAYSTOP_STRIP_OFFSET_MIN:['Day stop: when the Strip truck leaves','Day stop: a first truck empties the aircraft after landing. It leaves this many minutes before (-) or after (+) the arrival. Example: -30 = 30 min before the aircraft lands. Moves with a late arrival. No sealing for this truck.'],
   DAYSTOP_TRUCK_OFFSET_MIN:['Day stop: when the Load truck leaves','Day stop: a second truck brings the meals and drinks before take-off. It leaves this many minutes before the departure. Example: -180 = 3 h before take-off. The sealing and the Box Time depend on it. A late arrival does not move it.'],
   DAY_STOP_MIN_GROUND:['Ground time that makes a flight a day stop','A flight scheduled on the ground at least this many minutes is a day stop (two trucks: Strip, then Load); shorter, it is a strip & load (one truck). Example: 720 = 12 h (a 5 h turn is still a strip & load). A flight can be set by hand in Flights > Ground profile.'],
@@ -180,7 +181,8 @@ const AL_RULES=[
   ['SEAL_TO_TRUCK_MIN','Sealing before truck, short haul (min)','num'],
   ['SEAL_TO_TRUCK_WIDE_MIN','Sealing before truck, long haul (min)','num'],
   ['DAY_STOP_MIN_GROUND','Day stop from this ground time (min)','num'],
-  ['TURN_TRUCK_OFFSET_MIN','Strip & load: truck vs arrival (min)','num'],
+  ['TURN_TRUCK_ETD_OFFSET_MIN','Strip & load: truck vs departure (min)','num'],
+  ['TURN_TRUCK_OFFSET_MIN','Strip & load: earliest truck vs arrival (min)','num'],
   ['DAYSTOP_STRIP_OFFSET_MIN','Day stop: Strip truck vs arrival (min)','num'],
   ['DAYSTOP_TRUCK_OFFSET_MIN','Day stop: Load truck vs departure (min)','num'],
   ['BOX_LONG_HAUL_MIN','Box Time before ETD, long haul (min)','num'],
