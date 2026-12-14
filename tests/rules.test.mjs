@@ -295,3 +295,35 @@ test('short haul day stop: Box Time (ETD - 4h) comes before the sealing (Truck E
   assert.equal(R.m2t(p.box.m), '14:00');
   assert.ok(p.box.m < p.seal);
 });
+
+test('day stop threshold: 5 h on the ground by default (DAY_STOP_MIN_GROUND 300)', () => {
+  const d = R.readRules(() => undefined);
+  assert.equal(d.dayStopMinGround, 300);
+  assert.equal(d.dayStopStrip, -30);
+  assert.equal(R.computeRow({ flight: 'QQ1', eta: '08:00', etd: '12:59' }, d).profile, 'TURN');
+  assert.equal(R.computeRow({ flight: 'QQ1', eta: '08:00', etd: '13:00' }, d).profile, 'DAYSTOP');
+});
+
+test('day stop: two trucks, Strip from the ETA and Load from the ETD; quick turn: one truck, no Strip', () => {
+  const p = R.computeRow({ flight: 'QQ840', eta: '08:10', etd: '22:25' }, rules);
+  assert.equal(t(p.strip), '07:40');
+  assert.equal(p.stripSource, 'rule');
+  assert.equal(t(p.truck), '19:25');
+  assert.equal(R.computeRow({ flight: 'QQ852', eta: '11:25', etd: '13:10' }, rules).strip, null);
+  // no STA (night stop): nothing to strip on the day
+  assert.equal(R.computeRow({ flight: 'QQ62', eta: '', etd: '09:00' }, rules).strip, null);
+  // STRIP typed in the Sheet wins; airline offset applies
+  assert.equal(t(R.computeRow({ flight: 'QQ840', eta: '08:10', etd: '22:25', strip: '08:20' }, rules).strip), '08:20');
+  const al = R.readRules(k => ({ DAYSTOP_STRIP_OFFSET_MIN: '15' })[k]);
+  assert.equal(t(R.computeRow({ flight: 'QQ840', eta: '08:10', etd: '22:25' }, al).strip), '08:25');
+});
+
+test('day stop late arrival: the Strip truck follows the ETA, Load, Sealing and ETD stay', () => {
+  const plan = R.computeRow({ flight: 'QQ840', eta: '08:10', etd: '22:25' }, rules);
+  const late = R.applyEta(plan, plan.eta + 45, rules);
+  assert.equal(t(late.strip), '08:25');
+  assert.equal(late.truck, plan.truck);
+  assert.equal(late.seal, plan.seal);
+  assert.equal(late.etd, plan.etd);
+  assert.equal(R.applyEta(plan, plan.eta + 3, rules).strip, plan.strip); // under the threshold
+});
