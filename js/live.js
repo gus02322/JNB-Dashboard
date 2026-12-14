@@ -260,7 +260,7 @@
     flights.forEach(f => {
       const st = fs(f.id);
       const arr = t.arr && t.arr[String(f.flightIn || f.flight).toUpperCase() + '|' + f.eta];
-      if (arr && st.landedAt === undefined && C.t2m(arr) !== null) {
+      if (arr && st.landedAt === undefined && C.t2m(arr) !== null && C.t2m(arr) <= nowMins(now) + 5) {
         st.landedAt = st.eta = C.t2m(arr); st.confidence = 'landed'; st.airborneSeen = true; st.seenAt = Date.now(); st.fromRelay = true;
         addLog({ flight: f.flight, field: 'ETA', old: f.eta, new: arr, reason: 'landing detected by the relay' });
       }
@@ -275,11 +275,17 @@
   // AeroDataBox times of today (AUTO_ live columns of the unit tab, read with the Sheet, no relay needed).
   // st.airline: { eta, etd (actual, else revised, else scheduled), kinds, statuses, delays, cancelled,
   // diverted, aircraft change, hex, gate, match with the Sheet times, checkedAt }.
+  function forgetLanding(st) { delete st.landedAt; delete st.landedBy; delete st.eta; delete st.confidence; delete st.fromRelay; }
   function seedFromAdb(flights, now) {
     const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const und = v => (v === null ? undefined : v);
+    const nmNow = nowMins(now);
     flights.forEach(f => {
       const st = fs(f.id), a = RU.adbDay(f.adb, iso(now));
+      // A landing or take-off later than now cannot be real (kept in the browser from a wrong reading):
+      // forgotten, as is one from the airline that the airline no longer reports.
+      if (st.landedAt !== undefined && (st.landedAt > nmNow + 5 || (st.landedBy === 'adb' && !(a && a.arr.actual !== null)))) forgetLanding(st);
+      if (st.departedAt !== undefined && (st.departedAt > nmNow + 5 || (st.depBy === 'adb' && !(a && a.dep.actual !== null)))) { delete st.departedAt; delete st.depBy; delete st.depEstimated; }
       if (!a) { delete st.airline; return; }
       const prev = st.airline || {};
       const al = {
