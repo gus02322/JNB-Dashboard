@@ -25,7 +25,7 @@
     ['TIGHT_SLOT_MIN', '30', 'Alert "Slot too tight" when a moved Sealing or Truck is less than this many minutes from now'],
     ['DAYSTOP_MARGIN_MIN', '60', 'DAYSTOP: alert when the live ETA leaves less than this many minutes before Truck'],
     ['BOX_LONG_HAUL_MIN', '720', 'Box Time = ETD minus this many minutes, long haul (D-1 when it falls the day before)'],
-    ['BOX_SHORT_HAUL_MIN', '180', 'Box Time = ETD minus this many minutes, short haul (D-1 when it falls the day before)'],
+    ['BOX_SHORT_HAUL_MIN', '240', 'Box Time = ETD minus this many minutes, short haul (D-1 when it falls the day before)'],
     ['TSU_END', '', 'Default TSU end when the airline has none: HH:MM, or minutes before the Box Time'],
     ['THEORETICAL_SPEED_KMH', '850', 'Theoretical position of a flight not seen yet: typical cruise speed, km/h'],
     ['THEORETICAL_MARGIN_MIN', '20', 'Theoretical position: taxi, climb and approach time added to the flight time, minutes'],
@@ -153,7 +153,7 @@
   }
 
   // Box Time slot from the rule (decided 14/12): ETD - BOX_LONG_HAUL_MIN (720) for a long haul flight,
-  // ETD - BOX_SHORT_HAUL_MIN (180) for a short haul one. etd may be >= 1440 (next day).
+  // ETD - BOX_SHORT_HAUL_MIN (240, decided 14/12) for a short haul one. etd may be >= 1440 (next day).
   // Returns { day: 'D' | 'D-1' | 'D+1', dayOff, m, haul } or null; D = the flight's operating day.
   function boxSlot(etd, long, R) {
     if (etd === null || etd === undefined) return null;
