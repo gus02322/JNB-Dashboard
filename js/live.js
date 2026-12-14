@@ -43,7 +43,7 @@
       before: g('ADSB_WINDOW_BEFORE_MIN', 60), after: Math.max(g('ADSB_WINDOW_AFTER_MIN', 600), 60),
       depLateMin: g('DEP_LATE_MIN', 15),
       approachMarginMin: g('APPROACH_MARGIN_MIN', 5), minGsKt: g('MIN_GS_KT', 150), maxPosAgeSec: g('MAX_POSITION_AGE_SEC', 120),
-      dayStopMinGround: g('DAY_STOP_MIN_GROUND', 360),
+      dayStopMinGround: g('DAY_STOP_MIN_GROUND', 300),
       threshold: g('RECALC_THRESHOLD_MIN', 5), tight: g('TIGHT_SLOT_MIN', 30),
       groundNm: g('LANDED_RADIUS_NM', GROUND_NM), finalNm: FINAL_NM, approachNm: APPROACH_NM,
       posFreshMult: g('POS_FRESH_MULT', 2), posMediumMin: g('POS_MEDIUM_MIN', 30), posLowMin: g('POS_LOW_MIN', 60),
@@ -348,10 +348,11 @@
       addLog({ flight: f.flight, field: 'Day stop margin', old: C.m2t(plan.truck), new: 'ETA ' + C.m2t(eta), reason: res.reason });
       tightQueue.push({ flight: f.flight, airline: f.airline, type: 'truck', lbl: 'Truck Dep', time: C.m2t(plan.truck), minsLeft: Math.round(plan.truck - nm), badge: 'Day stop margin' });
     }
-    const prev = st.applied || { etd: plan.etd, seal: plan.seal, truck: plan.truck };
+    const prev = Object.assign({ etd: plan.etd, seal: plan.seal, truck: plan.truck, strip: plan.strip === undefined ? null : plan.strip }, st.applied || {});
     const next = {};
     const reason = (src === 'airline' ? 'live ETA ' : src === 'landed' ? 'landed ' : 'live ETA ') + C.m2t(eta) + (res.reason ? ' (' + res.reason + ')' : '');
-    [['etd', 'ETD'], ['seal', 'Sealing'], ['truck', 'Truck Dep']].forEach(([k, label]) => {
+    [['etd', 'ETD'], ['seal', 'Sealing'], ['truck', st.dayStop ? 'Truck Load' : 'Truck Dep'], ['strip', 'Truck Strip']].forEach(([k, label]) => {
+      if (k === 'strip' && (prev.strip === null || res.strip === null || res.strip === undefined)) { next.strip = prev.strip; return; }
       // A Sealing or Truck already past is done: a late live estimate never moves it afterwards.
       const r = k !== 'etd' && prev[k] !== null && prev[k] < nm ? { value: prev[k], changed: false } : C.applyWithThreshold(prev[k], res[k], p.threshold);
       next[k] = r.value;
@@ -413,6 +414,7 @@
       level, ageMin, dr, landedAt: st.landedAt,
       eta: st.eta, confidence: st.confidence, landed: !!st.landedAt, routeOk: st.routeOk, pos: st.pos, seenAt: st.seenAt,
       etd: a.etd, seal: a.seal, truck: a.truck, dayStop: st.dayStop, departedAt: st.departedAt, depEstimated: st.depEstimated, out: st.out,
+      strip: a.strip, stripAuto: a.strip !== undefined && a.strip !== null && a.strip !== plan.strip,
       sealAuto: a.seal !== undefined && a.seal !== plan.seal, truckAuto: a.truck !== undefined && a.truck !== plan.truck, etdAuto: a.etd !== undefined && a.etd !== plan.etd,
       boxShift: st.boxShift || 0, d1Check: !!st.d1Check, delay: plan.eta !== null && plan.eta !== undefined ? st.eta - plan.eta : null,
       inbound: inboundView(f, st), depGround: st.depState === 'ground', airline: st.airline, landedBy: st.landedBy, depBy: st.depBy,
@@ -434,6 +436,7 @@
     return {
       level: 'airline', airline: al, adsb, eta: al.eta, landedAt: undefined, landed: false,
       etd: a.etd, seal: a.seal, truck: a.truck, dayStop: plan.profile === 'DAYSTOP', departedAt: departed ? st.departedAt : undefined, depEstimated: st.depEstimated, out: relayOk ? st.out : null,
+      strip: a.strip, stripAuto: a.strip !== undefined && a.strip !== null && a.strip !== plan.strip,
       sealAuto: a.seal !== undefined && a.seal !== plan.seal, truckAuto: a.truck !== undefined && a.truck !== plan.truck, etdAuto: a.etd !== undefined && a.etd !== plan.etd,
       boxShift: st.boxShift || 0, d1Check: !!st.d1Check, delay: al.arrDelay !== null && al.arrDelay !== undefined ? al.arrDelay : plan.eta !== null && plan.eta !== undefined ? al.eta - plan.eta : null,
       inbound: relayOk ? inboundView(f, st) : null, depGround: relayOk && st.depState === 'ground',
@@ -464,6 +467,7 @@
     const res = eta === null ? { moved: false, etd: plan.etd, seal: plan.seal, truck: plan.truck, d1Check: false } : RU.applyEta(plan, eta, rules);
     return {
       level: 'sim', simulated: true, sim: s, eta: eta, etd: res.etd, seal: res.seal, truck: res.truck, dayStop: plan.profile === 'DAYSTOP',
+      strip: res.strip, stripAuto: res.strip !== null && res.strip !== undefined && res.strip !== plan.strip,
       sealAuto: res.seal !== plan.seal, truckAuto: res.truck !== plan.truck, etdAuto: res.etd !== plan.etd,
       boxShift: res.seal !== null && plan.seal !== null ? res.seal - plan.seal : 0, d1Check: !!res.d1Check, marginAlert: !!res.marginAlert,
       delay: s.delta, reason: res.reason || '',
@@ -481,7 +485,7 @@
     if (kind === 'cancel') entry('Flight', plan.etd, 'CANCELLED');
     else {
       entry('ETA', plan.eta, C.m2t(v.eta));
-      [['truck', 'Truck Dep'], ['seal', 'Sealing'], ['etd', 'ETD']].forEach(([k, lbl]) => { if (v[k] !== plan[k]) entry(lbl, plan[k], C.m2t(v[k])); });
+      [['strip', 'Truck Strip'], ['truck', plan.profile === 'DAYSTOP' ? 'Truck Load' : 'Truck Dep'], ['seal', 'Sealing'], ['etd', 'ETD']].forEach(([k, lbl]) => { if (v[k] !== undefined && v[k] !== null && v[k] !== plan[k]) entry(lbl, plan[k], C.m2t(v[k])); });
     }
     if (simLog.length > LOG_MAX) simLog.length = LOG_MAX;
     notify();

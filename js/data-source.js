@@ -79,7 +79,7 @@
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 
   // Timing rules an airline can set for its own flights (Airlines tab columns, empty = unit rule).
-  const AIRLINE_RULES = ['SEAL_TO_TRUCK_MIN', 'SEAL_TO_TRUCK_WIDE_MIN', 'TURN_TRUCK_OFFSET_MIN', 'DAYSTOP_TRUCK_OFFSET_MIN', 'BOX_LONG_HAUL_MIN', 'BOX_SHORT_HAUL_MIN'];
+  const AIRLINE_RULES = ['SEAL_TO_TRUCK_MIN', 'SEAL_TO_TRUCK_WIDE_MIN', 'TURN_TRUCK_OFFSET_MIN', 'DAYSTOP_TRUCK_OFFSET_MIN', 'DAYSTOP_STRIP_OFFSET_MIN', 'DAY_STOP_MIN_GROUND', 'BOX_LONG_HAUL_MIN', 'BOX_SHORT_HAUL_MIN'];
   function parseAirlines(rows) {
     return parseTable(rows, 'NAME').filter(o => o.NAME).map(o => ({
       rules: Object.fromEntries(AIRLINE_RULES.filter(k => o[k] !== undefined && String(o[k]).trim() !== '').map(k => [k, String(o[k]).trim()])),
@@ -210,7 +210,7 @@
       const status = o.STATUS || (manualTimes ? 'Manual override' : eta || etd ? 'Resolved' : 'Unresolved');
       if (!eta && !etd) flag(days.length || !daysText ? 'warn' : 'info', o, 'Unresolved: no ETA / ETD (manual or automatic) yet');
       const row = {
-        flight: flightRaw, eta, etd, sealing: time(o.SEALING), truck: time(o.TRUCK),
+        flight: flightRaw, eta, etd, sealing: time(o.SEALING), truck: time(o.TRUCK), strip: time(o.STRIP),
         profile: o.RULE_PROFILE || '',
         aircraft: auto('AIRCRAFT'), durationMin: o.DURATION_MIN || '', haulMin: haulMinutes(o.DURATION_MIN, auto('DEST'), o.ORIGIN_ICAO || auto('ORIGIN')), airlineIata: al ? al.iata : '', airlineIcao: al ? al.icao : '', defaultProfile: al ? al.defaultProfile : '',
       };
@@ -238,7 +238,7 @@
         id: ctx.unit + ':' + (si !== null ? 'si' + si : 'r' + o._row) + ':' + n.norm,
         unit: ctx.unit, row: o._row, si, norm: n.norm,
         airline: airlineName || n.prefix, mealType: (o.MEAL || '').toLowerCase(), flight: flightRaw,
-        eta, etd, sealing: time(o.SEALING) || R.m2t(plan.seal), truck: time(o.TRUCK) || R.m2t(plan.truck), nightStop,
+        eta, etd, sealing: time(o.SEALING) || R.m2t(plan.seal), truck: time(o.TRUCK) || R.m2t(plan.truck), strip: plan.strip === null ? '' : time(o.STRIP) || R.m2t(plan.strip), nightStop,
         days, flightOut: o.FLIGHT_OUT || '', flightIn, callsigns: [...new Set(inCalls.concat(extra))], inGuess, outCallsigns: R.callsigns(o.FLIGHT_OUT || flightRaw, prefixes),
         originIcao: (o.ORIGIN_ICAO || auto('ORIGIN') || '').toUpperCase(), durationMin: o.DURATION_MIN ? parseInt(o.DURATION_MIN, 10) || null : null, haulMin: row.haulMin,
         status, notes: o.NOTES || '', cancelled, aircraft: row.aircraft, adb,

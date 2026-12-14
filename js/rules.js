@@ -15,8 +15,9 @@
   // Default value and plain description of every timing rule (also written to the RULES tab).
   const RULE_DEFS = [
     ['TURN_TRUCK_OFFSET_MIN', '-30', 'Profile TURN: Truck = ETA + this offset, minutes'],
-    ['DAYSTOP_TRUCK_OFFSET_MIN', '-180', 'Profile DAYSTOP: Truck = ETD + this offset, minutes'],
-    ['DAY_STOP_MIN_GROUND', '360', 'Scheduled ground time (STD - STA) from which a flight is a DAYSTOP, minutes'],
+    ['DAYSTOP_TRUCK_OFFSET_MIN', '-180', 'Profile DAYSTOP: Load truck = ETD + this offset, minutes'],
+    ['DAYSTOP_STRIP_OFFSET_MIN', '-30', 'Profile DAYSTOP: Strip truck (empties the aircraft) = ETA + this offset, minutes'],
+    ['DAY_STOP_MIN_GROUND', '300', 'Scheduled ground time (STD - STA) from which a flight is a DAYSTOP, minutes'],
     ['SEAL_TO_TRUCK_MIN', '30', 'Sealing = Truck - this many minutes (short haul)'],
     ['SEAL_TO_TRUCK_WIDE_MIN', '120', 'Sealing = Truck - this many minutes (long haul)'],
     ['HAUL_FILTER_MIN', '360', 'Long / short haul filter of the screens: flight time (minutes) from which a flight is long haul, when LONG_HAUL_MIN is empty'],
@@ -127,7 +128,7 @@
     const num = k => { const n = Number(String(raw(k)).replace(',', '.')); return Number.isFinite(n) ? n : Number(DEFAULTS[k]); };
     const time = k => { const t = t2m(raw(k)); return t === null ? t2m(DEFAULTS[k]) : t; };
     return {
-      turnTruck: num('TURN_TRUCK_OFFSET_MIN'), dayStopTruck: num('DAYSTOP_TRUCK_OFFSET_MIN'), dayStopMinGround: num('DAY_STOP_MIN_GROUND'),
+      turnTruck: num('TURN_TRUCK_OFFSET_MIN'), dayStopTruck: num('DAYSTOP_TRUCK_OFFSET_MIN'), dayStopStrip: num('DAYSTOP_STRIP_OFFSET_MIN'), dayStopMinGround: num('DAY_STOP_MIN_GROUND'),
       sealToTruck: num('SEAL_TO_TRUCK_MIN'), sealToTruckWide: num('SEAL_TO_TRUCK_WIDE_MIN'),
       longHaul: raw('LONG_HAUL_MIN') === '' || !Number.isFinite(Number(raw('LONG_HAUL_MIN'))) ? null : Number(raw('LONG_HAUL_MIN')),
       threshold: num('RECALC_THRESHOLD_MIN'), tight: num('TIGHT_SLOT_MIN'),
@@ -216,9 +217,16 @@
     const sealRule = truckRule === null ? null : truckRule - gap;
     const seal = sealManual !== null ? alignTo(sealManual, truck !== null ? truck - gap : etd) : (truck === null ? null : truck - gap);
     const box = boxSlot(etd, wide, R);
+    // Day stop: a second truck, Strip (empties the aircraft), tied to the ETA. The Load truck above (ETD rule)
+    // keeps the Sealing and the Box Time. Quick turn: one truck does both, no Strip.
+    const stripManual = t2m(row.strip);
+    const stripRule = p.profile === 'DAYSTOP' && eta !== null ? eta + R.dayStopStrip : null;
+    const strip = p.profile !== 'DAYSTOP' ? null : stripManual !== null ? alignTo(stripManual, stripRule !== null ? stripRule : eta) : stripRule;
     return {
       profile: p.profile, profileSource: p.source, ground: p.ground, eta, etd, wide,
-      truck, seal, truckRule, sealRule, box,
+      truck, seal, truckRule, sealRule, box, strip, stripRule,
+      stripSource: strip === null ? '' : stripManual !== null ? 'manual' : 'rule',
+      stripText: strip === null ? '' : 'ETA ' + fmtOffset(R.dayStopStrip) + ' (day stop)',
       truckSource: truckManual !== null ? 'manual' : 'rule', sealSource: sealManual !== null ? 'manual' : 'rule',
       truckText: tr.ref + ' ' + fmtOffset(tr.off) + ' (' + trSrc + ')',
       sealText: 'Truck ' + fmtOffset(-gap) + ' (' + sealSrc + ')',
@@ -238,12 +246,14 @@
   // ETA once the delay reaches the threshold. DAYSTOP: nothing moves, the margin is checked.
   // Returns { delay, moved, etd, truck, seal, box, d1Check, marginAlert, reason }.
   function applyEta(plan, etaLive, R) {
-    const out = { delay: null, moved: false, eta: etaLive, etd: plan.etd, truck: plan.truck, seal: plan.seal, box: plan.box, d1Check: false, marginAlert: false, reason: '' };
+    const out = { delay: null, moved: false, eta: etaLive, etd: plan.etd, truck: plan.truck, seal: plan.seal, strip: plan.strip === undefined ? null : plan.strip, box: plan.box, d1Check: false, marginAlert: false, reason: '' };
     if (etaLive === null || etaLive === undefined || plan.eta === null) return out;
     const delay = etaLive - plan.eta;
     out.delay = delay;
     if (plan.profile === 'DAYSTOP') {
       out.reason = 'day stop: plan kept';
+      // The Strip truck follows the arrival (same threshold as a quick turn); Load, Sealing, Box Time stay.
+      if (out.strip !== null && Math.abs(delay) >= R.threshold) { out.strip = plan.strip + delay; out.reason = 'day stop: Strip truck ' + (delay > 0 ? '+' : '') + Math.round(delay) + ' min, Load kept'; }
       if (plan.truck !== null && plan.truck - etaLive < R.dayStopMargin) {
         out.marginAlert = true;
         out.reason = 'day stop: live ETA leaves ' + Math.round(plan.truck - etaLive) + ' min before Truck';

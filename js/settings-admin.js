@@ -26,8 +26,9 @@ function armed(btn){if(btn.dataset.armed==='1')return true;btn.dataset.armed='1'
 function fval(id){const el=document.getElementById(id);return el?String(el.value||'').trim():'';}
 
 /* ---------- business rules (no API / system key) ---------- */
+const PROFILE_LBL={TURN:'Strip & load',DAYSTOP:'Day stop'};
 const BIZ_GROUPS=[
-  ['Truck departure',['TURN_TRUCK_OFFSET_MIN','DAYSTOP_TRUCK_OFFSET_MIN','DAY_STOP_MIN_GROUND']],
+  ['Truck departure',['DAY_STOP_MIN_GROUND','TURN_TRUCK_OFFSET_MIN','DAYSTOP_STRIP_OFFSET_MIN','DAYSTOP_TRUCK_OFFSET_MIN']],
   ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','HAUL_FILTER_MIN']],
   ['Box Time',['BOX_LONG_HAUL_MIN','BOX_SHORT_HAUL_MIN']],
   ['TSU and Deadhead',['TSU_END']],
@@ -38,9 +39,10 @@ const BIZ_GROUPS=[
 const HIDDEN_RULES=['WIDEBODY_AIRLINES','WIDEBODY_TYPES','TRUCK_EXCEPTIONS','SEAL_EXCEPTIONS'];
 // Plain labels shown to users: [label, help]. The rule code stays in the tooltip.
 const BIZ_LABELS={
-  TURN_TRUCK_OFFSET_MIN:['Quick turn: when the truck leaves','For a flight that stays a short time on the ground, the truck leaves this many minutes before (-) or after (+) the arrival. Example: -30 = 30 min before the aircraft lands. Moves with a late arrival.'],
-  DAYSTOP_TRUCK_OFFSET_MIN:['Day stop: when the truck leaves','For a flight that stays long on the ground, the truck leaves this many minutes before the departure. Example: -180 = 3 h before take-off. A late arrival does not move it.'],
-  DAY_STOP_MIN_GROUND:['Ground time that makes a flight a day stop','A flight scheduled on the ground at least this many minutes is a day stop; shorter, it is a quick turn. This choice sets the truck rule above.'],
+  TURN_TRUCK_OFFSET_MIN:['Strip & load: when the truck leaves','Quick turn: one truck empties the aircraft and loads the outbound meals in the same visit. It leaves this many minutes before (-) or after (+) the arrival. Example: -30 = 30 min before the aircraft lands. Moves with a late arrival.'],
+  DAYSTOP_STRIP_OFFSET_MIN:['Day stop: when the Strip truck leaves','Day stop: a first truck empties the aircraft after landing. It leaves this many minutes before (-) or after (+) the arrival. Example: -30 = 30 min before the aircraft lands. Moves with a late arrival. No sealing for this truck.'],
+  DAYSTOP_TRUCK_OFFSET_MIN:['Day stop: when the Load truck leaves','Day stop: a second truck brings the meals and drinks before take-off. It leaves this many minutes before the departure. Example: -180 = 3 h before take-off. The sealing and the Box Time depend on it. A late arrival does not move it.'],
+  DAY_STOP_MIN_GROUND:['Ground time that makes a flight a day stop','A flight scheduled on the ground at least this many minutes is a day stop (two trucks: Strip, then Load); shorter, it is a strip & load (one truck). Example: 300 = 5 h. A flight can be set by hand in Flights > Ground profile.'],
   SEAL_TO_TRUCK_MIN:['Sealing before the truck, short haul','The trolleys are sealed this many minutes before the truck leaves, for short haul flights.'],
   SEAL_TO_TRUCK_WIDE_MIN:['Sealing before the truck, long haul','The trolleys are sealed this many minutes before the truck leaves, for long haul flights (more services on board).'],
   HAUL_FILTER_MIN:['Long haul from this flight time (filter, sealing and Box Time)','A flight of at least this many minutes is long haul for the screens\' Long haul / Short haul filter, the sealing time and the Box Time. Used when the setting above is empty.'],
@@ -99,7 +101,7 @@ function saveBizRule(k){
 /* ---------- flights ---------- */
 const FLIGHT_FIELDS=[
   ['FLIGHT','Flight','ZZ101'],['AIRLINE','Airline',''],['DAYS','Days','1234567 or daily'],['ETA','ETA','HH:MM'],['ETD','ETD','HH:MM'],
-  ['SEALING','Sealing','HH:MM'],['TRUCK','Truck Dep','HH:MM'],['FLIGHT_IN','Inbound flight',''],['RULE_PROFILE','Profile',''],
+  ['SEALING','Sealing','HH:MM'],['TRUCK','Truck Dep','HH:MM'],['FLIGHT_IN','Inbound flight',''],['RULE_PROFILE','Ground profile',''],
   ['DURATION_MIN','Flight time (min)','long / short haul'],['DEADHEAD','Deadhead positions (empty galley spaces for clean equipment)','G1, G4'],['ACTIVE','Active',''],['NOTES','Notes',''],
 ];
 let flightEditing=null;
@@ -111,7 +113,7 @@ function flightHint(f,k){
   if(auto)return 'From API: '+auto;
   if(k==='SEALING'&&f.src.sealing==='rule'&&f.sealing)return 'Rule: '+f.sealing;
   if(k==='TRUCK'&&f.src.truck==='rule'&&f.truck)return 'Rule: '+f.truck;
-  if(k==='RULE_PROFILE'&&f.plan)return 'Auto: '+f.plan.profile;
+  if(k==='RULE_PROFILE'&&f.plan)return 'Auto: '+(PROFILE_LBL[f.plan.profile]||f.plan.profile)+(f.plan.ground!==null&&f.plan.ground!==undefined?' ('+Math.floor(f.plan.ground/60)+'h'+String(f.plan.ground%60).padStart(2,'0')+' on the ground)':'');
   return '';
 }
 function openFlightForm(id){
@@ -121,7 +123,7 @@ function openFlightForm(id){
   const input=([k,l,ph])=>{
     const v=o[k]||'',hint=flightHint(f,k);
     let ctl;
-    if(k==='RULE_PROFILE')ctl=`<select id="ff-${k}"><option value="">Auto${f&&f.plan?' ('+esc(f.plan.profile)+')':''}</option>${['TURN','DAYSTOP'].map(p=>`<option${String(v).toUpperCase()===p?' selected':''}>${p}</option>`).join('')}</select>`;
+    if(k==='RULE_PROFILE')ctl=`<select id="ff-${k}"><option value="">Auto: ground time${f&&f.plan&&f.plan.profileSource!=='manual'?' ('+esc(PROFILE_LBL[f.plan.profile]||f.plan.profile)+')':''}</option>${['TURN','DAYSTOP'].map(p=>`<option value="${p}"${String(v).toUpperCase()===p?' selected':''}>${PROFILE_LBL[p]}</option>`).join('')}</select>`;
     else if(k==='ACTIVE')ctl=`<select id="ff-${k}">${[['','Yes'],['NO','No'],['CANCELLED','Cancelled']].map(([x,t])=>`<option value="${x}"${String(v).toUpperCase()===x||(x===''&&!['NO','CANCELLED'].includes(String(v).toUpperCase()))?' selected':''}>${t}</option>`).join('')}</select>`;
     else ctl=`<input id="ff-${k}" value="${esc(v)}" placeholder="${esc(hint||ph)}"${k==='AIRLINE'?' list="ff-airlines"':''}>`;
     return `<label><span>${esc(l)}</span>${ctl}${hint?`<em class="${/^From API/.test(hint)?'src-a':'src-r'}">${esc(hint)}</em>`:''}</label>`;
@@ -177,8 +179,10 @@ function addAirline(){
 const AL_RULES=[
   ['SEAL_TO_TRUCK_MIN','Sealing before truck, short haul (min)','num'],
   ['SEAL_TO_TRUCK_WIDE_MIN','Sealing before truck, long haul (min)','num'],
-  ['TURN_TRUCK_OFFSET_MIN','Quick turn: truck vs arrival (min)','num'],
-  ['DAYSTOP_TRUCK_OFFSET_MIN','Day stop: truck vs departure (min)','num'],
+  ['DAY_STOP_MIN_GROUND','Day stop from this ground time (min)','num'],
+  ['TURN_TRUCK_OFFSET_MIN','Strip & load: truck vs arrival (min)','num'],
+  ['DAYSTOP_STRIP_OFFSET_MIN','Day stop: Strip truck vs arrival (min)','num'],
+  ['DAYSTOP_TRUCK_OFFSET_MIN','Day stop: Load truck vs departure (min)','num'],
   ['BOX_LONG_HAUL_MIN','Box Time before ETD, long haul (min)','num'],
   ['BOX_SHORT_HAUL_MIN','Box Time before ETD, short haul (min)','num'],
   ['TSU_END','TSU end (HH:MM or min before Box)','tsu'],
@@ -320,7 +324,7 @@ function applyDevice(){
 const XL_COLS=[
   ['REF','Row ref (do not change)'],['FLIGHT','Flight number'],['AIRLINE','Airline'],['DAYS','Days (1 = Monday ... 7 = Sunday, or daily)'],
   ['ETA','Arrival time (ETA)'],['ETD','Departure time (ETD)'],['SEALING','Sealing time'],['TRUCK','Truck departure time'],
-  ['FLIGHT_IN','Inbound flight number'],['RULE_PROFILE','Ground profile (TURN or DAYSTOP, empty = automatic)'],['DURATION_MIN','Flight time (minutes)'],
+  ['FLIGHT_IN','Inbound flight number'],['RULE_PROFILE','Ground profile (TURN = strip & load, DAYSTOP = day stop, empty = automatic)'],['DURATION_MIN','Flight time (minutes)'],
   ['DEADHEAD','Deadhead positions'],['ACTIVE','Active (yes / no / cancelled)'],['NOTES','Notes'],
   ['I_ETA','Arrival from the API (info)'],['I_ETD','Departure from the API (info)'],['I_SEAL','Sealing by the rule (info)'],['I_TRUCK','Truck by the rule (info)'],
 ];

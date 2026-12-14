@@ -618,7 +618,7 @@ function resolveUnit(ss, unit, source, all, audit, cacheOnly) {
     partial = days.length < 7;
   }
   todo.forEach(function (r) {
-    var res = resolveRow(r, sched, days, toNum(cfg.DAY_STOP_MIN_GROUND, 360));
+    var res = resolveRow(r, sched, days, toNum(cfg.DAY_STOP_MIN_GROUND, 300));
     if (partial) {
       if (res.STATUS === 'Unresolved') return;
       if (res.AUTO_DAYS !== undefined) res.AUTO_DAYS = unique((String(r.auto.AUTO_DAYS || '') + res.AUTO_DAYS).split('')).sort().join('');
