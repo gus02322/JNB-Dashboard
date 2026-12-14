@@ -141,6 +141,8 @@
   /* ---------- unit build: effective values, plan, data health (pure) ---------- */
 
   const time = v => (R.t2m(v) === null ? '' : R.m2t(R.t2m(v)));
+  // Night stop arrival: "D-1 21:40" (the aircraft lands the evening before the departure day). Returns "21:40" or ''.
+  const prevDayTime = v => { const m = /^D\s*-\s*1\s+(\d{1,2}:\d{2})$/i.exec(String(v || '').trim()); return m ? time(m[1]) : ''; };
 
   // ctx: { unit, defaultUnit, airlines, settings, boxTime }. Returns { rows, flights, health, stats }.
   function buildUnit(raw, ctx) {
@@ -175,9 +177,13 @@
       const n = R.normFlight(flightRaw);
       if (!n) { flag('error', o, 'Malformed flight number "' + flightRaw + '": row ignored'); return; }
       const auto = k => o['AUTO_' + k] || '';
-      ['ETA', 'ETD', 'SEALING', 'TRUCK'].forEach(k => { if (o[k] && R.t2m(o[k]) === null) flag('error', o, k + ' "' + o[k] + '" is not a time (HH:MM): ignored'); });
+      ['ETA', 'ETD', 'SEALING', 'TRUCK'].forEach(k => { if (o[k] && R.t2m(o[k]) === null && !(k === 'ETA' && prevDayTime(o[k]))) flag('error', o, k + ' "' + o[k] + '" is not a time (HH:MM): ignored'); });
       if (!daysValid(o.DAYS)) flag('error', o, 'DAYS "' + o.DAYS + '" not understood (use 1 to 7, daily or 0)');
       const eta = time(o.ETA) || time(auto('STA')), etd = time(o.ETD) || time(auto('STD'));
+      // Night stop: no arrival on the day, the inbound lands the day before (ETA "D-1 hh:mm" typed, else AUTO_STA).
+      // Display only: the flight keeps the no-STA plan (day stop), nothing is computed from this time.
+      const nsTime = eta ? '' : prevDayTime(o.ETA) || (time(o.ETA) ? '' : prevDayTime(auto('STA')));
+      const nightStop = nsTime ? { time: nsTime, src: prevDayTime(o.ETA) ? 'manual' : 'auto' } : null;
       const manualTimes = !!(time(o.ETA) || time(o.ETD));
       const daysText = o.DAYS !== undefined && o.DAYS !== '' ? o.DAYS : auto('DAYS');
       let days = parseDays(daysText);
@@ -212,7 +218,7 @@
       const rowRules = al && Object.keys(al.rules || {}).length ? R.readRules(k => (al.rules[k] !== undefined ? al.rules[k] : ctx.settings[k])) : rules;
       const plan = R.computeRow(row, rowRules);
       if (o.ETA && !time(o.ETA) && auto('STA')) flag('info', o, 'Using AUTO_STA ' + auto('STA'));
-      if (!eta && /D-1/i.test(auto('STA'))) flag('info', o, 'Arrives the day before (' + auto('STA') + '): day stop');
+      if (nightStop) flag('info', o, 'Arrives the day before (D-1 ' + nightStop.time + '): night stop');
       const si = o.SI && /^\d+$/.test(o.SI) ? parseInt(o.SI, 10) : null;
       // AeroDataBox live columns (relay): kept raw, read for today by the live runtime.
       const adb = auto('LIVE_DATE') ? {
@@ -232,7 +238,7 @@
         id: ctx.unit + ':' + (si !== null ? 'si' + si : 'r' + o._row) + ':' + n.norm,
         unit: ctx.unit, row: o._row, si, norm: n.norm,
         airline: airlineName || n.prefix, mealType: (o.MEAL || '').toLowerCase(), flight: flightRaw,
-        eta, etd, sealing: time(o.SEALING) || R.m2t(plan.seal), truck: time(o.TRUCK) || R.m2t(plan.truck),
+        eta, etd, sealing: time(o.SEALING) || R.m2t(plan.seal), truck: time(o.TRUCK) || R.m2t(plan.truck), nightStop,
         days, flightOut: o.FLIGHT_OUT || '', flightIn, callsigns: [...new Set(inCalls.concat(extra))], inGuess, outCallsigns: R.callsigns(o.FLIGHT_OUT || flightRaw, prefixes),
         originIcao: (o.ORIGIN_ICAO || auto('ORIGIN') || '').toUpperCase(), durationMin: o.DURATION_MIN ? parseInt(o.DURATION_MIN, 10) || null : null, haulMin: row.haulMin,
         status, notes: o.NOTES || '', cancelled, aircraft: row.aircraft, adb,

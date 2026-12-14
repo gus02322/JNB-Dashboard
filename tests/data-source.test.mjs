@@ -241,3 +241,21 @@ test('timing rules per airline (Airlines tab) win over the unit rules for its fl
   assert.equal(c.sealing, '13:45');
   assert.equal(c.box.m, 7 * 60 + 10); // long haul: ETD 19:10 - 12h (unit)
 });
+
+test('night stop: the inbound landing the day before is kept for display (ETA "D-1 hh:mm" or AUTO_STA)', () => {
+  const ctx = { unit: 'U', airlines: [], settings: {}, boxTime: [] };
+  const b = DS.buildUnit([
+    { _row: 3, FLIGHT: 'ZZ1', AUTO_STA: 'D-1 16:55', AUTO_STD: '12:40', AUTO_FLIGHT_IN: 'ZZ2', AUTO_DAYS: '1234567' },
+    { _row: 4, FLIGHT: 'ZZ3', ETA: 'D-1 21:37', ETD: '07:15', FLIGHT_IN: 'ZZ8', DAYS: '1' },
+    { _row: 5, FLIGHT: 'ZZ5', ETA: '05:30', ETD: '07:15', AUTO_STA: 'D-1 22:00', DAYS: '1' },
+  ], ctx);
+  const r = n => b.rows.find(x => x.flight === n);
+  assert.deepEqual(r('ZZ1').nightStop, { time: '16:55', src: 'auto' });
+  assert.equal(r('ZZ1').eta, '');
+  assert.equal(r('ZZ1').flightIn, 'ZZ2');
+  assert.equal(r('ZZ1').plan ? r('ZZ1').plan.profile : 'DAYSTOP', 'DAYSTOP');
+  assert.deepEqual(r('ZZ3').nightStop, { time: '21:37', src: 'manual' });
+  assert.equal(r('ZZ3').eta, '');
+  assert.ok(!b.health.some(h => h.flight === 'ZZ3' && h.level === 'error'), 'a typed "D-1 hh:mm" ETA is not an error');
+  assert.equal(r('ZZ5').nightStop, null, 'a same-day ETA wins');
+});
