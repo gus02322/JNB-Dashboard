@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const C = createRequire(import.meta.url)('../js/live-core.js');
 
-const BOX = { long: 720, short: 180 };
+const BOX = { long: 720, short: 240 };
 const row = (eta, etd, sealing, truck) => ({ eta, etd, sealing, truck });
 
 test('schedule puts an ETD earlier than the ETA on the next day', () => {
@@ -14,13 +14,13 @@ test('schedule puts an ETD earlier than the ETA on the next day', () => {
   assert.equal(C.schedule(row('', '09:00', '05:15', '06:15')).etd, 540); // departure only, no ETA
 });
 
-test('Box Time rule: long haul ETD - 12h, short haul ETD - 3h, D-1 when it falls the day before', () => {
+test('Box Time rule: long haul ETD - 12h, short haul ETD - 4h, D-1 when it falls the day before', () => {
   const lg = (...a) => ({ ...row(...a), long: true });
-  assert.deepEqual(C.boxSlotFormula(row('16:15', '19:10', '13:45', '15:45'), BOX), { day: 'D', m: C.t2m('16:10') });
+  assert.deepEqual(C.boxSlotFormula(row('16:15', '19:10', '13:45', '15:45'), BOX), { day: 'D', m: C.t2m('15:10') });
   assert.deepEqual(C.boxSlotFormula(lg('16:15', '19:10', '13:45', '15:45'), BOX), { day: 'D', m: C.t2m('07:10') });
-  assert.deepEqual(C.boxSlotFormula(row('01:25', '02:00', '00:00', '01:00'), BOX), { day: 'D-1', m: C.t2m('23:00') });
+  assert.deepEqual(C.boxSlotFormula(row('01:25', '02:00', '00:00', '01:00'), BOX), { day: 'D-1', m: C.t2m('22:00') });
   assert.deepEqual(C.boxSlotFormula(lg('06:00', '08:20', '05:20', '06:20'), BOX), { day: 'D-1', m: C.t2m('20:20') });
-  assert.deepEqual(C.boxSlotFormula(row('23:45', '00:45', '21:15', '22:00'), BOX), { day: 'D', m: C.t2m('21:45') });
+  assert.deepEqual(C.boxSlotFormula(row('23:45', '00:45', '21:15', '22:00'), BOX), { day: 'D', m: C.t2m('20:45') });
   assert.equal(C.boxSlotFormula(row('10:00', '', '08:00', '09:00'), BOX), null);
   assert.deepEqual(C.boxSettings((k, d) => d), BOX);
 });

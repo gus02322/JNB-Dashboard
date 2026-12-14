@@ -42,7 +42,7 @@
   }
 
   function boxSettings(get) {
-    return { long: Math.abs(get('BOX_LONG_HAUL_MIN', 720)), short: Math.abs(get('BOX_SHORT_HAUL_MIN', 180)) };
+    return { long: Math.abs(get('BOX_LONG_HAUL_MIN', 720)), short: Math.abs(get('BOX_SHORT_HAUL_MIN', 240)) };
   }
 
   /* ---------- geometry and callsigns ---------- */

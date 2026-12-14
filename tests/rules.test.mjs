@@ -41,9 +41,9 @@ test('defaults apply when the Sheet has no value, invalid values fall back too',
   const d = R.readRules(() => undefined);
   assert.equal(d.turnTruck, -30);
   assert.equal(d.dayStopTruck, -180);
-  assert.deepEqual(d.box, { long: 720, short: 180 });
+  assert.deepEqual(d.box, { long: 720, short: 240 });
   const bad = R.readRules(k => (k === 'BOX_SHORT_HAUL_MIN' ? 'soon' : undefined));
-  assert.equal(bad.box.short, 180);
+  assert.equal(bad.box.short, 240);
 });
 
 test('profile TURN: Truck = ETA - 30, Sealing = Truck - 1h', () => {
@@ -105,13 +105,13 @@ test('after midnight: ETD next day, Truck before midnight', () => {
   assert.equal(p.box.day, 'D');
 });
 
-test('Box Time: long haul ETD - 12h, short haul ETD - 3h, D-1 when it falls the day before', () => {
+test('Box Time: long haul ETD - 12h, short haul ETD - 4h, D-1 when it falls the day before', () => {
   const b = (etd, long) => R.boxSlot(R.t2m(etd), long, rules);
-  assert.deepEqual(b('19:10', false), { day: 'D', dayOff: 0, m: R.t2m('16:10'), haul: 'short' });
+  assert.deepEqual(b('19:10', false), { day: 'D', dayOff: 0, m: R.t2m('15:10'), haul: 'short' });
   assert.deepEqual(b('19:10', true), { day: 'D', dayOff: 0, m: R.t2m('07:10'), haul: 'long' });
   assert.deepEqual(b('08:20', true), { day: 'D-1', dayOff: -1, m: R.t2m('20:20'), haul: 'long' });
-  assert.deepEqual(b('02:00', false), { day: 'D-1', dayOff: -1, m: R.t2m('23:00'), haul: 'short' });
-  assert.equal(b('03:00', false).day, 'D');
+  assert.deepEqual(b('02:00', false), { day: 'D-1', dayOff: -1, m: R.t2m('22:00'), haul: 'short' });
+  assert.equal(b('04:00', false).day, 'D');
   assert.equal(R.boxSlot(null, false, rules), null);
   assert.equal(R.dayOffOf('D-1'), -1);
   assert.equal(R.dayOffOf('D'), 0);
@@ -183,7 +183,7 @@ test('checkRow lists the gaps between the Sheet and the rule', () => {
   assert.equal(c.truckGap, 10);   // rule 09:45, Sheet 09:35
   assert.equal(c.sealGap, 10);
   assert.equal(c.boxDay, 'D');
-  assert.equal(c.boxGap, 25);  // rule: 13:25 - 3h (short haul) = 10:25
+  assert.equal(c.boxGap, -35);  // rule: 13:25 - 4h (short haul) = 09:25
 });
 
 test('unit clock: offset of a fixed zone', () => {
@@ -286,4 +286,12 @@ test('short haul sealing: default Truck - 30 min (14/12), still set per unit or 
   const p = R.computeRow({ flight: 'ZZ9', eta: '10:00', etd: '11:00' }, d);
   assert.equal(R.m2t(p.truck), '09:30');
   assert.equal(R.m2t(p.seal), '09:00');
+});
+
+test('short haul day stop: Box Time (ETD - 4h) comes before the sealing (Truck ETD - 3h, sealing - 30 min)', () => {
+  const d = R.readRules(() => undefined);
+  const p = R.computeRow({ flight: 'ZZ8', eta: '', etd: '18:00' }, d);
+  assert.equal(R.m2t(p.seal), '14:30');
+  assert.equal(R.m2t(p.box.m), '14:00');
+  assert.ok(p.box.m < p.seal);
 });
