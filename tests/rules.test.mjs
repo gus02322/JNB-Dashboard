@@ -9,6 +9,7 @@ const SHEET = {
   WIDEBODY_AIRLINES: 'XW,YW',
   TRUCK_EXCEPTIONS: 'XX848:ETD-120|YY187:ETD-150',
   SEAL_EXCEPTIONS: 'ZZ344:45',
+  SEAL_TO_TRUCK_MIN: '60', // a unit that keeps 60 min (default 30 since 14/12)
 };
 const rules = R.readRules(k => SHEET[k]);
 const t = R.m2t;
@@ -263,10 +264,10 @@ test('sealing gap: long haul by flight time only (LONG_HAUL_MIN, else HAUL_FILTE
   assert.match(R.computeRow(Object.assign({ durationMin: '480' }, base), rules).sealText, /long haul/);
   const lh = R.readRules(k => ({ LONG_HAUL_MIN: '240' })[k]);
   assert.equal(lh.longHaul, 240);
-  assert.equal(R.computeRow(Object.assign({ durationMin: '120' }, base), lh).sealGap, 60);
+  assert.equal(R.computeRow(Object.assign({ durationMin: '120' }, base), lh).sealGap, 30);
   assert.match(R.computeRow(Object.assign({ durationMin: '120' }, base), lh).sealText, /short haul/);
   assert.equal(R.computeRow(Object.assign({ durationMin: '600' }, base, { aircraft: 'A320' }), lh).sealGap, 120);
-  assert.equal(R.computeRow(base, lh).sealGap, 60); // no flight time: short haul
+  assert.equal(R.computeRow(base, lh).sealGap, 30); // no flight time: short haul (default 30)
   assert.equal(R.readRules(() => undefined).longHaul, null);
 });
 
@@ -277,4 +278,12 @@ test('early arrival: the Sealing never moves earlier, the Truck follows the arri
   assert.equal(t(e.truck), '15:05');
   assert.equal(e.seal, plan.seal);
   assert.deepEqual(e.box, plan.box);
+});
+
+test('short haul sealing: default Truck - 30 min (14/12), still set per unit or airline', () => {
+  const d = R.readRules(() => undefined);
+  assert.equal(d.sealToTruck, 30);
+  const p = R.computeRow({ flight: 'ZZ9', eta: '10:00', etd: '11:00' }, d);
+  assert.equal(R.m2t(p.truck), '09:30');
+  assert.equal(R.m2t(p.seal), '09:00');
 });
