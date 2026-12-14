@@ -2438,12 +2438,19 @@ function renderFlightView(){
     else if(th&&th.state==='arriving'){waiting=false;svg=trail(uRing,'#5f6878',1.6,0.8)+icon(uRing,'theor');posTxt=`Not seen yet · theoretically on final approach (scheduled ETA), not observed`;}
     else if(isToday(viewDate)&&sc.eta>nowMins()+AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))posTxt='Tracking starts '+fmtDur(AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))+' before the scheduled ETA';
   }
-  if(waiting)svg=`<g transform="translate(${P0[0]+14},${P0[1]-6}) rotate(-25)" opacity="0.45"><path d="${PLANE_PATH}" fill="none" stroke="#8a93a6" stroke-width="1.4"/></g>`;
-  // Route airports: outbound flight in the air = the map goes to its destination (left end); otherwise
-  // origin on the left, destination named next to the hub.
-  const destCode=f.adb&&f.adb.dest,origCode=f.originIcao;
-  const apLabels=(inFlight?apHtml(destCode,'fv-ap-from','To '):sc.eta!==null?apHtml(origCode,'fv-ap-from','From '):'')
-    +apHtml(hub==='HUB'?'':hub,'fv-ap-hub')+(!inFlight&&destCode?apHtml(destCode,'fv-ap-to','To '):'');
+  // Departure only, not taken off yet: the aircraft is on the ground at the hub, nose towards its destination (left end).
+  const etdPassed=sc.eta===null&&sc.etd!==null&&isToday(viewDate)&&nowMins()>(t.etd??sc.etd)+30;
+  if(etdPassed&&!departed&&!cx&&posTxt==='Departure only: no inbound aircraft to track'){waiting=false;svg='';posTxt='Departure time passed ('+m2t(t.etd??sc.etd)+'): take-off not seen live';}
+  const atHub=sc.eta===null&&!departed&&!cx&&!etdPassed;
+  if(atHub){const a=q(uRing),b=q(uRing-0.01),ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,dest=apOf(f.adb&&f.adb.dest),hubAp=apOf(hub);
+    svg=`<g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" fill="#eef0fa" stroke="#66aaff" stroke-width="1"/></g>`;
+    if(posTxt==='Departure only: no inbound aircraft to track'){waiting=false;posTxt='On the ground at '+esc(hubAp?(hubAp.city||hubAp.iata||hub):hub)+(sc.etd!==null?' · departs '+m2t(t.etd??sc.etd):'')+(dest?' to '+esc(dest.city||dest.iata||dest.icao):'');}}
+  else if(waiting)svg=`<g transform="translate(${P0[0]+14},${P0[1]-6}) rotate(-25)" opacity="0.45"><path d="${PLANE_PATH}" fill="none" stroke="#8a93a6" stroke-width="1.4"/></g>`;
+  // Route airports, one at each end: the hub on the right; on the left the destination for a departure
+  // (departure only, or the aircraft has taken off), otherwise the origin of the inbound flight.
+  const destCode=f.adb&&f.adb.dest,origCode=f.originIcao,outbound=departed||sc.eta===null;
+  const apLabels=(outbound?apHtml(destCode,'fv-ap-from','To '):apHtml(origCode,'fv-ap-from','From '))
+    +apHtml(hub==='HUB'?'':hub,'fv-ap-hub');
   const map=`<div class="fv-map"><svg viewBox="0 0 600 190" preserveAspectRatio="none">
     <path d="M${P0} Q${P1} ${P2}" fill="none" stroke="#3a4352" stroke-width="1.5" stroke-dasharray="4 5"/>
     <circle cx="${P0[0]}" cy="${P0[1]}" r="3" fill="#3a4352"/>
@@ -2470,7 +2477,7 @@ function renderFlightView(){
   const al=L&&!L.simulated?L.airline:null,thr=AngaData.setting('RECALC_THRESHOLD_MIN',5);
   const cmp=(k,sched,kind,delay)=>{if(!al)return undefined;const mt=al.match&&al.match[k];
     // ETD: never derived from the arrival; when the airline ETD differs from the Sheet, it is the theoretical ETD that changed.
-    if(k==='etd'&&al.etd!==undefined&&sched!==null&&AngaRules.diff(al.etd,sched)!==0)return'<span class="fv-nomatch" title="The live departure time differs from the Sheet">No matching · theoretical ETD changed: '+m2t(al.etd)+'</span> · Sheet '+m2t(sched)+(kind?' · '+kind:'');
+    if(k==='etd'&&al.etd!==undefined&&sched!==null&&AngaRules.diff(al.etd,sched)!==0)return'<span class="fv-nomatch" title="The airline published a departure time different from the Sheet">Changed by the airline: '+m2t(al.etd)+'</span> · Sheet '+m2t(sched)+(kind?' · '+kind:'');
     const base=mt==='ok'?'<span class="fv-ok" title="Sheet time equals the airline scheduled time">✓ Sheet = airline '+m2t(sched)+'</span>':mt?'<span class="fv-nomatch" title="Check the Sheet or the airline schedule">No matching hours: Sheet '+m2t(mt.sheet)+' · airline '+m2t(mt.airline)+'</span>':'Sheet '+(sched===null?'-':m2t(sched));
     return base+(delay!==null&&delay!==undefined&&Math.abs(delay)>=thr?' · <b>'+(delay>0?'+':'')+delay+' min</b>':'')+(kind?' · '+kind:'');};
   const etaSub=cmp('eta',sc.eta,al&&al.etaKind,al&&al.arrDelay),etdSub=cmp('etd',sc.etd,al&&al.etdKind,al&&al.depDelay);
