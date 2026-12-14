@@ -28,14 +28,14 @@ function fval(id){const el=document.getElementById(id);return el?String(el.value
 /* ---------- business rules (no API / system key) ---------- */
 const BIZ_GROUPS=[
   ['Truck departure',['TURN_TRUCK_OFFSET_MIN','DAYSTOP_TRUCK_OFFSET_MIN','DAY_STOP_MIN_GROUND']],
-  ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','HAUL_FILTER_MIN','WIDEBODY_TYPES']],
+  ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','HAUL_FILTER_MIN']],
   ['Box Time',['BOX_LONG_HAUL_MIN','BOX_SHORT_HAUL_MIN']],
   ['TSU and Deadhead',['TSU_END']],
   ['Live changes and alerts',['RECALC_THRESHOLD_MIN','TIGHT_SLOT_MIN','DAYSTOP_MARGIN_MIN','ALERT_DEFAULT_MIN']],
   ['Data checks',['HEALTH_GAP_MIN']],
 ];
 // Rules hidden from users (still read from the Sheet when filled there).
-const HIDDEN_RULES=['WIDEBODY_AIRLINES','TRUCK_EXCEPTIONS','SEAL_EXCEPTIONS'];
+const HIDDEN_RULES=['WIDEBODY_AIRLINES','WIDEBODY_TYPES','TRUCK_EXCEPTIONS','SEAL_EXCEPTIONS'];
 // Plain labels shown to users: [label, help]. The rule code stays in the tooltip.
 const BIZ_LABELS={
   TURN_TRUCK_OFFSET_MIN:['Quick turn: when the truck leaves','For a flight that stays a short time on the ground, the truck leaves this many minutes before (-) or after (+) the arrival. Example: -30 = 30 min before the aircraft lands. Moves with a late arrival.'],
@@ -43,9 +43,8 @@ const BIZ_LABELS={
   DAY_STOP_MIN_GROUND:['Ground time that makes a flight a day stop','A flight scheduled on the ground at least this many minutes is a day stop; shorter, it is a quick turn. This choice sets the truck rule above.'],
   SEAL_TO_TRUCK_MIN:['Sealing before the truck, short haul','The trolleys are sealed this many minutes before the truck leaves, for short haul flights.'],
   SEAL_TO_TRUCK_WIDE_MIN:['Sealing before the truck, long haul','The trolleys are sealed this many minutes before the truck leaves, for long haul flights (more services on board).'],
-  HAUL_FILTER_MIN:['Long haul from this flight time (filter and Box Time)','A flight of at least this many minutes is long haul for the screens\' Long haul / Short haul filter and for the Box Time. Used when the setting above is empty.'],
-  LONG_HAUL_MIN:['Flight time from which a flight is long haul','A flight of at least this many minutes is long haul and uses the long haul sealing time. Empty: the aircraft type decides (list below).'],
-  WIDEBODY_TYPES:['Long haul aircraft types','Only used when the flight time is not known: these aircraft types count as long haul. Codes separated by commas.'],
+  HAUL_FILTER_MIN:['Long haul from this flight time (filter, sealing and Box Time)','A flight of at least this many minutes is long haul for the screens\' Long haul / Short haul filter, the sealing time and the Box Time. Used when the setting above is empty.'],
+  LONG_HAUL_MIN:['Flight time from which a flight is long haul','A flight of at least this many minutes is long haul and uses the long haul sealing time. Empty: the long / short haul filter value below is used. Flight time not known: short haul.'],
   BOX_LONG_HAUL_MIN:['Box Time before departure, long haul','The Box Time of a long haul flight is this many minutes before its departure time (ETD). Example: 720 = 12 h before. When it falls the day before, it is shown as D-1.'],
   BOX_SHORT_HAUL_MIN:['Box Time before departure, short haul','The Box Time of a short haul flight is this many minutes before its departure time (ETD). Example: 180 = 3 h before. When it falls the day before, it is shown as D-1.'],
   TSU_END:['TSU end when the airline has none','When the TSU production must be finished: a time (HH:MM) or minutes before the Box Time. Used for airlines without their own TSU end.'],
@@ -78,7 +77,7 @@ function renderBusinessRules(){
     const [dflt,desc]=bizDef(k),inUnit=U[k]!==undefined&&U[k]!=='',inAll=G[k]!==undefined&&G[k]!=='';
     const eff=inUnit?U[k]:inAll?G[k]:dflt,from=inUnit?unitTab:inAll?'RULES':'default';
     const mine=rulesTarget===unitTab?(U[k]||''):(G[k]||'');
-    const wide=/_EXCEPTIONS$|^WIDEBODY_TYPES$/.test(k);
+    const wide=/_EXCEPTIONS$/.test(k);
     const [lbl,help]=bizLabel(k);
     return `<tr><td title="${esc(k)}"><b>${esc(lbl)}</b><div class="biz-desc">${esc(help)}</div></td>
       <td class="biz-eff">${esc(eff===''?'(off)':eff)}<div class="biz-from">${esc(from)}</div></td>

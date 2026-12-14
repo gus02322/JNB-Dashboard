@@ -17,11 +17,10 @@
     ['TURN_TRUCK_OFFSET_MIN', '-30', 'Profile TURN: Truck = ETA + this offset, minutes'],
     ['DAYSTOP_TRUCK_OFFSET_MIN', '-180', 'Profile DAYSTOP: Truck = ETD + this offset, minutes'],
     ['DAY_STOP_MIN_GROUND', '360', 'Scheduled ground time (STD - STA) from which a flight is a DAYSTOP, minutes'],
-    ['SEAL_TO_TRUCK_MIN', '60', 'Sealing = Truck - this many minutes (narrowbody)'],
-    ['SEAL_TO_TRUCK_WIDE_MIN', '120', 'Sealing = Truck - this many minutes (widebody)'],
+    ['SEAL_TO_TRUCK_MIN', '60', 'Sealing = Truck - this many minutes (short haul)'],
+    ['SEAL_TO_TRUCK_WIDE_MIN', '120', 'Sealing = Truck - this many minutes (long haul)'],
     ['HAUL_FILTER_MIN', '360', 'Long / short haul filter of the screens: flight time (minutes) from which a flight is long haul, when LONG_HAUL_MIN is empty'],
-    ['LONG_HAUL_MIN', '', 'Flight time (minutes) from which a flight is long haul (Sealing gap SEAL_TO_TRUCK_WIDE_MIN). Empty: aircraft type decides'],
-    ['WIDEBODY_TYPES', 'A330,A332,A333,A338,A339,A340,A343,A346,A350,A359,A35K,A380,A388,B744,B748,B763,B764,B772,B77L,B77W,B778,B779,B788,B789,B78X,747,767,777,787,MD11', 'Aircraft types treated as widebody (matched in the aircraft model)'],
+    ['LONG_HAUL_MIN', '', 'Flight time (minutes) from which a flight is long haul (Sealing gap SEAL_TO_TRUCK_WIDE_MIN, Box Time). Empty: HAUL_FILTER_MIN'],
     ['RECALC_THRESHOLD_MIN', '5', 'A live ETA moves the plan only when it differs by at least this many minutes'],
     ['TIGHT_SLOT_MIN', '30', 'Alert "Slot too tight" when a moved Sealing or Truck is less than this many minutes from now'],
     ['DAYSTOP_MARGIN_MIN', '60', 'DAYSTOP: alert when the live ETA leaves less than this many minutes before Truck'],
@@ -101,7 +100,6 @@
 
   /* ---------- rules ---------- */
 
-  function listOf(v) { return String(v || '').split(/[,;|\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean); }
 
   // "ETD-120", "ETA - 30", "-30" (reference given separately). Returns { ref, off } or null.
   function parseOffset(v, defaultRef) {
@@ -132,21 +130,11 @@
       turnTruck: num('TURN_TRUCK_OFFSET_MIN'), dayStopTruck: num('DAYSTOP_TRUCK_OFFSET_MIN'), dayStopMinGround: num('DAY_STOP_MIN_GROUND'),
       sealToTruck: num('SEAL_TO_TRUCK_MIN'), sealToTruckWide: num('SEAL_TO_TRUCK_WIDE_MIN'),
       longHaul: raw('LONG_HAUL_MIN') === '' || !Number.isFinite(Number(raw('LONG_HAUL_MIN'))) ? null : Number(raw('LONG_HAUL_MIN')),
-      wideTypes: listOf(raw('WIDEBODY_TYPES')),
       threshold: num('RECALC_THRESHOLD_MIN'), tight: num('TIGHT_SLOT_MIN'),
       dayStopMargin: num('DAYSTOP_MARGIN_MIN'), healthGap: num('HEALTH_GAP_MIN'),
       haulFilter: num('HAUL_FILTER_MIN'),
       box: { long: Math.abs(num('BOX_LONG_HAUL_MIN')), short: Math.abs(num('BOX_SHORT_HAUL_MIN')) },
     };
-  }
-
-  // Long haul: by flight time (DURATION_MIN) when LONG_HAUL_MIN is set; else by aircraft type (AUTO_AIRCRAFT).
-  // No per airline or per flight exception (removed 12/12).
-  function isWidebody(row, R) {
-    const dur = parseInt(row.durationMin, 10);
-    if (R.longHaul !== null && R.longHaul !== undefined && Number.isFinite(dur)) return dur >= R.longHaul;
-    const ac = String(row.aircraft || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    return !!ac && R.wideTypes.some(t => ac.includes(t));
   }
 
   // Profile: RULE_PROFILE when set, otherwise from the scheduled ground time (STD - STA).
@@ -175,12 +163,14 @@
   function dayLabel(off) { return off === 0 ? 'D' : off < 0 ? 'D' + off : 'D+' + off; }
   // 'D', 'D-1', 'D+1'... to a day offset (0 when unreadable).
   function dayOffOf(day) { const m = /^D([+-]\d+)?$/i.exec(String(day || '').trim()); return m && m[1] ? parseInt(m[1], 10) : 0; }
-  // Long haul for the Box Time: flight time (haulMin: DURATION_MIN, else distance to the destination or from
-  // the origin) against LONG_HAUL_MIN, else HAUL_FILTER_MIN; unknown flight time: the aircraft type.
+  // Long haul (decided 12/12): by flight time only, never by aircraft type. Flight time = haulMin (DURATION_MIN,
+  // else distance to the destination or from the origin), else durationMin; limit LONG_HAUL_MIN, else
+  // HAUL_FILTER_MIN (360). Unknown flight time: short haul. Used for the Sealing gap and the Box Time.
   function isLongHaul(row, R) {
-    const t = parseInt(row.haulMin, 10), lim = R.longHaul !== null && R.longHaul !== undefined ? R.longHaul : R.haulFilter;
-    if (Number.isFinite(t) && Number.isFinite(lim)) return t >= lim;
-    return isWidebody(row, R);
+    let t = parseInt(row.haulMin, 10);
+    if (!Number.isFinite(t)) t = parseInt(row.durationMin, 10);
+    const lim = R.longHaul !== null && R.longHaul !== undefined ? R.longHaul : R.haulFilter;
+    return Number.isFinite(t) && Number.isFinite(lim) && t >= lim;
   }
 
   // TSU end rule of an airline (Airlines tab, column TSU_END; RULES key TSU_END as fallback):
@@ -218,15 +208,14 @@
     const refM = tr.ref === 'ETA' ? eta : etd;
     const truckRule = refM === null ? null : refM + tr.off;
     // Sealing rule: short or long haul gap before the truck.
-    const wide = isWidebody(row, R);
-    const byTime = R.longHaul !== null && R.longHaul !== undefined && Number.isFinite(parseInt(row.durationMin, 10));
+    const wide = isLongHaul(row, R);
     const gap = Math.abs(wide ? R.sealToTruckWide : R.sealToTruck);
-    const sealSrc = byTime ? (wide ? 'long haul' : 'short haul') : wide ? 'widebody' : 'narrowbody';
+    const sealSrc = wide ? 'long haul' : 'short haul';
     const truckManual = t2m(row.truck), sealManual = t2m(row.sealing);
     const truck = truckManual !== null ? alignTo(truckManual, truckRule !== null ? truckRule : etd) : truckRule;
     const sealRule = truckRule === null ? null : truckRule - gap;
     const seal = sealManual !== null ? alignTo(sealManual, truck !== null ? truck - gap : etd) : (truck === null ? null : truck - gap);
-    const box = boxSlot(etd, isLongHaul(row, R), R);
+    const box = boxSlot(etd, wide, R);
     return {
       profile: p.profile, profileSource: p.source, ground: p.ground, eta, etd, wide,
       truck, seal, truckRule, sealRule, box,
@@ -369,6 +358,6 @@
     adbDay, schedMatch, minutesSince, dayMin,
     DAY, RULE_DEFS, DEFAULTS, t2m, m2t, diff, fmtOffset, normFlight, sameFlight, callsigns, neighbours, parseOffset, parseExceptions,
     parseTsuRule, tsuSlot,
-    readRules, isWidebody, isLongHaul, profileOf, boxSlot, dayOffOf, computeRow, applyEta, cancelPlan, checkRow, tzOffsetMin, clock,
+    readRules, isLongHaul, profileOf, boxSlot, dayOffOf, computeRow, applyEta, cancelPlan, checkRow, tzOffsetMin, clock,
   };
 });
