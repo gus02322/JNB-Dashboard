@@ -2181,8 +2181,12 @@ function fetchGSheet(){
       setSyncStatus('ok',pad(now.getHours())+':'+pad(now.getMinutes())+' ✓ '+flights.length+'f',detail);
       if(!fetchGSheet.done)showToast('✓ '+flights.length+' flights loaded · '+unitName(st.unit));fetchGSheet.done=true;
     } else setSyncStatus('error',t.error==='parse'?'Parse error':'Sync failed',detail);
-    refreshCurrentView();
-  }).catch(function(){setSyncStatus('error','Sync failed');});
+    try{refreshCurrentView();}
+    catch(e){ // the data loaded but a view failed to draw: say so, with the cause, instead of "Sync failed"
+      console.error('Display error',e);const why=(e&&e.message||String(e))+((e&&e.stack||'').split('\n')[1]||'').trim().replace(/^at /,' @ ');
+      setSyncStatus('error','Display error','A view failed to draw: '+why);showToast('Display error: '+why);
+    }
+  }).catch(function(e){console.error('Sync failed',e);setSyncStatus('error','Sync failed',e&&e.message?'Cause: '+e.message:'');});
 }
 
 /* DATA I/O */
