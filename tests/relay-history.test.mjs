@@ -514,3 +514,11 @@ test('AeroDataBox: a row left on a past day without a departure moves to today',
   const r = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
   assert.deepEqual([r.AUTO_LIVE_DATE, r.AUTO_DEP_SCHED], ['2026-10-06', '2026-10-06 12:00']);
 });
+
+test('AeroDataBox: an actual time later than the read is dropped (never written as actual)', () => {
+  const e = makeEnv();
+  e.at('2026-10-06T11:26:00Z');
+  const arr = (n, runway) => ({ number: n, status: 'Arrived', arrival: { scheduledTime: { utc: '2026-10-06 10:50Z' }, revisedTime: { utc: '2026-10-06 10:44Z' }, runwayTime: { utc: runway } }, departure: { airport: { icao: 'SBGR' } } });
+  const m = e.ctx.fidsMovements({ arrivals: [arr('ZZ 91', '2026-10-06 15:32Z'), arr('ZZ 93', '2026-10-06 10:32Z')] }, 'UTC', new e.ctx.Date());
+  assert.deepEqual(JSON.parse(JSON.stringify(m.map(x => [x.number, x.actual, x.revised]))), [['ZZ91', '', '2026-10-06 10:44'], ['ZZ93', '2026-10-06 10:32', '2026-10-06 10:44']]);
+});

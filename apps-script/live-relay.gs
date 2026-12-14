@@ -838,7 +838,7 @@ function adbTick(force) {
       // Board times in the airport's own time zone (TIMEZONE of its unit, e.g. America/Toronto), never the
       // global RULES one: a wrong zone shifts every time and the rows no longer match (fixed 14/12).
       var apTz = timeZone(readRules(ss, ap.units[0]));
-      var audit = [], n = 0, moves = fidsMovements(res.json, apTz);
+      var audit = [], n = 0, moves = fidsMovements(res.json, apTz, now);
       ap.units.forEach(function (unit) { n += applyBoard(ss, unit, moves, now, apTz, audit); });
       feedScheduleCache(ss, ap.icao || ap.iata, moves, now, apTz, plan);
       writeAudit(ss, audit);
@@ -977,8 +977,10 @@ function adbFids(iata, plan) {
 }
 
 // Board answer to flat movements, times in the unit time zone ("yyyy-MM-dd HH:mm").
-function fidsMovements(json, tz) {
-  var out = [];
+// now (optional): time of the read. An actual time later than the read cannot be real (seen 14/12/2026:
+// AC91 "Arrived" with a runway time of 10:32 read at 06:26): it is dropped, never written as actual.
+function fidsMovements(json, tz, now) {
+  var out = [], readAt = now ? Utilities.formatDate(now, tz, 'yyyy-MM-dd HH:mm') : '';
   [['departures', 'DEP', 'departure', 'arrival'], ['arrivals', 'ARR', 'arrival', 'departure']].forEach(function (k) {
     (json[k[0]] || []).forEach(function (x) {
       var n = normFlight(x.number);
@@ -990,6 +992,7 @@ function fidsMovements(json, tz) {
       // status says the aircraft landed (arrival) or left (departure); before that it counts as revised.
       var status = String(x.status || ''), runway = adbTime(here.runwayTime || here.actualTime, tz);
       var done = k[1] === 'ARR' ? /arrived|landed/i.test(status) : /departed|enroute|en route|airborne|arrived|landed/i.test(status);
+      if (done && runway && readAt && runway > readAt) runway = '';
       out.push({
         dir: k[1], number: n.norm, status: status,
         sched: adbTime(here.scheduledTime, tz), revised: adbTime(here.revisedTime || here.predictedTime, tz) || (done ? '' : runway),
