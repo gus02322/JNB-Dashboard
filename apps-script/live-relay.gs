@@ -1094,7 +1094,8 @@ function matchBoard(rows, moves, stamp) {
     var pastDay = cur && cur < String(stamp).slice(0, 10) && !(r.auto.AUTO_DEP_SCHED && minutesBetween(r.auto.AUTO_DEP_SCHED, stamp) < 720);
     if (cur && opDay > cur && !liveDone(r.auto) && !pastDay) return;
     var v = {}, fresh = cur !== opDay;
-    if (fresh) LIVE_COLS.forEach(function (c) { if (c !== 'AUTO_AIRCRAFT' && c !== 'AUTO_ORIGIN' && c !== 'AUTO_AIRCRAFT_PREV') v[c] = ''; });
+    // Origin and destination of a flight number do not change from one day to the next: kept until a new read.
+    if (fresh) LIVE_COLS.forEach(function (c) { if (c !== 'AUTO_AIRCRAFT' && c !== 'AUTO_ORIGIN' && c !== 'AUTO_DEST' && c !== 'AUTO_AIRCRAFT_PREV') v[c] = ''; });
     v.AUTO_LIVE_DATE = opDay;
     var am = aBest && aBest.m, dm = best && best.m;
     if (am) {
@@ -1103,7 +1104,8 @@ function matchBoard(rows, moves, stamp) {
     }
     if (dm) {
       v.AUTO_DEP_STATUS = dm.status; v.AUTO_DEP_SCHED = dm.sched; v.AUTO_DEP_REVISED = dm.revised; v.AUTO_DEP_ACTUAL = dm.actual;
-      v.AUTO_DEST = dm.other; v.AUTO_TERMINAL = dm.terminal; v.AUTO_GATE = dm.gate;
+      if (dm.other) v.AUTO_DEST = dm.other;
+      v.AUTO_TERMINAL = dm.terminal; v.AUTO_GATE = dm.gate;
     }
     var ac = dm && dm.model ? dm : am && am.model ? am : dm || am;
     v.AUTO_REG = ac.reg || (am && am.reg) || '';

@@ -16,11 +16,11 @@
 <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="config.js?v=20261214d"></script>
-<script src="js/rules.js?v=20261214d"></script>
-<script src="js/data-source.js?v=20261214d"></script>
-<script src="js/live-core.js?v=20261214d"></script>
-<script src="js/live.js?v=20261214d"></script>
+<script src="config.js?v=20261214e"></script>
+<script src="js/rules.js?v=20261214e"></script>
+<script src="js/data-source.js?v=20261214e"></script>
+<script src="js/live-core.js?v=20261214e"></script>
+<script src="js/live.js?v=20261214e"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -451,6 +451,7 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .fv-ap-hub { right: 10px; top: 75%; text-align: right; }
 .fv-ap-to { right: 10px; top: 48px; text-align: right; }
 .fv-ap-to b { color: #66aaff; }
+.fv-ap-next { display: block; font-style: normal; font-size: 11px; color: #66aaff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fv-eta { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid #2c3442; flex-wrap: wrap; }
 .fv-eta-lbl { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #4dffb4; margin-bottom: 4px; }
 .fv-eta-lbl.sched { color: #8a93a6; }
@@ -1243,7 +1244,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
   </div>
 </div>
 
-<script src="js/settings-admin.js?v=20261214d"></script>
+<script src="js/settings-admin.js?v=20261214e"></script>
 <script>
 const CFG=window.ANGA_CONFIG;
 // Wall clock of the unit (TIMEZONE in RULES / RULES_<UNIT>): every "now" of the app reads it.
@@ -2403,8 +2404,9 @@ function renderFlightView(){
   // Airports of the route (Airports tab): progress on the route, km flown and km to go.
   const apOf=code=>{const c=String(code||'').toUpperCase();return c?AngaData.get().airports.find(a=>a.icao===c||a.iata===c)||null:null;};
   // "Calgary · YYC" and "Calgary International Airport" (Airports tab), else the raw code.
-  const apHtml=(code,cls,prefix)=>{const c=String(code||'').toUpperCase();if(!c)return'';const a=apOf(c),id=a?(a.iata||a.icao):c;
-    return`<div class="fv-ap ${cls}"><b>${prefix||''}${a&&a.city?esc(a.city)+' · ':''}${esc(id)}</b>${a&&a.name?'<span>'+esc(a.name)+'</span>':''}</div>`;};
+  const apShort=code=>{const c=String(code||'').toUpperCase(),a=apOf(c);return(a&&a.city?esc(a.city)+' · ':'')+esc(a?(a.iata||a.icao):c);};
+  const apHtml=(code,cls,prefix,extra)=>{const c=String(code||'').toUpperCase();if(!c)return'';const a=apOf(c);
+    return`<div class="fv-ap ${cls}"><b>${prefix||''}${apShort(c)}</b>${a&&a.name?'<span>'+esc(a.name)+'</span>':''}${extra||''}</div>`;};
   const hubPt={lat:AngaData.setting('AIRPORT_LAT',NaN),lon:AngaData.setting('AIRPORT_LON',NaN)};
   const STALE=AngaData.setting('LIVE_STALE_MIN',10);
   const apLine=code=>{const a=apOf(code);return a?(a.city?esc(a.city)+' ('+esc(a.iata||a.icao)+(a.name?', '+esc(a.name):'')+')':esc(a.iata||a.icao)+(a.name?' ('+esc(a.name)+')':'')):esc(code);};
@@ -2453,8 +2455,10 @@ function renderFlightView(){
   // Route airports, one at each end: the hub on the right; on the left the destination for a departure
   // (departure only, or the aircraft has taken off), otherwise the origin of the inbound flight.
   const destCode=f.adb&&f.adb.dest,origCode=f.originIcao,outbound=departed||sc.eta===null;
+  // A turnaround still inbound: the next leg's destination under the hub ("Then to Santiago · SCL").
+  const nextLeg=!outbound&&destCode?'<i class="fv-ap-next">Then to '+apShort(destCode)+'</i>':'';
   const apLabels=(outbound?apHtml(destCode,'fv-ap-from','To '):apHtml(origCode,'fv-ap-from','From '))
-    +apHtml(hub==='HUB'?'':hub,'fv-ap-hub');
+    +apHtml(hub==='HUB'?'':hub,'fv-ap-hub','',nextLeg);
   const map=`<div class="fv-map"><svg viewBox="0 0 600 190" preserveAspectRatio="none">
     <path d="M${P0} Q${P1} ${P2}" fill="none" stroke="#3a4352" stroke-width="1.5" stroke-dasharray="4 5"/>
     <circle cx="${P0[0]}" cy="${P0[1]}" r="3" fill="#3a4352"/>

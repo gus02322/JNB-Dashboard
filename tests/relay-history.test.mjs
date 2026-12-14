@@ -522,3 +522,19 @@ test('AeroDataBox: an actual time later than the read is dropped (never written 
   const m = e.ctx.fidsMovements({ arrivals: [arr('ZZ 91', '2026-10-06 15:32Z'), arr('ZZ 93', '2026-10-06 10:32Z')] }, 'UTC', new e.ctx.Date());
   assert.deepEqual(JSON.parse(JSON.stringify(m.map(x => [x.number, x.actual, x.revised]))), [['ZZ91', '', '2026-10-06 10:44'], ['ZZ93', '2026-10-06 10:32', '2026-10-06 10:44']]);
 });
+
+test('AeroDataBox: a new day read before the departure is on the board keeps the destination (AC92 shown without "To")', () => {
+  const e = makeEnv({ props: { AERODATABOX_KEY: 'test-key' } });
+  e.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', '']);
+  e.adb(fictiveBoard());
+  e.at('2026-10-06T08:02:00Z');
+  e.ctx.adbTick();
+  assert.equal(e.table('DEMO').find(x => x.FLIGHT === 'ZZ790').AUTO_DEST, 'XDST');
+  // next morning: only the inbound is on the board, the departure is later than the window
+  const next = fictiveBoard({ date: '2026-10-07' });
+  e.adb((...a) => { const res = next(...a); res.body.departures = []; return res; });
+  e.at('2026-10-07T08:02:00Z');
+  assert.match(e.ctx.adbTick(), /1 flights updated/);
+  const r = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
+  assert.deepEqual([r.AUTO_LIVE_DATE, r.AUTO_ARR_SCHED, r.AUTO_DEP_SCHED, r.AUTO_ORIGIN, r.AUTO_DEST], ['2026-10-07', '2026-10-07 10:00', '', 'XORG', 'XDST']);
+});
