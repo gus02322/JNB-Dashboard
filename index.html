@@ -440,7 +440,7 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .haul-row { margin-top: 8px; } .haul-sel { width: 100%; background: #1b2030; color: #e8ecf8; border: 1px solid #2c3442; border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 12px; } /* no aircraft map from Production (meeting 12/12) */
 .fv-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fv-clock { position: absolute; top: 10px; left: 14px; font-size: 15px; font-weight: 700; color: #ffcc00; }
-.fv-pos { position: absolute; top: 31px; left: 14px; font-size: 11px; color: #8a93a6; }
+.fv-pos { position: absolute; top: 31px; left: 14px; right: 14px; font-size: 11px; color: #8a93a6; text-shadow: 0 1px 3px #0b0d12, 0 0 8px #0b0d12; } /* stays inside the map on a phone */
 .fv-pos.fv-wait { top: auto; bottom: 30px; left: 0; right: 0; text-align: center; font-size: 13px; color: #8a93a6; }
 .fv-note { position: absolute; bottom: 8px; left: 14px; font-size: 10px; color: #5f6878; }
 .fv-eta { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid #2c3442; flex-wrap: wrap; }
@@ -537,7 +537,7 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
   .now-line-abs { display: none !important; }
 
   .eb { padding: 9px 12px; height: auto; gap: 3px; justify-content: flex-start; }
-  .eb-top-row { display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; }
+  .eb-top-row { display: flex; align-items: center; gap: 5px 7px; flex-wrap: wrap; } /* long live labels wrap on narrow phones */
   .eb-time  { font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: rgba(255,255,255,0.85); line-height: 1; flex-shrink: 0; }
   .eb-type-badge { font-size: 8px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 2px 7px; border-radius: 10px; border: 1px solid; line-height: 1.4; flex-shrink: 0; }
   .type-eta   .eb-type-badge { color: #4dffb4; border-color: rgba(77,255,180,0.4);  background: rgba(77,255,180,0.10); }
@@ -545,6 +545,7 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
   .type-truck .eb-type-badge { color: #ff6b6b; border-color: rgba(255,107,107,0.4); background: rgba(255,107,107,0.10); }
   .type-etd   .eb-type-badge { color: #66aaff; border-color: rgba(102,170,255,0.4); background: rgba(102,170,255,0.10); }
   .eb-type { display: none; }
+  #prod-inner-main .eb-type { display: block; margin: 4px 0 3px; } /* Box Time / TSU label and its Check, Hold, Auto chips */
   .eb-flight { font-family: var(--font-mono); font-size: 17px; font-weight: 700; line-height: 1; letter-spacing: 0.5px; color: #eef0fa; }
   .eb-airline { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,0.45); line-height: 1; margin-top: 2px; }
   .eb-acts { display: flex; gap: 7px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
@@ -730,10 +731,16 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 #legend { position: absolute; right: calc(150px * var(--scale)); bottom: 8px; z-index: 60; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: calc(10px * var(--scale)); color: var(--text-dim); background: rgba(19,22,30,0.85); border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; pointer-events: none; }
 #legend .st-chip { font-size: calc(9px * var(--scale)); }
 #timeline-view { position: relative; }
-@media (max-width: 768px) { #legend { left: 8px; right: 8px; bottom: 66px; justify-content: center; gap: 4px; flex-wrap: nowrap; padding: 4px 6px; } #legend .st-chip { font-size: 8px; padding: 1px 4px; letter-spacing: 0.5px; } #legend > span:last-child { display: none; }
+@media (max-width: 768px) { #legend { left: 8px; right: 8px; bottom: 66px; justify-content: center; gap: 4px; flex-wrap: nowrap; padding: 4px 6px; } #legend .st-chip { font-size: 8px; padding: 1px 4px; letter-spacing: 0.5px; white-space: nowrap; } #legend > span:last-child { display: none; }
   #timeline-view { padding-bottom: 96px !important; }
   #now-track { right: 10px; bottom: 100px; padding: 7px 11px; font-size: 11px; } }
+@media (max-width: 400px) { #legend { flex-wrap: wrap; row-gap: 3px; } } /* narrow phones: the last chip no longer runs off the screen */
 /* Phones: everything in the top bar fits on one line (logo, clock, date, search, menu). */
+@media (max-width: 380px) { /* 360-375 px phones: the date picker kept squeezing the clock */
+  #topbar .logo { font-size: 11px !important; letter-spacing: 0.02em !important; padding: 0 4px 0 8px !important; }
+  #topbar #clock { font-size: 12px !important; padding: 0 4px !important; }
+  #topbar #search-btn { width: 32px !important; min-width: 32px !important; font-size: 14px !important; }
+  #topbar #hamburger-wrap { padding: 0 3px !important; } }
 @media (max-width: 480px) {
   .logo { font-size: 12px !important; letter-spacing: 0.06em !important; padding: 0 6px 0 10px !important; }
   #clock { font-size: 13px !important; padding: 0 6px !important; }
@@ -865,6 +872,7 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .biz-group { font-size: 12px; font-weight: 700; color: var(--text); margin: 16px 0 6px; }
 .biz-table { table-layout: fixed; }
 .biz-table td { vertical-align: top; white-space: normal; }
+.biz-table th { white-space: normal; } /* "New value" no longer cut on a phone */
 .biz-table th:nth-child(1) { width: 42%; } .biz-table th:nth-child(2) { width: 22%; } .biz-table th:nth-child(4) { width: 70px; }
 .biz-eff { word-break: break-all; }
 .biz-desc { font: 11px var(--font-ui); color: var(--text-dim); white-space: normal; max-width: 420px; margin-top: 2px; }
@@ -897,12 +905,14 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 /* Timeline "List view": airport-board list */
 .tl-list-tog { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #e8ecf8; cursor: pointer; }
 .tl-list { padding: 4px 16px 40px 16px; }
-.tl-row { display: grid; grid-template-columns: calc(80px * var(--scale)) calc(170px * var(--scale)) calc(90px * var(--scale)) calc(120px * var(--scale)) 1fr; align-items: center; gap: 14px; min-height: calc(30px * var(--scale)); padding: 2px 12px; margin: 2px 0; border-left: 4px solid; border-radius: 6px; background: var(--block-bg); cursor: pointer; }
+.tl-row { display: grid; grid-template-columns: calc(150px * var(--scale)) calc(240px * var(--scale)) calc(96px * var(--scale)) calc(150px * var(--scale)) minmax(0, 1fr); align-items: center; gap: 14px; min-height: calc(30px * var(--scale)); padding: 2px 12px; margin: 2px 0; border-left: 4px solid; border-radius: 6px; background: var(--block-bg); cursor: pointer; }
 .tl-row:hover { background: var(--surface2); }
 .tl-row.past { opacity: 0.45; }
 .tl-row.is-cancelled .tlr-flight { text-decoration: line-through; }
-.tlr-time { font-family: var(--font-mono); font-weight: 700; font-size: calc(15px * var(--scale)); color: #f2f4f8; white-space: nowrap; }
-.tlr-type { font-size: calc(11px * var(--scale)); font-weight: 600; white-space: nowrap; overflow: hidden; }
+.tlr-time { font-family: var(--font-mono); font-weight: 700; font-size: calc(15px * var(--scale)); color: #f2f4f8; white-space: nowrap; min-width: 0; }
+/* The new time, the struck old one, "prev. day" and the +/- tag share the time column; the label and its chips wrap instead of being cut. */
+.tlr-type { font-size: calc(11px * var(--scale)); font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; min-width: 0; }
+.tlr-type .st-chip, .tlr-type .auto-badge { white-space: nowrap; }
 .tlr-flight { font-family: var(--font-mono); font-weight: 700; font-size: calc(17px * var(--scale)); color: #f2f4f8; }
 .tlr-al { font-size: calc(12px * var(--scale)); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tlr-sub { font-size: calc(11px * var(--scale)); color: #8fd8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1982,22 +1992,26 @@ let prodScrolled=false;
 function buildProductionView(){
   const inner=document.getElementById('prod-inner-main'),scroll=document.getElementById('prod-tl-main');
   if(!inner)return;const before=flipCapture(inner);inner.innerHTML='';
-  const pxpm=pxPerMin(),bh=ds.blockH*uiScale(),total=24*60*pxpm;
-  inner.style.height=total+'px';inner.style.position='relative';
-  for(let h=0;h<24;h++){
+  const pxpm=pxPerMin(),bh=ds.blockH*uiScale(),total=24*60*pxpm,mobile=isMobile();
+  // Phone: a list of cards with hour and NOW separators, like the Ops view (cards are not positioned on a phone).
+  inner.style.height=mobile?'auto':total+'px';inner.style.position='relative';
+  inner.style.paddingTop=inner.style.paddingBottom=mobile?'8px':'';
+  for(let h=0;h<24&&!mobile;h++){
     const y=h*60*pxpm;
     const tick=document.createElement('div');tick.className='hour-tick';tick.style.top=y+'px';inner.appendChild(tick);
     const lbl=document.createElement('div');lbl.className='hour-lbl';lbl.style.top=(y+2)+'px';lbl.textContent=String(h).padStart(2,'0')+':00';inner.appendChild(lbl);
   }
   const nm=isToday(viewDate)?nowMins():-1;
-  if(nm>=0){
+  if(nm>=0&&!mobile){
     const nowWrap=document.createElement('div');
     nowWrap.className='now-line-abs';nowWrap.id='prod-now-line';
     nowWrap.style.cssText=`top:${nm*pxpm}px;position:absolute;left:0;right:0;height:3px;`;
     nowWrap.innerHTML=`<span class="now-label">NOW · ${fmtMins(nm)}</span><span class="now-dot"></span>`;
     inner.appendChild(nowWrap);
   }
-  const LANE=Math.round(62*uiScale()),GAP=4,BW=Math.round(200*uiScale()),mobile=isMobile();
+  const LANE=Math.round(62*uiScale()),GAP=4,BW=Math.round(200*uiScale());
+  let nowInserted=false,lastHour=-1;
+  const mobSep=(cls,txt)=>{const d=document.createElement('div');d.className=cls;if(txt)d.textContent=txt;inner.appendChild(d);};
   const colEnds=[];
   function assignCol(yPx){const endPx=yPx+bh+2;for(let c=0;c<colEnds.length;c++){if(colEnds[c]<=yPx){colEnds[c]=endPx;return c;}}colEnds.push(endPx);return colEnds.length-1;}
   const slots=prodSlots();
@@ -2013,6 +2027,10 @@ function buildProductionView(){
     const blockLeft=LANE+col*(blockW+GAP);
     const isD=s.day==='D',accentC=prodMode==='tsu'?'#b388ff':prodMode==='deadhead'?'#ff88cc':isD?'#66aaff':'#ffaa44',borderC=getColor(s.airline);
     const isPast=isD&&nm>=0&&mins<nm;
+    if(mobile){
+      if(nm>=0&&!nowInserted&&mins>=nm){nowInserted=true;mobSep('mob-now-sep');}
+      const hour=Math.floor(mins/60);if(hour!==lastHour){lastHour=hour;mobSep('mob-hour-sep',String(hour).padStart(2,'0')+':00');}
+    }
     const b=document.createElement('div');
     b.className=`eblock${isPast?' past':''}${s.hold?' is-cancelled':''}${s.auto?' is-moved':''}`;b.dataset.key='bx_'+s.flightId;b.dataset.t=s.time+(s.hold?'x':'');
     b.style.cssText=`left:${blockLeft}px;top:${yPx}px;width:${blockW}px;height:${bh}px;border-left:${mobile?4:3}px solid ${borderC};opacity:${!isD&&!s.check&&!s.hold?'0.75':'1'};`;
@@ -2023,9 +2041,15 @@ function buildProductionView(){
     b.addEventListener('click',()=>openFlightSheet(s.flightId));
     inner.appendChild(b);
   }
+  if(mobile&&nm>=0&&!nowInserted&&slots.length)mobSep('mob-now-sep');
   inner.style.minWidth='unset'; inner.style.width='100%';
   flipPlay(inner,before);
-  if(nm>=0)setTimeout(()=>{if(scroll&&!prodScrolled)scroll.scrollTop=Math.max(0,nm*pxpm-220);prodScrolled=true;},50);
+  if(nm>=0)setTimeout(()=>{if(!prodScrolled)prodScrollToNow();prodScrolled=true;},50);
+}
+function prodScrollToNow(){
+  const s=document.getElementById('prod-tl-main');if(!s||!isToday(viewDate))return;
+  const n=isMobile()&&s.querySelector('.mob-now-sep');
+  s.scrollTop=n?Math.max(0,n.offsetTop-120):Math.max(0,nowMins()*pxPerMin()-220);
 }
 
 /* WEEK VIEW */
@@ -2727,7 +2751,7 @@ setInterval(()=>{
     const tv=document.getElementById('timeline-view');
     if(tv&&tv.classList.contains('active')){const s=document.getElementById('tl-scroll');if(s)s.scrollTop=Math.max(0,nowMins()*pxPerMin()-220);}
     const pv=document.getElementById('production-view');
-    if(pv&&pv.classList.contains('active')){const s=document.getElementById('prod-tl-main');if(s)s.scrollTop=Math.max(0,nowMins()*pxPerMin()-220);}
+    if(pv&&pv.classList.contains('active'))prodScrollToNow();
   }
 },5000);
 
@@ -2758,8 +2782,8 @@ function resumeNowTrack(){
   if(!onNowView)switchView('timeline');
   const fc=document.getElementById('follow-now');if(fc&&!fc.checked){fc.checked=true;fc.dispatchEvent(new Event('change'));}
   scrollToNow();
-  const pv=document.getElementById('production-view'),ps=document.getElementById('prod-tl-main');
-  if(pv&&pv.classList.contains('active')&&ps)ps.scrollTop=Math.max(0,nowMins()*pxPerMin()-220);
+  const pv=document.getElementById('production-view');
+  if(pv&&pv.classList.contains('active'))prodScrollToNow();
 }
 ['tl-scroll','prod-tl-main'].forEach(id=>{const el=document.getElementById(id);if(!el)return;
   ['wheel','touchmove'].forEach(ev=>el.addEventListener(ev,pauseNowTrack,{passive:true}));
