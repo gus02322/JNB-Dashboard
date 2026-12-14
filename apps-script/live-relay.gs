@@ -835,9 +835,12 @@ function adbTick(force) {
       if (res.counted) { usage.used += plan.perCall; usage.calls++; }
       usage.lastAt = Utilities.formatDate(now, tz, 'yyyy-MM-dd HH:mm');
       if (res.error) { usage.lastResult = ap.iata + ': ' + res.error; writeAudit(ss, [[usage.lastAt, 'AERODATABOX', ap.iata, '', res.error]]); out.push(usage.lastResult); return; }
-      var audit = [], n = 0, moves = fidsMovements(res.json, tz);
-      ap.units.forEach(function (unit) { n += applyBoard(ss, unit, moves, now, tz, audit); });
-      feedScheduleCache(ss, ap.icao || ap.iata, moves, now, tz, plan);
+      // Board times in the airport's own time zone (TIMEZONE of its unit, e.g. America/Toronto), never the
+      // global RULES one: a wrong zone shifts every time and the rows no longer match (fixed 14/12).
+      var apTz = timeZone(readRules(ss, ap.units[0]));
+      var audit = [], n = 0, moves = fidsMovements(res.json, apTz);
+      ap.units.forEach(function (unit) { n += applyBoard(ss, unit, moves, now, apTz, audit); });
+      feedScheduleCache(ss, ap.icao || ap.iata, moves, now, apTz, plan);
       writeAudit(ss, audit);
       usage.lastResult = ap.iata + ': ' + moves.length + ' movements read, ' + n + ' flights updated';
       out.push(usage.lastResult);
@@ -1084,7 +1087,9 @@ function matchBoard(rows, moves, stamp) {
     // Keep the day already written while its departure is not done (the board may already show tomorrow).
     var cur = r.auto.AUTO_LIVE_DATE || '';
     if (cur && opDay < cur) return;
-    if (cur && opDay > cur && !liveDone(r.auto)) return;
+    // A day before today whose departure is more than 12 h old is over, even if no read saw it leave.
+    var pastDay = cur && cur < String(stamp).slice(0, 10) && !(r.auto.AUTO_DEP_SCHED && minutesBetween(r.auto.AUTO_DEP_SCHED, stamp) < 720);
+    if (cur && opDay > cur && !liveDone(r.auto) && !pastDay) return;
     var v = {}, fresh = cur !== opDay;
     if (fresh) LIVE_COLS.forEach(function (c) { if (c !== 'AUTO_AIRCRAFT' && c !== 'AUTO_ORIGIN' && c !== 'AUTO_AIRCRAFT_PREV') v[c] = ''; });
     v.AUTO_LIVE_DATE = opDay;
@@ -1114,6 +1119,11 @@ function matchBoard(rows, moves, stamp) {
   return out;
 }
 // The written day is finished: departed, cancelled, or diverted.
+// Minutes from a to b, both "yyyy-MM-dd HH:mm" in the same time zone.
+function minutesBetween(a, b) {
+  var p = function (s) { return Date.parse(String(s).slice(0, 16).replace(' ', 'T') + ':00Z'); };
+  return (p(b) - p(a)) / 60000;
+}
 function liveDone(a) { return !!a.AUTO_DEP_ACTUAL || /depart|cancel|divert|arrived/i.test(a.AUTO_DEP_STATUS || '') || /cancel|divert/i.test(a.AUTO_ARR_STATUS || ''); }
 function sameType(a, b) { var n = function (s) { return String(s).toUpperCase().replace(/[\s-]+/g, ''); }; return n(a) === n(b); }
 function nextDate(d) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); }

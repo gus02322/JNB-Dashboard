@@ -43,8 +43,10 @@ function makeEnv(opts = {}) {
     Session: { getScriptTimeZone: () => 'UTC' },
     Logger: { log() {} },
     Utilities: { formatDate: (d, tz, f) => {
-      const iso = new RealDate(d.getTime()).toISOString();
-      const day = new RealDate(d.getTime()).getUTCDay();
+      // Time zone aware (Intl): the wall clock of tz written as if it were UTC.
+      const zoned = tz && tz !== 'UTC' ? (() => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new RealDate(d.getTime())).map(x => [x.type, x.value])); return RealDate.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second); })() : d.getTime();
+      const iso = new RealDate(zoned).toISOString();
+      const day = new RealDate(zoned).getUTCDay();
       return { 'yyyy-MM-dd': iso.slice(0, 10), H: String(parseInt(iso.slice(11, 13), 10)), m: String(parseInt(iso.slice(14, 16), 10)),
         u: String(day === 0 ? 7 : day), 'yyyy-MM-dd HH:mm': iso.slice(0, 10) + ' ' + iso.slice(11, 16), 'yyyy-MM': iso.slice(0, 7),
         d: String(parseInt(iso.slice(8, 10), 10)), 'HH:mm': iso.slice(11, 16), "yyyy-MM-dd'T'HH:mm": iso.slice(0, 16) }[f];
@@ -486,4 +488,29 @@ test('Settings edits: rule set and added, flight row edited, added and deleted, 
   assert.equal(post(e, { ...k, action: 'saveRow', tab: 'Devices', match: null, values: { ID: 'TV1', NAME: 'Cold kitchen', TOKEN: 'abc' } }).ok, true);
   assert.equal(e.sheets.Devices.rows[1][0], 'TV1');
   assert.ok(e.audit().some(a => a[1] === 'Settings' && /DEMO row \d+ ZZ790 ETA/.test(a[2]) && a[3] === '10:00' && a[4] === '10:15'));
+});
+
+test('AeroDataBox: board times in the unit time zone, not the global RULES one', () => {
+  const e = makeEnv({ props: { AERODATABOX_KEY: 'test-key' } });
+  // Global RULES zone 9 h ahead (like JNB for Toronto): the unit keeps its own zone, the rows still match.
+  e.sheets.RULES.rows.find(r => r[0] === 'TIMEZONE')[1] = 'Asia/Tokyo';
+  e.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', ''], ['TIMEZONE', 'UTC', '']);
+  e.adb(fictiveBoard());
+  e.at('2026-10-06T08:02:00Z');
+  assert.match(e.ctx.adbTick(true), /XXX: 3 movements read, 1 flights updated/);
+  const r = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
+  assert.deepEqual([r.AUTO_LIVE_DATE, r.AUTO_DEP_SCHED, r.AUTO_CHECKED_AT], ['2026-10-06', '2026-10-06 12:00', '2026-10-06 08:02']);
+});
+
+test('AeroDataBox: a row left on a past day without a departure moves to today', () => {
+  const e = makeEnv({ props: { AERODATABOX_KEY: 'test-key' } });
+  e.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', '']);
+  // Yesterday read before the flight left, and no read after: the day stayed open.
+  e.adb(fictiveBoard({ date: '2026-10-05' }));
+  e.at('2026-10-05T08:02:00Z'); e.ctx.adbTick(true);
+  assert.equal(e.table('DEMO').find(x => x.FLIGHT === 'ZZ790').AUTO_LIVE_DATE, '2026-10-05');
+  e.adb(fictiveBoard({ date: '2026-10-06' }));
+  e.at('2026-10-06T08:02:00Z'); e.ctx.adbTick(true);
+  const r = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
+  assert.deepEqual([r.AUTO_LIVE_DATE, r.AUTO_DEP_SCHED], ['2026-10-06', '2026-10-06 12:00']);
 });
