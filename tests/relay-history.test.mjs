@@ -538,3 +538,24 @@ test('AeroDataBox: a new day read before the departure is on the board keeps the
   const r = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
   assert.deepEqual([r.AUTO_LIVE_DATE, r.AUTO_ARR_SCHED, r.AUTO_DEP_SCHED, r.AUTO_ORIGIN, r.AUTO_DEST], ['2026-10-07', '2026-10-07 10:00', '', 'XORG', 'XDST']);
 });
+
+test('schedules: number - 1 / + 1 guessed as inbound only when it comes back from the destination (AC92 to SCL is not AC91 from GRU)', () => {
+  const e = makeEnv({ props: { AERODATABOX_KEY: 'test-key' } });
+  e.sheets.NEWU.rows.push(['ZZ92']);
+  e.at('2026-10-06T08:00:00Z');
+  e.adb(url => {
+    const res = fictiveSchedule(url);
+    const m = /\/(\d{4}-\d{2}-\d{2})T(\d{2}):\d{2}\//.exec(url), date = m[1], am = m[2] === '00';
+    const at = t => ({ scheduledTime: { utc: date + ' ' + t + 'Z', local: date + ' ' + t + '+00:00' } });
+    const base = { airline: { name: 'Demo One' }, aircraft: { model: 'Boeing 787-9' }, status: 'Expected' };
+    if (am) {
+      res.body.arrivals.push(Object.assign({ number: 'ZZ 91', arrival: at('05:50'), departure: { airport: { icao: 'XGRU' } } }, base));
+      res.body.arrivals.push(Object.assign({ number: 'ZZ 93', arrival: at('06:40'), departure: { airport: { icao: 'XSCL' } } }, base));
+    } else res.body.departures.push(Object.assign({ number: 'ZZ 92', departure: at('23:50'), arrival: { airport: { icao: 'XSCL' } } }, base));
+    return res;
+  });
+  e.ctx.runResolve('NEWU', 'menu', 'all');
+  const r = e.table('NEWU').find(x => x.FLIGHT === 'ZZ92');
+  assert.deepEqual([r.AUTO_FLIGHT_IN, r.AUTO_STA, r.AUTO_ORIGIN, r.AUTO_STD], ['ZZ93', '06:40', 'XSCL', '23:50']);
+  assert.ok(e.sheets.ScheduleCache.rows.some(x => x[2] === 'DEP' && x[3] === 'ZZ92' && x[12] === 'XSCL')); // destination kept in the cache
+});
