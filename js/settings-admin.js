@@ -29,7 +29,7 @@ function fval(id){const el=document.getElementById(id);return el?String(el.value
 const BIZ_GROUPS=[
   ['Truck departure',['TURN_TRUCK_OFFSET_MIN','DAYSTOP_TRUCK_OFFSET_MIN','DAY_STOP_MIN_GROUND']],
   ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','HAUL_FILTER_MIN','WIDEBODY_TYPES']],
-  ['Box Time',['BOX_THRESHOLD_ETD','BOX_D_OFFSET_MIN','BOX_D1_OFFSET_MIN','BOX_D1_CAP','BOX_D1_LATE_SLOT']],
+  ['Box Time',['BOX_LONG_HAUL_MIN','BOX_SHORT_HAUL_MIN']],
   ['TSU and Deadhead',['TSU_END']],
   ['Live changes and alerts',['RECALC_THRESHOLD_MIN','TIGHT_SLOT_MIN','DAYSTOP_MARGIN_MIN','ALERT_DEFAULT_MIN']],
   ['Data checks',['HEALTH_GAP_MIN']],
@@ -43,14 +43,11 @@ const BIZ_LABELS={
   DAY_STOP_MIN_GROUND:['Ground time that makes a flight a day stop','A flight scheduled on the ground at least this many minutes is a day stop; shorter, it is a quick turn. This choice sets the truck rule above.'],
   SEAL_TO_TRUCK_MIN:['Sealing before the truck, short haul','The trolleys are sealed this many minutes before the truck leaves, for short haul flights.'],
   SEAL_TO_TRUCK_WIDE_MIN:['Sealing before the truck, long haul','The trolleys are sealed this many minutes before the truck leaves, for long haul flights (more services on board).'],
-  HAUL_FILTER_MIN:['Long haul filter: flight time','The screens\' Long haul / Short haul filter puts a flight of at least this many minutes in Long haul. Used when the setting above is empty.'],
+  HAUL_FILTER_MIN:['Long haul from this flight time (filter and Box Time)','A flight of at least this many minutes is long haul for the screens\' Long haul / Short haul filter and for the Box Time. Used when the setting above is empty.'],
   LONG_HAUL_MIN:['Flight time from which a flight is long haul','A flight of at least this many minutes is long haul and uses the long haul sealing time. Empty: the aircraft type decides (list below).'],
   WIDEBODY_TYPES:['Long haul aircraft types','Only used when the flight time is not known: these aircraft types count as long haul. Codes separated by commas.'],
-  BOX_THRESHOLD_ETD:['Box Time on the day for departures after','Flights departing after this time are prepared on the day (Box Time on day D). Earlier departures are prepared the day before (D-1).'],
-  BOX_D_OFFSET_MIN:['Same day Box Time compared with the sealing','For flights prepared on the day: the Box Time is this many minutes before the sealing. Example: -240 = 4 h before.'],
-  BOX_D1_OFFSET_MIN:['Day before Box Time compared with the departure time','For flights prepared the day before: the Box Time is the departure time plus this many minutes, on the day before.'],
-  BOX_D1_CAP:['Day before Box Time: latest time','The day before Box Time is never later than this time.'],
-  BOX_D1_LATE_SLOT:['Day before Box Time for late departures','Box Time used the day before for departures after the latest time above and before the same day limit.'],
+  BOX_LONG_HAUL_MIN:['Box Time before departure, long haul','The Box Time of a long haul flight is this many minutes before its departure time (ETD). Example: 720 = 12 h before. When it falls the day before, it is shown as D-1.'],
+  BOX_SHORT_HAUL_MIN:['Box Time before departure, short haul','The Box Time of a short haul flight is this many minutes before its departure time (ETD). Example: 180 = 3 h before. When it falls the day before, it is shown as D-1.'],
   TSU_END:['TSU end when the airline has none','When the TSU production must be finished: a time (HH:MM) or minutes before the Box Time. Used for airlines without their own TSU end.'],
   RECALC_THRESHOLD_MIN:['Smallest arrival change that moves the plan','A new arrival time moves the truck (quick turn) only when it differs by at least this many minutes. Avoids small jumps on screen.'],
   TIGHT_SLOT_MIN:['"Slot too tight" alert','When a new arrival moves a truck departure to less than this many minutes from now, a "Slot too tight" alert is shown.'],
@@ -60,7 +57,7 @@ const BIZ_LABELS={
 };
 function bizLabel(k){return BIZ_LABELS[k]||[k,bizDef(k)[1]];}
 const BIZ_EXTRA={ALERT_DEFAULT_MIN:['15','Default alert lead time on a new screen, minutes']};
-const BIZ_TIME=['BOX_THRESHOLD_ETD','BOX_D1_CAP','BOX_D1_LATE_SLOT'];
+const BIZ_TIME=[];
 let rulesTarget=null;
 function bizDef(k){const d=AngaRules.RULE_DEFS.find(r=>r[0]===k);return d?[d[1],d[2]]:BIZ_EXTRA[k]||['',''];}
 function bizCheck(k,v){
@@ -69,7 +66,7 @@ function bizCheck(k,v){
   if(k==='TSU_END')return AngaRules.parseTsuRule(v)?'':'Use HH:MM or minutes before the Box Time';
   if(/_EXCEPTIONS$/.test(k))return v.split('|').every(p=>/^[A-Z0-9]{2,3}\d{1,5}[A-Z]?:/i.test(p.trim()))?'':'Use FLIGHT:value separated by |';
   if(/^WIDEBODY_/.test(k))return '';
-  if(k==='BOX_D_OFFSET_MIN'&&/^\d/.test(v)&&parseInt(v,10)>0)return 'The Box Time is always before the sealing: use a negative number';
+  if(/^BOX_(LONG|SHORT)_HAUL_MIN$/.test(k))return /^\d{1,4}$/.test(v)&&parseInt(v,10)<=4320?'':'Minutes before the departure, 0 to 4320 (72 h)';
   return /^-?\d{1,5}$/.test(v)?'':'Whole minutes';
 }
 function renderBusinessRules(){
@@ -183,7 +180,8 @@ const AL_RULES=[
   ['SEAL_TO_TRUCK_WIDE_MIN','Sealing before truck, long haul (min)','num'],
   ['TURN_TRUCK_OFFSET_MIN','Quick turn: truck vs arrival (min)','num'],
   ['DAYSTOP_TRUCK_OFFSET_MIN','Day stop: truck vs departure (min)','num'],
-  ['BOX_D_OFFSET_MIN','Same day Box Time before sealing (min)','box'],
+  ['BOX_LONG_HAUL_MIN','Box Time before ETD, long haul (min)','num'],
+  ['BOX_SHORT_HAUL_MIN','Box Time before ETD, short haul (min)','num'],
   ['TSU_END','TSU end (HH:MM or min before Box)','tsu'],
 ];
 function unitAirlinesList(){const st=AngaData.get(),used=new Set((st.flightRows||[]).map(f=>f.airline));return (st.airlines||[]).filter(a=>used.has(a.name)).sort((a,b)=>a.name.localeCompare(b.name));}

@@ -32,23 +32,17 @@
 
   /* ---------- Box Time rule ---------- */
 
-  // Default slot from the timing rule. Returns { day: 'D' | 'D-1', m } or null.
+  // Default slot from the timing rule (same as AngaRules.boxSlot): ETD - long / short haul offset.
+  // row.long: long haul flight. Returns { day: 'D' | 'D-1' | 'D+1', m } or null.
   function boxSlotFormula(row, s) {
     const sc = schedule(row);
     if (sc.etd === null) return null;
-    if (sc.etd > s.threshold) return sc.seal === null ? null : { day: 'D', m: sc.seal + s.dOffset };
-    if (sc.etd > s.d1Cap) return { day: 'D-1', m: s.d1LateSlot };
-    return { day: 'D-1', m: Math.min(sc.etd + s.d1Offset, s.d1Cap) };
+    const abs = sc.etd - (row.long ? s.long : s.short), off = Math.floor(abs / DAY);
+    return { day: off === 0 ? 'D' : off < 0 ? 'D' + off : 'D+' + off, m: abs - off * DAY };
   }
 
   function boxSettings(get) {
-    return {
-      threshold: t2m(get('BOX_THRESHOLD_ETD', '17:00')),
-      dOffset: get('BOX_D_OFFSET_MIN', -240),
-      d1Offset: get('BOX_D1_OFFSET_MIN', 120),
-      d1Cap: t2m(get('BOX_D1_CAP', '15:00')),
-      d1LateSlot: t2m(get('BOX_D1_LATE_SLOT', '19:00')),
-    };
+    return { long: Math.abs(get('BOX_LONG_HAUL_MIN', 720)), short: Math.abs(get('BOX_SHORT_HAUL_MIN', 180)) };
   }
 
   /* ---------- geometry and callsigns ---------- */

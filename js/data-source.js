@@ -79,7 +79,7 @@
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 
   // Timing rules an airline can set for its own flights (Airlines tab columns, empty = unit rule).
-  const AIRLINE_RULES = ['SEAL_TO_TRUCK_MIN', 'SEAL_TO_TRUCK_WIDE_MIN', 'TURN_TRUCK_OFFSET_MIN', 'DAYSTOP_TRUCK_OFFSET_MIN', 'BOX_D_OFFSET_MIN'];
+  const AIRLINE_RULES = ['SEAL_TO_TRUCK_MIN', 'SEAL_TO_TRUCK_WIDE_MIN', 'TURN_TRUCK_OFFSET_MIN', 'DAYSTOP_TRUCK_OFFSET_MIN', 'BOX_LONG_HAUL_MIN', 'BOX_SHORT_HAUL_MIN'];
   function parseAirlines(rows) {
     return parseTable(rows, 'NAME').filter(o => o.NAME).map(o => ({
       rules: Object.fromEntries(AIRLINE_RULES.filter(k => o[k] !== undefined && String(o[k]).trim() !== '').map(k => [k, String(o[k]).trim()])),
@@ -145,6 +145,19 @@
   // ctx: { unit, defaultUnit, airlines, settings, boxTime }. Returns { rows, flights, health, stats }.
   function buildUnit(raw, ctx) {
     const rules = R.readRules(k => ctx.settings[k]);
+    // Flight time for long / short haul: DURATION_MIN, else the great-circle distance to the destination
+    // (the departing leg, AUTO_DEST), else from the origin, at THEORETICAL_SPEED_KMH. null when unknown.
+    const hub = { lat: parseFloat(ctx.settings.AIRPORT_LAT), lon: parseFloat(ctx.settings.AIRPORT_LON) };
+    const speed = parseFloat(ctx.settings.THEORETICAL_SPEED_KMH) || 850;
+    const apByCode = c => { const k = String(c || '').toUpperCase(); return k ? (ctx.airports || []).find(a => a.icao === k || a.iata === k) || null : null; };
+    function haulMinutes(duration, dest, origin) {
+      const d = parseInt(duration, 10);
+      if (Number.isFinite(d) && d > 0) return d;
+      const a = apByCode(dest) || apByCode(origin);
+      if (!a || !Number.isFinite(hub.lat) || !Number.isFinite(hub.lon)) return null;
+      const r = Math.PI / 180, h = Math.sin((a.lat - hub.lat) * r / 2) ** 2 + Math.cos(hub.lat * r) * Math.cos(a.lat * r) * Math.sin((a.lon - hub.lon) * r / 2) ** 2;
+      return Math.round(2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h))) / speed * 60);
+    }
     const airlines = ctx.airlines || [];
     const byName = new Map(airlines.map(a => [a.name.toLowerCase(), a]));
     const prefixes = icaoMap(airlines);
@@ -193,7 +206,7 @@
       const row = {
         flight: flightRaw, eta, etd, sealing: time(o.SEALING), truck: time(o.TRUCK),
         profile: o.RULE_PROFILE || '',
-        aircraft: auto('AIRCRAFT'), durationMin: o.DURATION_MIN || '', airlineIata: al ? al.iata : '', airlineIcao: al ? al.icao : '', defaultProfile: al ? al.defaultProfile : '',
+        aircraft: auto('AIRCRAFT'), durationMin: o.DURATION_MIN || '', haulMin: haulMinutes(o.DURATION_MIN, auto('DEST'), o.ORIGIN_ICAO || auto('ORIGIN')), airlineIata: al ? al.iata : '', airlineIcao: al ? al.icao : '', defaultProfile: al ? al.defaultProfile : '',
       };
       // Airline timing rules (Airlines tab) over the unit rules.
       const rowRules = al && Object.keys(al.rules || {}).length ? R.readRules(k => (al.rules[k] !== undefined ? al.rules[k] : ctx.settings[k])) : rules;
@@ -221,7 +234,7 @@
         airline: airlineName || n.prefix, mealType: (o.MEAL || '').toLowerCase(), flight: flightRaw,
         eta, etd, sealing: time(o.SEALING) || R.m2t(plan.seal), truck: time(o.TRUCK) || R.m2t(plan.truck),
         days, flightOut: o.FLIGHT_OUT || '', flightIn, callsigns: [...new Set(inCalls.concat(extra))], inGuess, outCallsigns: R.callsigns(o.FLIGHT_OUT || flightRaw, prefixes),
-        originIcao: (o.ORIGIN_ICAO || auto('ORIGIN') || '').toUpperCase(), durationMin: o.DURATION_MIN ? parseInt(o.DURATION_MIN, 10) || null : null,
+        originIcao: (o.ORIGIN_ICAO || auto('ORIGIN') || '').toUpperCase(), durationMin: o.DURATION_MIN ? parseInt(o.DURATION_MIN, 10) || null : null, haulMin: row.haulMin,
         status, notes: o.NOTES || '', cancelled, aircraft: row.aircraft, adb,
         src: { eta: time(o.ETA) ? 'manual' : eta ? 'auto' : '', etd: time(o.ETD) ? 'manual' : etd ? 'auto' : '', sealing: plan.sealSource, truck: plan.truckSource,
           days: o.DAYS ? 'manual' : auto('DAYS') ? 'auto' : '', flightIn: o.FLIGHT_IN ? 'manual' : auto('FLIGHT_IN') ? 'auto' : '' },
@@ -238,7 +251,7 @@
       const b = (ctx.boxTime || []).find(x => (x.unit ? x.unit === ctx.unit : ctx.unit === ctx.defaultUnit) &&
         (x.si !== null && f.si !== null ? x.si === f.si : R.sameFlight(x.flight, f.flight)));
       const rule = f.plan.box, ov = b ? R.t2m(b.override) : null;
-      f.box = ov !== null ? { day: b.day || (rule ? rule.day : 'D'), m: ov, source: 'override', rule } : rule ? Object.assign({ source: 'rule', rule }, rule) : null;
+      f.box = ov !== null ? { day: b.day || (rule ? rule.day : 'D'), dayOff: R.dayOffOf(b.day || (rule ? rule.day : 'D')), m: ov, source: 'override', rule } : rule ? Object.assign({ source: 'rule', rule }, rule) : null;
       const tr = R.parseTsuRule(f.tsuRuleText);
       if (f.tsuRuleText && !tr) health.push({ level: 'warn', row: f.row, si: f.si || '', flight: f.flight, msg: 'TSU_END "' + f.tsuRuleText + '" not understood (use HH:MM or minutes before the Box Time)' });
       f.tsu = tr && f.box ? Object.assign({ rule: tr.text, from: f.tsuRuleFrom }, R.tsuSlot(f.box, tr)) : null;

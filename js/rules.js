@@ -25,11 +25,8 @@
     ['RECALC_THRESHOLD_MIN', '5', 'A live ETA moves the plan only when it differs by at least this many minutes'],
     ['TIGHT_SLOT_MIN', '30', 'Alert "Slot too tight" when a moved Sealing or Truck is less than this many minutes from now'],
     ['DAYSTOP_MARGIN_MIN', '60', 'DAYSTOP: alert when the live ETA leaves less than this many minutes before Truck'],
-    ['BOX_THRESHOLD_ETD', '17:00', 'ETD after this time: Box Time slot on the day (D)'],
-    ['BOX_D_OFFSET_MIN', '-240', 'Slot D = Sealing + this offset, minutes'],
-    ['BOX_D1_OFFSET_MIN', '120', 'Slot D-1 = ETD + this offset, minutes'],
-    ['BOX_D1_CAP', '15:00', 'Latest D-1 slot from the ETD rule'],
-    ['BOX_D1_LATE_SLOT', '19:00', 'D-1 slot when ETD is after BOX_D1_CAP and not after BOX_THRESHOLD_ETD'],
+    ['BOX_LONG_HAUL_MIN', '720', 'Box Time = ETD minus this many minutes, long haul (D-1 when it falls the day before)'],
+    ['BOX_SHORT_HAUL_MIN', '180', 'Box Time = ETD minus this many minutes, short haul (D-1 when it falls the day before)'],
     ['TSU_END', '', 'Default TSU end when the airline has none: HH:MM, or minutes before the Box Time'],
     ['THEORETICAL_SPEED_KMH', '850', 'Theoretical position of a flight not seen yet: typical cruise speed, km/h'],
     ['THEORETICAL_MARGIN_MIN', '20', 'Theoretical position: taxi, climb and approach time added to the flight time, minutes'],
@@ -138,10 +135,8 @@
       wideTypes: listOf(raw('WIDEBODY_TYPES')),
       threshold: num('RECALC_THRESHOLD_MIN'), tight: num('TIGHT_SLOT_MIN'),
       dayStopMargin: num('DAYSTOP_MARGIN_MIN'), healthGap: num('HEALTH_GAP_MIN'),
-      box: {
-        threshold: time('BOX_THRESHOLD_ETD'), dOffset: num('BOX_D_OFFSET_MIN'), d1Offset: num('BOX_D1_OFFSET_MIN'),
-        d1Cap: time('BOX_D1_CAP'), d1LateSlot: time('BOX_D1_LATE_SLOT'),
-      },
+      haulFilter: num('HAUL_FILTER_MIN'),
+      box: { long: Math.abs(num('BOX_LONG_HAUL_MIN')), short: Math.abs(num('BOX_SHORT_HAUL_MIN')) },
     };
   }
 
@@ -169,13 +164,23 @@
     return { profile: 'DAYSTOP', source: eta === null ? 'no STA' : 'no STD', ground, eta, etd };
   }
 
-  // Box Time slot from the rule. etd may be >= 1440 (next day). Returns { day, m } or null.
-  function boxSlot(etd, seal, R) {
+  // Box Time slot from the rule (decided 14/12): ETD - BOX_LONG_HAUL_MIN (720) for a long haul flight,
+  // ETD - BOX_SHORT_HAUL_MIN (180) for a short haul one. etd may be >= 1440 (next day).
+  // Returns { day: 'D' | 'D-1' | 'D+1', dayOff, m, haul } or null; D = the flight's operating day.
+  function boxSlot(etd, long, R) {
     if (etd === null || etd === undefined) return null;
-    const b = R.box;
-    if (etd > b.threshold) return seal === null || seal === undefined ? null : { day: 'D', m: seal + b.dOffset };
-    if (etd > b.d1Cap) return { day: 'D-1', m: b.d1LateSlot };
-    return { day: 'D-1', m: Math.min(etd + b.d1Offset, b.d1Cap) };
+    const off = long ? R.box.long : R.box.short, abs = etd - off, dayOff = Math.floor(abs / DAY);
+    return { day: dayLabel(dayOff), dayOff, m: abs - dayOff * DAY, haul: long ? 'long' : 'short' };
+  }
+  function dayLabel(off) { return off === 0 ? 'D' : off < 0 ? 'D' + off : 'D+' + off; }
+  // 'D', 'D-1', 'D+1'... to a day offset (0 when unreadable).
+  function dayOffOf(day) { const m = /^D([+-]\d+)?$/i.exec(String(day || '').trim()); return m && m[1] ? parseInt(m[1], 10) : 0; }
+  // Long haul for the Box Time: flight time (haulMin: DURATION_MIN, else distance to the destination or from
+  // the origin) against LONG_HAUL_MIN, else HAUL_FILTER_MIN; unknown flight time: the aircraft type.
+  function isLongHaul(row, R) {
+    const t = parseInt(row.haulMin, 10), lim = R.longHaul !== null && R.longHaul !== undefined ? R.longHaul : R.haulFilter;
+    if (Number.isFinite(t) && Number.isFinite(lim)) return t >= lim;
+    return isWidebody(row, R);
   }
 
   // TSU end rule of an airline (Airlines tab, column TSU_END; RULES key TSU_END as fallback):
@@ -194,7 +199,7 @@
   // the day before when it would come after the Box Time. Returns { day: 'D' | 'D-1' | 'D-2'..., dayOff, m } or null.
   function tsuSlot(box, rule) {
     if (!box || !rule || box.m === null || box.m === undefined) return null;
-    const boxDay = box.day === 'D-1' ? -1 : 0, boxAbs = boxDay * DAY + box.m;
+    const boxDay = box.dayOff !== undefined ? box.dayOff : dayOffOf(box.day), boxAbs = boxDay * DAY + box.m;
     let abs = rule.kind === 'time' ? boxDay * DAY + rule.m : boxAbs - rule.off;
     if (rule.kind === 'time' && abs > boxAbs) abs -= DAY;
     const dayOff = Math.floor(abs / DAY), m = abs - dayOff * DAY;
@@ -221,7 +226,7 @@
     const truck = truckManual !== null ? alignTo(truckManual, truckRule !== null ? truckRule : etd) : truckRule;
     const sealRule = truckRule === null ? null : truckRule - gap;
     const seal = sealManual !== null ? alignTo(sealManual, truck !== null ? truck - gap : etd) : (truck === null ? null : truck - gap);
-    const box = boxSlot(etd, seal, R);
+    const box = boxSlot(etd, isLongHaul(row, R), R);
     return {
       profile: p.profile, profileSource: p.source, ground: p.ground, eta, etd, wide,
       truck, seal, truckRule, sealRule, box,
@@ -262,7 +267,7 @@
     if (out.truck !== null && plan.seal !== null && out.truck < plan.seal) out.truck = plan.seal; // never before the sealing
     // Sealing never moves with the arrival (time fixed by the client, decided 12/12), nor the Box Time
     // computed from it. The ETD never moves with the arrival either: only the airline changes it.
-    if (plan.box && plan.box.day === 'D-1') out.d1Check = true;
+    if (plan.box && plan.box.day !== 'D') out.d1Check = true;
     out.reason = (delay > 0 ? 'delay +' : 'early ') + Math.round(delay) + ' min';
     return out;
   }
@@ -359,6 +364,6 @@
     adbDay, schedMatch, minutesSince, dayMin,
     DAY, RULE_DEFS, DEFAULTS, t2m, m2t, diff, fmtOffset, normFlight, sameFlight, callsigns, neighbours, parseOffset, parseExceptions,
     parseTsuRule, tsuSlot,
-    readRules, isWidebody, profileOf, boxSlot, computeRow, applyEta, cancelPlan, checkRow, tzOffsetMin, clock,
+    readRules, isWidebody, isLongHaul, profileOf, boxSlot, dayOffOf, computeRow, applyEta, cancelPlan, checkRow, tzOffsetMin, clock,
   };
 });

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const C = createRequire(import.meta.url)('../js/live-core.js');
 
-const BOX = { threshold: C.t2m('17:00'), dOffset: -240, d1Offset: 120, d1Cap: C.t2m('15:00'), d1LateSlot: C.t2m('19:00') };
+const BOX = { long: 720, short: 180 };
 const row = (eta, etd, sealing, truck) => ({ eta, etd, sealing, truck });
 
 test('schedule puts an ETD earlier than the ETA on the next day', () => {
@@ -14,13 +14,15 @@ test('schedule puts an ETD earlier than the ETA on the next day', () => {
   assert.equal(C.schedule(row('', '09:00', '05:15', '06:15')).etd, 540); // departure only, no ETA
 });
 
-test('Box Time rule: D regime, D-1 regime, cap, late slot, next-day ETD', () => {
-  assert.deepEqual(C.boxSlotFormula(row('16:15', '19:10', '13:45', '15:45'), BOX), { day: 'D', m: C.t2m('09:45') });
-  assert.deepEqual(C.boxSlotFormula(row('01:25', '03:00', '00:00', '01:00'), BOX), { day: 'D-1', m: C.t2m('05:00') });
-  assert.deepEqual(C.boxSlotFormula(row('11:55', '14:50', '10:00', '11:50'), BOX), { day: 'D-1', m: C.t2m('15:00') });
-  assert.deepEqual(C.boxSlotFormula(row('15:25', '16:25', '14:00', '15:00'), BOX), { day: 'D-1', m: C.t2m('19:00') });
-  assert.deepEqual(C.boxSlotFormula(row('23:45', '00:45', '21:15', '22:00'), BOX), { day: 'D', m: C.t2m('17:15') });
+test('Box Time rule: long haul ETD - 12h, short haul ETD - 3h, D-1 when it falls the day before', () => {
+  const lg = (...a) => ({ ...row(...a), long: true });
+  assert.deepEqual(C.boxSlotFormula(row('16:15', '19:10', '13:45', '15:45'), BOX), { day: 'D', m: C.t2m('16:10') });
+  assert.deepEqual(C.boxSlotFormula(lg('16:15', '19:10', '13:45', '15:45'), BOX), { day: 'D', m: C.t2m('07:10') });
+  assert.deepEqual(C.boxSlotFormula(row('01:25', '02:00', '00:00', '01:00'), BOX), { day: 'D-1', m: C.t2m('23:00') });
+  assert.deepEqual(C.boxSlotFormula(lg('06:00', '08:20', '05:20', '06:20'), BOX), { day: 'D-1', m: C.t2m('20:20') });
+  assert.deepEqual(C.boxSlotFormula(row('23:45', '00:45', '21:15', '22:00'), BOX), { day: 'D', m: C.t2m('21:45') });
   assert.equal(C.boxSlotFormula(row('10:00', '', '08:00', '09:00'), BOX), null);
+  assert.deepEqual(C.boxSettings((k, d) => d), BOX);
 });
 
 test('callsign candidates use the ICAO prefix and also try without leading zeros', () => {
