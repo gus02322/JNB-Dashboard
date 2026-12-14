@@ -296,12 +296,16 @@ test('short haul day stop: Box Time (ETD - 4h) comes before the sealing (Truck E
   assert.ok(p.box.m < p.seal);
 });
 
-test('day stop threshold: 5 h on the ground by default (DAY_STOP_MIN_GROUND 300)', () => {
+test('day stop threshold: 12 h on the ground by default (DAY_STOP_MIN_GROUND 720, decided 14/12)', () => {
   const d = R.readRules(() => undefined);
-  assert.equal(d.dayStopMinGround, 300);
+  assert.equal(d.dayStopMinGround, 720);
   assert.equal(d.dayStopStrip, -30);
-  assert.equal(R.computeRow({ flight: 'QQ1', eta: '08:00', etd: '12:59' }, d).profile, 'TURN');
-  assert.equal(R.computeRow({ flight: 'QQ1', eta: '08:00', etd: '13:00' }, d).profile, 'DAYSTOP');
+  assert.equal(R.computeRow({ flight: 'QQ1', eta: '08:00', etd: '19:59' }, d).profile, 'TURN');
+  assert.equal(R.computeRow({ flight: 'QQ1', eta: '08:00', etd: '20:00' }, d).profile, 'DAYSTOP');
+  // about 4h30 on the ground (05:39 to 10:11): strip & load, one truck
+  const turn = R.computeRow({ flight: 'QQ768', eta: '05:39', etd: '10:11' }, d);
+  assert.equal(turn.profile, 'TURN');
+  assert.equal(turn.strip, null);
 });
 
 test('day stop: two trucks, Strip from the ETA and Load from the ETD; quick turn: one truck, no Strip', () => {

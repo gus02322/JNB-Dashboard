@@ -17,7 +17,7 @@
     ['TURN_TRUCK_OFFSET_MIN', '-30', 'Profile TURN: Truck = ETA + this offset, minutes'],
     ['DAYSTOP_TRUCK_OFFSET_MIN', '-180', 'Profile DAYSTOP: Load truck = ETD + this offset, minutes'],
     ['DAYSTOP_STRIP_OFFSET_MIN', '-30', 'Profile DAYSTOP: Strip truck (empties the aircraft) = ETA + this offset, minutes'],
-    ['DAY_STOP_MIN_GROUND', '300', 'Scheduled ground time (STD - STA) from which a flight is a DAYSTOP, minutes'],
+    ['DAY_STOP_MIN_GROUND', '720', 'Scheduled ground time (STD - STA) from which a flight is a DAYSTOP, minutes'],
     ['SEAL_TO_TRUCK_MIN', '30', 'Sealing = Truck - this many minutes (short haul)'],
     ['SEAL_TO_TRUCK_WIDE_MIN', '120', 'Sealing = Truck - this many minutes (long haul)'],
     ['HAUL_FILTER_MIN', '360', 'Long / short haul filter of the screens: flight time (minutes) from which a flight is long haul, when LONG_HAUL_MIN is empty'],
