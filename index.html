@@ -16,11 +16,11 @@
 <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="config.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/data-source.js"></script>
-<script src="js/live-core.js"></script>
-<script src="js/live.js"></script>
+<script src="config.js?v=20261214c"></script>
+<script src="js/rules.js?v=20261214c"></script>
+<script src="js/data-source.js?v=20261214c"></script>
+<script src="js/live-core.js?v=20261214c"></script>
+<script src="js/live.js?v=20261214c"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1243,7 +1243,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
   </div>
 </div>
 
-<script src="js/settings-admin.js"></script>
+<script src="js/settings-admin.js?v=20261214c"></script>
 <script>
 const CFG=window.ANGA_CONFIG;
 // Wall clock of the unit (TIMEZONE in RULES / RULES_<UNIT>): every "now" of the app reads it.
@@ -1368,7 +1368,7 @@ function inboundText(f,L,short){
   const i=L&&L.inbound,known=f.flightIn||'',al=L&&L.airline;
   // Not seen by live tracking but known to AeroDataBox: its status, no "not seen" message.
   if((!i||i.state==='notseen')&&al&&al.etaStatus){const o=al.origin?' from '+esc(al.origin):'';
-    return short?'◂ '+(known?esc(known)+' ':'')+esc(al.etaStatus):'Incoming flight '+(known?esc(known):'')+o+' · '+esc(al.etaStatus)+' (AeroDataBox)';}
+    return short?'◂ '+(known?esc(known)+' ':'')+esc(al.etaStatus):'Incoming flight '+(known?esc(known):'')+o+' · '+esc(al.etaStatus);}
   if(!i){
     if(short&&liveOn()&&isToday(viewDate)){const th=theoretical(f,AngaLiveCore.t2m(f.eta));if(th&&th.state==='enroute')return'◂ '+(known?esc(known)+' ':'')+'not seen · theor. '+Math.round(th.distKm).toLocaleString('en')+' km';}
     return known&&liveOn()&&isToday(viewDate)&&!short?'Incoming flight '+esc(known):known?'◂ '+esc(known):'';}
@@ -2532,7 +2532,7 @@ function tickFlightView(){
     else if(!isToday(viewDate))cnt.textContent='';
     else if(sc.eta===null){const nm=nowMins();cnt.textContent=t.etd===null?'':nm<t.etd-tol?'ETD in '+fmtDur(t.etd-nm):nm<=t.etd+tol?'Due now':'Departure time passed';}
     else if(level==='lost'&&L.dr&&L.dr.arrived)cnt.textContent='Probably arrived, not confirmed';
-    else{const tx=C.arrivalStatus(t.eta,nowMins(),level==='landed'?L.landedAt:null,tol).text;cnt.textContent=level==='landed'&&L.landedBy==='adb'?tx.replace('(detected)','(AeroDataBox)'):tx;}
+    else{const tx=C.arrivalStatus(t.eta,nowMins(),level==='landed'?L.landedAt:null,tol).text;cnt.textContent=level==='landed'&&L.landedBy==='adb'?tx.replace('(detected)','(airline)'):tx;}
   }
   if(upd){
     const age=s=>fmtAge((Date.now()-s)/60000);
@@ -2779,7 +2779,7 @@ setInterval(()=>{
   const followCb=document.getElementById('follow-now');
   if(followCb&&followCb.checked&&!isMobile()&&!nowTrackPaused()){
     const tv=document.getElementById('timeline-view');
-    if(tv&&tv.classList.contains('active')){const s=document.getElementById('tl-scroll');if(s)s.scrollTop=Math.max(0,nowMins()*pxPerMin()-220);}
+    if(tv&&tv.classList.contains('active'))scrollToNow(); // list mode: the NOW separator, not a time-scaled position
     const pv=document.getElementById('production-view');
     if(pv&&pv.classList.contains('active'))prodScrollToNow();
   }

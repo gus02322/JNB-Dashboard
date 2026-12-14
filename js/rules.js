@@ -329,8 +329,13 @@
   // eta / etd: actual, else revised, else scheduled (the airline's "expected" time); kind says which.
   function adbDay(a, today) {
     if (!a || !a.date || a.date !== today) return null;
+    // An actual time later than the moment the board was read cannot be real (seen once: a UTC time
+    // in the actual column, 10:32 for a landing at 05:32 local): it is left aside, revised or scheduled is used.
+    const readAt = dayMin(a.checkedAt, today);
     const leg = (st, s, r, x) => {
-      const sched = dayMin(s, today), revised = dayMin(r, today), actual = dayMin(x, today);
+      const sched = dayMin(s, today), revised = dayMin(r, today);
+      let actual = dayMin(x, today);
+      if (actual !== null && readAt !== null && actual > readAt + 5) actual = null;
       const best = actual !== null ? actual : revised !== null ? revised : sched;
       return { status: st || '', sched, revised, actual, time: best, kind: actual !== null ? 'actual' : revised !== null ? 'revised' : sched !== null ? 'scheduled' : '',
         delay: sched !== null && best !== null ? best - sched : null };

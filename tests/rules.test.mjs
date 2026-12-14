@@ -195,6 +195,11 @@ test('AeroDataBox day: actual, else revised, else scheduled; delay; other days i
   assert.equal(R.adbDay(raw, '2026-10-07'), null);
   const landed = R.adbDay(Object.assign({}, raw, { arrActual: '2026-10-06 16:49' }), '2026-10-06');
   assert.deepEqual([landed.arr.time, landed.arr.kind], [16 * 60 + 49, 'actual']);
+  // an actual time later than the board read cannot be real: revised is used instead
+  const bad = R.adbDay(Object.assign({}, raw, { arrActual: '2026-10-06 21:32', checkedAt: '2026-10-06 17:26' }), '2026-10-06');
+  assert.deepEqual([bad.arr.time, bad.arr.kind], [16 * 60 + 55, 'revised']);
+  const ok = R.adbDay(Object.assign({}, raw, { arrActual: '2026-10-06 16:49', checkedAt: '2026-10-06 17:26' }), '2026-10-06');
+  assert.equal(ok.arr.kind, 'actual');
   // departure after midnight: minutes beyond 1440 on the operating day
   const late = R.adbDay({ date: '2026-10-06', depSched: '2026-10-07 00:45' }, '2026-10-06');
   assert.equal(late.dep.time, 1440 + 45);
