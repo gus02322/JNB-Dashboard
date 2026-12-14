@@ -16,11 +16,11 @@
 <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="config.js"></script>
-<script src="js/rules.js"></script>
-<script src="js/data-source.js"></script>
-<script src="js/live-core.js"></script>
-<script src="js/live.js"></script>
+<script src="config.js?v=20261214b"></script>
+<script src="js/rules.js?v=20261214b"></script>
+<script src="js/data-source.js?v=20261214b"></script>
+<script src="js/live-core.js?v=20261214b"></script>
+<script src="js/live.js?v=20261214b"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1243,7 +1243,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
   </div>
 </div>
 
-<script src="js/settings-admin.js"></script>
+<script src="js/settings-admin.js?v=20261214b"></script>
 <script>
 const CFG=window.ANGA_CONFIG;
 // Wall clock of the unit (TIMEZONE in RULES / RULES_<UNIT>): every "now" of the app reads it.
@@ -2779,7 +2779,7 @@ setInterval(()=>{
   const followCb=document.getElementById('follow-now');
   if(followCb&&followCb.checked&&!isMobile()&&!nowTrackPaused()){
     const tv=document.getElementById('timeline-view');
-    if(tv&&tv.classList.contains('active')){const s=document.getElementById('tl-scroll');if(s)s.scrollTop=Math.max(0,nowMins()*pxPerMin()-220);}
+    if(tv&&tv.classList.contains('active'))scrollToNow(); // list mode: the NOW separator, not a time-scaled position
     const pv=document.getElementById('production-view');
     if(pv&&pv.classList.contains('active'))prodScrollToNow();
   }
