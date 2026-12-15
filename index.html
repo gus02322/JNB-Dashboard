@@ -17,10 +17,10 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <script src="config.js?v=20261214g"></script>
-<script src="js/rules.js?v=20261214g"></script>
+<script src="js/rules.js?v=20261215b"></script>
 <script src="js/data-source.js?v=20261214g"></script>
 <script src="js/live-core.js?v=20261214g"></script>
-<script src="js/live.js?v=20261215b"></script>
+<script src="js/live.js?v=20261215c"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -2716,7 +2716,7 @@ function openLiveLog(){
   let h=`<div>Status: ${esc(st.state)}${st.error?' ('+esc(st.error)+')':''}. Live data: airline times, positions, landings and take-offs.</div>`;
   const log=AngaLive.log();
   h+='<h3>Recalculations (this screen)</h3>';
-  h+=log.length?'<table><tr><th>Time</th><th>Flight</th><th>Field</th><th>Old</th><th>New</th><th>Reason</th></tr>'+log.map(e=>{const d=new Date(Date.parse(e.at)+AngaRules.clock.shiftMs(Date.parse(e.at)));return`<tr${e.sim?' style="color:#ffcc00"':''}><td>${pad(d.getHours())}:${pad(d.getMinutes())}${e.sim?' demo':''}</td><td>${esc(e.flight)}</td><td>${esc(e.field)}</td><td>${esc(e.old)}</td><td>${esc(e.new)}</td><td>${esc(e.reason)}</td></tr>`;}).join('')+'</table>':'<div>No recalculation yet.</div>';
+  h+=log.length?'<table><tr><th>Time</th><th>Flight</th><th>Field</th><th>Old</th><th>New</th><th>Reason</th></tr>'+log.map(e=>{const d=new Date(Date.parse(e.at)+AngaRules.clock.shiftMs(Date.parse(e.at)));const day=d.toDateString()===AngaRules.clock.now().toDateString()?'':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' ';return`<tr${e.sim?' style="color:#ffcc00"':''}><td>${day}${pad(d.getHours())}:${pad(d.getMinutes())}${e.sim?' demo':''}</td><td>${esc(e.flight)}</td><td>${esc(e.field)}</td><td>${esc(e.old)}</td><td>${esc(e.new)}</td><td>${esc(e.reason)}</td></tr>`;}).join('')+'</table>':'<div>No recalculation yet.</div>';
   if(CFG.flag('DIAGNOSTIC')){
     const dg=AngaLive.diagnostic();
     h+='<h3>Diagnostic: expected flights</h3>';

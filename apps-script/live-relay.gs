@@ -498,7 +498,7 @@ function recordUnit(ss, unit, table, audit, deps) {
 // Take-off: seen on the ground at the airport then airborne, or first seen airborne flying away
 // (take-off time then estimated from the distance flown at the current ground speed).
 function recordDepartures(depCands, fetched, deps, cfg, now, nowMin, tz, lat, lon) {
-  var radius = toNum(cfg.LANDED_RADIUS_NM, 5), byKey = {};
+  var radius = toNum(cfg.LANDED_RADIUS_NM, 5), early = toNum(cfg.DEP_EARLY_MAX_MIN, 30), byKey = {};
   deps.rows.forEach(function (r) { byKey[r.UNIT + '|' + r.DATE + '|' + r.FLIGHT + '|' + r.ETD_SCHEDULED] = r; });
   var done = {};
   depCands.forEach(function (c) {
@@ -519,6 +519,8 @@ function recordDepartures(depCands, fetched, deps, cfg, now, nowMin, tz, lat, lo
       if (!away) return; // still coming in: not this departure
       if (!rec.DEPARTED_AT) {
         var flownMin = dist > radius && ac.gs > 50 ? dist / ac.gs * 60 : 0;
+        // Taken off more than DEP_EARLY_MAX_MIN before the ETD: the same number flown by another aircraft.
+        if (early > 0 && nowMin - (ac.seen_pos || 0) / 60 - flownMin < c.etdAbs - early) return;
         rec.DEPARTED_AT = stamp(seenMs - flownMin * 60000);
         rec.ESTIMATED = flownMin > 0 ? 'yes' : 'no';
       }
