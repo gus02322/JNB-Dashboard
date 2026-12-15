@@ -272,6 +272,19 @@ test('departures: take-off recorded by the trigger and shared with every screen 
   assert.deepEqual(out.today.dep['ZZ790|12:00'], { at: '12:05', day: '2026-10-06', est: true });
 });
 
+test('departures: the same number flown by another aircraft, taken off long before the ETD, is ignored (WS2500 10:00 for 11:00)', () => {
+  const e = makeEnv();
+  // ZZ790 departs 12:00. At 11:05 a ZZC790 is airborne 1000 nm away flying away: take-off about 09:00, another aircraft.
+  e.at('2026-10-06T11:05:00Z'); e.api({ ZZC790: [{ flight: 'ZZC790', lat: 16.67, lon: 0, gs: 480, alt_baro: 36000, track: 0, seen_pos: 0 }] }); e.ctx.recordHistory();
+  const before = (e.sheets.Departures.rows.slice(1).filter(r => r && r[0]));
+  assert.equal(before.length, 0);
+  // The real departure, airborne 40 nm away at 12:10: recorded 12:05.
+  e.at('2026-10-06T12:10:00Z'); e.api({ ZZC790: [{ flight: 'ZZC790', lat: 0.66, lon: 0, gs: 480, alt_baro: 20000, track: 0, seen_pos: 0 }] }); e.ctx.recordHistory();
+  const d = e.sheets.Departures.rows.slice(1).filter(r => r && r[0]);
+  assert.equal(d.length, 1);
+  assert.equal(d[0][5], '2026-10-06 12:05');
+});
+
 test('inbound under number - 1 when FLIGHT_IN is empty; the outbound number flying away is ignored', () => {
   const e = makeEnv();
   // YY456 (ETA 23:50, no FLIGHT_IN): YYB455 approaches, YYB456 flies away elsewhere

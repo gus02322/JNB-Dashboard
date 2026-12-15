@@ -30,6 +30,7 @@
     ['TSU_END', '', 'Default TSU end when the airline has none: HH:MM, or minutes before the Box Time'],
     ['THEORETICAL_SPEED_KMH', '850', 'Theoretical position of a flight not seen yet: typical cruise speed, km/h'],
     ['THEORETICAL_MARGIN_MIN', '20', 'Theoretical position: taxi, climb and approach time added to the flight time, minutes'],
+    ['DEP_EARLY_MAX_MIN', '30', 'A take-off seen more than this many minutes before the ETD is another aircraft with the same number: ignored'],
     ['DEP_LATE_MIN', '15', 'Departure not seen airborne this many minutes after the ETD: shown Not airborne'],
     ['HEALTH_GAP_MIN', '5', 'Data health: flag a Sheet time that differs from the rule by at least this many minutes'],
     ['ADB_STALE_MIN', '300', 'API ADB data older than this many minutes: the Updated time is shown as a warning'],
