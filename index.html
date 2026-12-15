@@ -959,6 +959,8 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .ff-grid label em { font-style: normal; font-size: 10px; }
 .ff-actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
 #config-view .btn-primary { background: var(--accent); color: #000; border: none; border-radius: 6px; padding: 7px 14px; font: 600 12px var(--font-ui); cursor: pointer; }
+.gd-res { margin: 6px 0; font-family: var(--font-mono, monospace); white-space: pre-wrap; }
+.gd-res.ok { color: #3ddc84; } .gd-res.busy { color: #ffb020; } .gd-res.err { color: #ff5566; }
 .cfg-link.armed { color: #ff5566 !important; border-color: #ff5566 !important; }
 .fl-act .cfg-link { padding: 1px 5px; margin: 0 2px 0 0; }
 .dv-row { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
@@ -1133,7 +1135,9 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div class="biz-head"><button class="btn-primary" onclick="openFlightForm('')">+ Add flight</button>
       <button class="cfg-link" onclick="document.getElementById('xlsx-import').click()">Import Excel</button>
       <button class="cfg-link" onclick="exportExcel()">Export to Excel</button>
+      <button class="cfg-link" id="adb-get-btn" onclick="openGetData()" title="Read the latest flight times now (API ADB). Asks before calling: each read uses credits.">⟳ Get data</button>
       <input type="file" id="xlsx-import" accept=".xlsx,.xls,.csv" style="display:none" onchange="importExcel(this)"></div>
+    <div id="cfg-getdata" class="ff-box" style="display:none"></div>
     <div id="cfg-import" class="ff-box" style="display:none"></div>
     <div id="cfg-flight-form" class="ff-box" style="display:none"></div>
     <div class="biz-head fvis-bar"><input id="fvis-q" type="search" placeholder="Search flight (e.g. XA101)" oninput="setFlightQuery(this.value)" autocomplete="off"><span id="cfg-fvis" class="fvis-ctl"></span></div>
@@ -2850,7 +2854,7 @@ function renderUnitPanels(){
     <dt>Schedules</dt><dd>${cnt('Resolved')} resolved · ${cnt('Manual override')} manual · ${cnt('Unresolved')} unresolved</dd>
     <dt>AeroDataBox</dt><dd>${(u=>u.MONTH?esc(u.UNITS_USED||0)+' / '+esc(u.MONTHLY_UNITS||'?')+' units this month ('+esc(u.CALLS||0)+' calls) · mode <b class="adb-mode-'+esc(u.MODE)+'">'+esc(u.MODE||'normal')+'</b> · last call '+esc(u.LAST_CALL_AT||'never')+(u.LAST_RESULT?' · '+esc(u.LAST_RESULT):''):'no call yet (ApiUsage tab written by the relay)')(st.apiUsage||{})}</dd>
     <dt>AeroDataBox schedule</dt><dd>${esc(g('ADB_SCHEDULE','@00:00|04:00|08:00|11:00|14:00|18:00'))} · ${esc(g('ADB_UNITS_PER_CALL','2'))} units per call</dd></dl>
-    <div style="margin-top:8px"><button class="cfg-link" onclick="forceRefresh()" title="Reloads the Sheet (with the last API ADB times) and live tracking now. Shortcut: Shift + R. API ADB itself is read by the relay on its schedule, or from the Sheet menu Ops On Time > Read AeroDataBox now.">↻ Refresh now</button></div>
+    <div style="margin-top:8px"><button class="cfg-link" onclick="forceRefresh()" title="Reloads the Sheet (with the last API ADB times) and live tracking now. Shortcut: Shift + R. API ADB itself is read by the relay on its schedule, from Settings > Flights > Get data, or from the Sheet menu Ops On Time > Read AeroDataBox now.">↻ Refresh now</button></div>
     <div class="cfg-table-wrap" style="margin-top:8px;max-height:200px"><table class="cfg-table"><tr><th>Tab</th><th>Source</th><th>Error</th></tr>${tabs}</table></div>`;
   const lv={error:0,warn:0,check:0,info:0};st.health.forEach(h=>lv[h.level]++);
   document.getElementById('cfg-health').innerHTML=`<div>${Object.entries(lv).map(([k,n])=>`<span class="hl-count hl-${k}">${n} ${k}</span>`).join('')}</div>

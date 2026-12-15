@@ -28,6 +28,7 @@ Le relais ne travaille que pour les **unités actives** : la cellule jaune `ACTI
 6. Recharger le Sheet, menu **Ops On Time > Install triggers** : `adbTick` toutes les 5 min, `recordHistory` toutes les 15 min, `resolveDaily` chaque nuit. L'ancien déclencheur horaire `refreshLive` est supprimé.
 7. **Ops On Time > Check setup** : unités actives, aéroports lus, fournisseur, clé présente, crédits du mois, planning, déclencheurs, fuseau.
 8. Facultatif : **Ops On Time > Read AeroDataBox now** fait un appel tout de suite (compté) pour vérifier la clé ; le résultat s'affiche et l'onglet `ApiUsage` se remplit.
+   Même lecture depuis le site : **Settings > Flights > Get data** (mot de passe d'édition `EDIT_KEY`, confirmation avant l'appel, au plus une lecture par aéroport toutes les 10 min, « Busy » si une autre exécution tourne).
 
 ## Budget de crédits
 

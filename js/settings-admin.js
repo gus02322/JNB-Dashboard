@@ -428,6 +428,43 @@ async function applyImport(){
   if(ok){importPlan=null;document.getElementById('cfg-import').style.display='none';}
 }
 
+/* ---------- Get data: read the airport board now (API ADB, manual only, costs credits) ---------- */
+let _getDataBusy=false;
+function getDataBox(html){const b=document.getElementById('cfg-getdata');if(!b)return;b.style.display=html?'':'none';b.innerHTML=html||'';}
+function getDataUsage(){
+  const st=AngaData.get(),u=st.apiUsage||{},per=AngaData.setting('ADB_UNITS_PER_CALL','2');
+  const used=u.MONTH?esc(u.UNITS_USED||0)+' / '+esc(u.MONTHLY_UNITS||'?')+' units used this month':'No read counted this month yet';
+  return `${used} · ${esc(per)} units per read (one read per active airport)<br>Last read: ${esc(u.LAST_CALL_AT||'never')}${u.LAST_RESULT?' · '+esc(u.LAST_RESULT):''}`;
+}
+function openGetData(){
+  if(_getDataBusy)return;
+  document.getElementById('cfg-import').style.display='none';
+  getDataBox(`<div class="ff-title">Get data now (API ADB)</div>
+    <p class="sys-help">Reads the airport board now and updates today's flight times in the Sheet. Each read uses API credits: only when needed.</p>
+    <p class="sys-help">${getDataUsage()}</p>
+    <div class="ff-actions"><button class="btn-primary" onclick="runGetData()">Get data now</button><button class="cfg-link" onclick="getDataBox('')">Cancel</button></div>`);
+}
+async function runGetData(){
+  if(_getDataBusy)return;
+  _getDataBusy=true;const btn=document.getElementById('adb-get-btn');if(btn)btn.disabled=true;
+  getDataBox(`<div class="ff-title">Get data now (API ADB)</div><div class="gd-res">Reading the airport board… (up to one minute)</div>`);
+  let out;
+  try{out=await AngaData.edit({key:editKey(),action:'adbRead'});}
+  finally{_getDataBusy=false;if(btn)btn.disabled=false;}
+  if(out&&out.ok){
+    try{await fetchGSheet();renderConfig();renderUnitPanels();}catch(e){}
+    getDataBox(`<div class="ff-title">Get data now (API ADB)</div><div class="gd-res ok">Done. ${esc(out.result||'')}</div>
+      <div class="ff-actions"><button class="cfg-link" onclick="getDataBox('')">Close</button></div>`);
+    showToast('Data read: '+(out.result||'done'));
+    return;
+  }
+  const err=(out&&out.error)||'error',cls=out&&(out.busy||out.wait)?'busy':'err';
+  const why=out&&out.error==='Unknown action'?'The relay does not know Get data yet: paste the new relay version (Apps Script, new deployment version).':err;
+  getDataBox(`<div class="ff-title">Get data now (API ADB)</div><div class="gd-res ${cls}">${out&&out.busy?'':'Not read. '}${esc(why)}</div>
+    <div class="ff-actions"><button class="cfg-link" onclick="getDataBox('')">Close</button></div>`);
+  if(/password|EDIT_KEY/i.test(err)){settingsTab='system';setSettingsTab('system');}
+}
+
 // Site shown on every screen: ACTIVE_UNITS in the RULES tab. All screens follow it at their next refresh.
 async function chooseUnit(u){
   const cur=AngaData.get().unit;if(!u||u===cur)return;

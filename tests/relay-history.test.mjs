@@ -39,7 +39,7 @@ function makeEnv(opts = {}) {
       get: k => { const e = cache.get(k); return e && e.exp > now ? e.v : null; },
       put: (k, v, ttl) => cache.set(k, { v, exp: now + ttl * 1000 }), remove: k => cache.delete(k) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
-    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => !opts.lockBusy, releaseLock() {} }) },
     Session: { getScriptTimeZone: () => 'UTC' },
     Logger: { log() {} },
     Utilities: { formatDate: (d, tz, f) => {
@@ -488,6 +488,37 @@ test('Settings edits: rule set and added, flight row edited, added and deleted, 
   assert.equal(post(e, { ...k, action: 'saveRow', tab: 'Devices', match: null, values: { ID: 'TV1', NAME: 'Cold kitchen', TOKEN: 'abc' } }).ok, true);
   assert.equal(e.sheets.Devices.rows[1][0], 'TV1');
   assert.ok(e.audit().some(a => a[1] === 'Settings' && /DEMO row \d+ ZZ790 ETA/.test(a[2]) && a[3] === '10:00' && a[4] === '10:15'));
+});
+
+test('Settings Get data: reads the board now, then refuses a second read within ADB_MIN_GAP_MIN', () => {
+  const e = makeEnv({ props: { AERODATABOX_KEY: 'test-key', EDIT_KEY: 'secret' } });
+  e.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', ''], ['TIMEZONE', 'UTC', '']);
+  e.adb(fictiveBoard());
+  assert.match(post(e, { key: 'x', action: 'adbRead' }).error, /Wrong/);
+  assert.equal(e.adbCalls.length, 0);
+  e.at('2026-10-06T08:02:00Z');
+  const r = post(e, { key: 'secret', action: 'adbRead' });
+  assert.equal(r.ok, true);
+  assert.match(r.result, /XXX: 3 movements read, 1 flights updated/);
+  assert.equal(r.calls, 1);
+  assert.equal(e.adbCalls.length, 1);
+  e.at('2026-10-06T08:05:00Z');
+  const again = post(e, { key: 'secret', action: 'adbRead' });
+  assert.equal(again.ok, false); assert.equal(again.wait, 7); assert.match(again.error, /try again in 7 min/);
+  assert.equal(e.adbCalls.length, 1);
+  e.at('2026-10-06T08:13:00Z');
+  assert.equal(post(e, { key: 'secret', action: 'adbRead' }).ok, true);
+  assert.equal(e.adbCalls.length, 2);
+});
+
+test('Settings Get data: busy when another run holds the lock, nothing called', () => {
+  const e = makeEnv({ lockBusy: true, props: { AERODATABOX_KEY: 'test-key', EDIT_KEY: 'secret' } });
+  e.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', '']);
+  e.adb(fictiveBoard());
+  e.at('2026-10-06T08:02:00Z');
+  const r = post(e, { key: 'secret', action: 'adbRead' });
+  assert.equal(r.ok, false); assert.equal(r.busy, true); assert.match(r.error, /Busy/);
+  assert.equal(e.adbCalls.length, 0);
 });
 
 test('AeroDataBox: board times in the unit time zone, not the global RULES one', () => {

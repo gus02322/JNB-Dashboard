@@ -13,6 +13,8 @@
  *   saveRow   { tab, match: { COL: value }, values: { COL: value } }  match empty = new row; one row must match
  *   deleteRow { tab, match }                                     clears the matching row (never shifts rows)
  *   saveRows  { tab, rows: [{ match, values }] }                 import: update the matching row, else add one
+ *   adbRead   {}                                                 Settings > Flights > Get data: reads the AeroDataBox
+ *             board now (like the menu, counted in the budget), at most once per ADB_MIN_GAP_MIN per airport
  *   Tabs: RULES, RULES_<UNIT>, a unit tab of UNITS, Airlines, Devices, BoxTime. AUTO_ columns are never written.
  *   Every change is logged in the Audit tab (source Settings).
  *
@@ -159,6 +161,7 @@ function editSheet(req) {
   var want = PropertiesService.getScriptProperties().getProperty('EDIT_KEY');
   if (!want) return { ok: false, error: 'Edits are off: set the EDIT_KEY script property' };
   if (String(req.key || '') !== want) return { ok: false, error: 'Wrong edit password' };
+  if (req.action === 'adbRead') return adbReadFromApp();
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, error: 'Busy, try again' };
   try {
@@ -863,6 +866,23 @@ function adbTick(force) {
 }
 /** Menu: read the airport board now (one call per active airport, counted in the budget). */
 function adbNow() { return say('AeroDataBox: ' + adbTick(true)); }
+
+// Settings > Flights > Get data (doPost action adbRead, edit password checked by editSheet): the same read as
+// the menu, one call per active airport, counted in the budget. Never two reads of one airport less than
+// ADB_MIN_GAP_MIN apart from the app (the edit password is a demo one). Answers busy when a run holds the lock.
+function adbReadFromApp() {
+  var ss = sheetBook(), base = readRules(ss, ''), now = Date.now(), props = PropertiesService.getScriptProperties();
+  var airports = activeAirports(ss, base), wait = 0;
+  airports.forEach(function (ap) {
+    var last = toNum(props.getProperty('ADB_LAST_' + ap.iata), 0);
+    if (last) wait = Math.max(wait, Math.ceil(ADB_MIN_GAP_MIN - (now - last) / 60000));
+  });
+  if (wait > 0) return { ok: false, wait: wait, error: 'Data read less than ' + ADB_MIN_GAP_MIN + ' min ago: try again in ' + wait + ' min' };
+  var res = adbTick(true);
+  if (res === 'busy') return { ok: false, busy: true, error: 'Busy: another read or save is running, try again in a minute' };
+  var u = readUsage(ss, base, new Date());
+  return { ok: true, result: res, used: u.used, calls: u.calls };
+}
 
 // Budget and schedule settings from RULES.
 function adbPlan(cfg) {
