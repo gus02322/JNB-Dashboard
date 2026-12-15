@@ -158,7 +158,8 @@
     failures = 0;
     lastPayload = Object.assign({}, payload, { routes: Object.assign({}, lastPayload && lastPayload.routes, payload.routes) });
     process(payload, p, now, nm, flights, inbound, csMap, outMap);
-    status = { state: 'ok', at: Date.now(), error: payload.partial || null };
+    // complete: every lookup answered (an aircraft not found is an answer). One refused: not complete.
+    status = { state: 'ok', at: Date.now(), error: payload.partial || null, complete: !payload.partial };
     if (state.since === undefined) state.since = nm; // live tracking watching since (minutes of the day)
     saveJSON(STATE_KEY, state);
     notify();

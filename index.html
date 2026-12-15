@@ -20,7 +20,7 @@
 <script src="js/rules.js?v=20261215b"></script>
 <script src="js/data-source.js?v=20261214g"></script>
 <script src="js/live-core.js?v=20261214g"></script>
-<script src="js/live.js?v=20261215d"></script>
+<script src="js/live.js?v=20261215e"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1513,7 +1513,7 @@ function depLate(f,L){
   const sc=AngaLiveCore.schedule(f);if(sc.nextDayEtd)return null;
   const etd=L&&L.etd!==undefined?L.etd:sc.etd,late=Math.round(nowMins()-etd),since=AngaLive.watchingSince();
   // Only when live tracking was already watching at the ETD: otherwise a take-off may simply have been missed.
-  if(since===null||since>etd+5||AngaLive.status().state!=='ok')return null;
+  if(since===null||since>etd+5||AngaLive.status().state!=='ok'||!AngaLive.status().complete)return null; // a refused lookup is not "not airborne"
   return late>=AngaData.setting('DEP_LATE_MIN',15)&&late<=180?late:null;
 }
 const STATUS_LBL={live:'Live',estimated:'Live · estimated',scheduled:'Scheduled',delayed:'Delayed',cancelled:'Cancelled'};
@@ -2692,7 +2692,8 @@ function updateLiveIndicator(){
   const on=liveOn();
   [['live-status','flex'],['live-credit','block'],['drop-live-log','flex'],['dr-credit','block']].forEach(([id,d])=>{const el=document.getElementById(id);if(el)el.style.display=on?d:'none';});
   if(!on)return;
-  const st=AngaLive.status(),tracking=st.state==='ok',el=document.getElementById('live-status'),pad=v=>String(v).padStart(2,'0');
+  const st=AngaLive.status(),tracking=st.state==='ok'&&st.complete,el=document.getElementById('live-status'),pad=v=>String(v).padStart(2,'0');
+  // Live tracking counts only when every lookup was answered (Augustin 15/12: one refusal is not Live).
   // Aircraft positions unavailable: Live only when the last airline sync really succeeded (ApiUsage
   // LAST_RESULT "... movements read ...") and this screen holds airline times of today from it.
   const u=AngaData.get().apiUsage||{},synced=/movements read/.test(u.LAST_RESULT||'')&&!!u.LAST_CALL_AT;
