@@ -2693,16 +2693,18 @@ function updateLiveIndicator(){
   [['live-status','flex'],['live-credit','block'],['drop-live-log','flex'],['dr-credit','block']].forEach(([id,d])=>{const el=document.getElementById(id);if(el)el.style.display=on?d:'none';});
   if(!on)return;
   const st=AngaLive.status(),tracking=st.state==='ok',el=document.getElementById('live-status'),pad=v=>String(v).padStart(2,'0');
-  // Aircraft positions unavailable but airline times read recently: still Live (the flights show them).
-  const alAt=AngaLive.airlineAt?AngaLive.airlineAt():null,alAge=alAt?AngaRules.minutesSince(alAt,nowDate()):null;
-  const airline=!tracking&&alAge!==null&&alAge<=AngaData.setting('ADB_STALE_MIN',300),ok=tracking||airline;
+  // Aircraft positions unavailable: Live only when the last airline sync really succeeded (ApiUsage
+  // LAST_RESULT "... movements read ...") and this screen holds airline times of today from it.
+  const u=AngaData.get().apiUsage||{},synced=/movements read/.test(u.LAST_RESULT||'')&&!!u.LAST_CALL_AT;
+  const alAt=AngaLive.airlineAt?AngaLive.airlineAt():null;
+  const airline=!tracking&&synced&&!!alAt,ok=tracking||airline;
   el.classList.toggle('fallback',!ok);
   const ml=document.getElementById('mob-live');if(ml){ml.classList.add('on');ml.classList.toggle('fallback',!ok);document.getElementById('mob-live-lbl').textContent=ok?'Live':'Sched.';}
   document.getElementById('live-lbl').textContent=ok?'Live':st.state==='starting'?'Live ...':'Scheduled times';
   const at=st.at?new Date(st.at):null;
-  el.title=airline?'Live airline times, updated '+alAt.slice(11,16)+'. Aircraft positions unavailable right now'+(st.error?' ('+st.error+')':'')+'.'
+  el.title=airline?'Live airline times, synced '+String(u.LAST_CALL_AT).slice(-5)+'. Aircraft positions unavailable right now'+(st.error?' ('+st.error+')':'')+'.'
     :ok?'Live aircraft tracking (ADS-B), updated '+pad(at.getHours())+':'+pad(at.getMinutes())+'. Estimates, not official times.'
-    :'Live aircraft tracking unavailable: scheduled times shown'+(st.error?' ('+st.error+')':'');
+    :'Live aircraft tracking unavailable: scheduled times shown'+(st.error?' ('+st.error+')':'')+(u.LAST_RESULT&&!synced?'. Last airline sync failed: '+u.LAST_RESULT:'');
 }
 function onLiveUpdate(){
   updateLiveIndicator();
