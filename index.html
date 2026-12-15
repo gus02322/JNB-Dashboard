@@ -691,6 +691,69 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
   .wk-col-head .wk-day { font-size: 10px; letter-spacing: 1px; }
 }
 
+/* AI ASSISTANT DEMO */
+#assistant-view { box-sizing: border-box; padding-top: calc(52px * var(--scale)); height: 100vh; overflow: hidden; flex-direction: column; background: var(--bg); }
+.ai-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: 1280px; width: 100%; margin: 0 auto; padding: 14px 20px 10px; box-sizing: border-box; }
+.ai-head { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.ai-title { font-family: var(--font-ui); font-size: 22px; font-weight: 700; color: #eef0fa; display: flex; align-items: center; gap: 8px; }
+.ai-spark { color: #d4a5ff; font-size: 20px; }
+.ai-demo-tag { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #ffcc00; border: 1px solid rgba(255,204,0,0.5); border-radius: 4px; padding: 2px 6px; }
+.ai-conn { font-size: 13px; color: #8fe3b0; display: flex; align-items: center; gap: 7px; }
+.ai-unit { color: var(--text-dim); margin-left: 6px; }
+.ai-unit:not(:empty)::before { content: '· '; }
+.ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #4dffb4; box-shadow: 0 0 8px #4dffb4; flex-shrink: 0; }
+.ai-reset { margin-left: auto; background: transparent; border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-family: inherit; font-size: 12px; }
+.ai-reset:hover { border-color: var(--accent); color: var(--accent); }
+.ai-body { flex: 1; min-height: 0; display: flex; gap: 18px; padding-top: 14px; }
+.ai-chat { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.ai-msgs { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.ai-msg { max-width: 78%; font-size: 15px; line-height: 1.5; }
+.ai-user { align-self: flex-end; background: #0a3a4a; border: 1px solid rgba(0,212,255,0.35); color: #e8f8ff; padding: 9px 14px; border-radius: 14px 14px 4px 14px; }
+.ai-bot { align-self: flex-start; color: var(--text); }
+.ai-text { background: var(--surface2); border: 1px solid var(--border); padding: 10px 14px; border-radius: 14px 14px 14px 4px; }
+.ai-text p { margin: 0 0 6px; } .ai-text p:last-child { margin-bottom: 0; }
+.ai-text ul { margin: 4px 0 8px; padding-left: 20px; } .ai-text li { margin: 3px 0; }
+.ai-text .old-t { margin-left: 2px; }
+.ai-hide { opacity: 0; transform: translateY(4px); }
+.ai-text p, .ai-text li, .ai-text pre { transition: opacity 0.25s, transform 0.25s; }
+.ai-fl { color: var(--accent); font-family: var(--font-mono); font-weight: 700; cursor: pointer; text-decoration: none; border-bottom: 1px dotted rgba(0,212,255,0.5); }
+.ai-fl:hover { border-bottom-style: solid; }
+.ai-dim { color: #8a92a6; font-size: 0.92em; }
+.ai-late { color: #ff8a8a; font-weight: 700; }
+.ai-tool { font-size: 12px; color: #b9a2e0; background: rgba(179,136,255,0.08); border: 1px solid rgba(179,136,255,0.3); border-radius: 8px; padding: 5px 10px; margin-bottom: 6px; display: inline-flex; align-items: center; gap: 8px; }
+.ai-tool.done { color: #8fe3b0; background: rgba(77,255,180,0.06); border-color: rgba(77,255,180,0.25); }
+.ai-tool code, .ai-tools code { font-family: var(--font-mono); font-size: 12px; }
+.ai-spin { width: 11px; height: 11px; border: 2px solid rgba(179,136,255,0.3); border-top-color: #d4a5ff; border-radius: 50%; animation: aiSpin 0.8s linear infinite; }
+@keyframes aiSpin { to { transform: rotate(360deg); } }
+.ai-typing { display: inline-flex; gap: 4px; padding: 4px 0; } .ai-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); animation: aiDot 1s infinite; } .ai-typing i:nth-child(2) { animation-delay: 0.15s; } .ai-typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes aiDot { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+.ai-draft { white-space: pre-wrap; font-family: var(--font-mono); font-size: 13px; background: #161a24; border-left: 3px solid #d4a5ff; padding: 10px 12px; border-radius: 6px; margin: 6px 0; }
+.ai-suggest { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 18px 4px; border-top: 1px solid var(--border); }
+.ai-chip { background: transparent; border: 1px solid rgba(212,165,255,0.45); color: #e2cfff; border-radius: 16px; padding: 6px 12px; font-family: inherit; font-size: 13px; cursor: pointer; }
+.ai-chip:hover:not(:disabled) { background: rgba(212,165,255,0.12); }
+.ai-chip:disabled { opacity: 0.4; cursor: default; }
+.ai-form { display: flex; gap: 8px; padding: 10px 18px 14px; }
+.ai-form input { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 10px 14px; font-size: 15px; font-family: inherit; outline: none; }
+.ai-form input:focus { border-color: #d4a5ff; }
+.ai-form button { width: 44px; border: none; border-radius: 10px; background: #d4a5ff; color: #1a1030; font-size: 16px; cursor: pointer; }
+.ai-side { width: 270px; flex-shrink: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; overflow-y: auto; font-size: 13px; }
+.ai-side-h { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin: 4px 0 8px; }
+.ai-srv { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; color: #eef0fa; } .ai-srv .ai-dim { margin-left: auto; font-size: 11px; }
+.ai-tools { list-style: none; margin: 0 0 14px; padding: 0; } .ai-tools li { padding: 7px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; } .ai-tools code { color: #d4a5ff; } .ai-tools span { color: #8a92a6; font-size: 12px; }
+.ai-side-note { color: #8a92a6; font-size: 12px; line-height: 1.45; }
+.ai-foot { text-align: center; color: var(--text-dim); font-size: 11px; padding-top: 8px; }
+@media (max-width: 768px) {
+  #assistant-view { padding-top: 48px !important; padding-bottom: 72px; }
+  .ai-wrap { padding: 8px 8px 4px; }
+  .ai-head { gap: 8px; padding-bottom: 8px; } .ai-title { font-size: 18px; } .ai-conn { font-size: 11px; order: 3; width: 100%; } .ai-unit { display: none; }
+  .ai-side { display: none; }
+  .ai-body { padding-top: 8px; }
+  .ai-msgs { padding: 12px; } .ai-msg { max-width: 92%; font-size: 14px; }
+  .ai-suggest { flex-wrap: nowrap; overflow-x: auto; padding: 8px 10px 4px; } .ai-chip { white-space: nowrap; flex-shrink: 0; }
+  .ai-form { padding: 8px 10px 10px; } .ai-form input { font-size: 16px; }
+  .ai-foot { font-size: 10px; }
+}
+
 /* FLIGHT SEARCH */
 #search-btn{display:flex;align-items:center;justify-content:center;height:100%;width:44px;min-width:44px;border-left:1px solid var(--border);cursor:pointer;color:var(--text-dim);font-size:18px;transition:all 0.15s;flex-shrink:0;user-select:none;}
 #search-btn:hover{color:var(--accent);background:var(--surface);}
@@ -976,6 +1039,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
       <div class="ndrop-item" data-view="tsu" onclick="showProd('tsu');closeHamburger()"><span class="ndrop-dot" style="background:#b388ff"></span>TSU</div>
       <div class="ndrop-item" data-view="deadhead" onclick="showProd('deadhead');closeHamburger()"><span class="ndrop-dot" style="background:#ff88cc"></span>Deadhead</div>
       <div class="ndrop-item" data-view="week" onclick="switchView('week');closeHamburger()"><span class="ndrop-dot" style="background:#aa66ff"></span>Week</div>
+      <div class="ndrop-item" data-view="assistant" onclick="switchView('assistant');closeHamburger()"><span class="ndrop-dot" style="background:#d4a5ff"></span>AI Assistant</div>
       <div class="ndrop-item" data-view="config" onclick="switchView('config');closeHamburger()"><span class="ndrop-dot" style="background:#5a6070"></span>Settings</div>
       <div class="ndrop-sep"></div>
       <div class="ndrop-item" id="drop-live-log" style="display:none" onclick="openLiveLog();closeHamburger()"><span class="ndrop-dot" style="background:#4dffb4"></span>Live log</div>
@@ -1245,6 +1309,40 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div class="dp-note">Loop: a delay on one flight, a cancellation on another, then a reset. Works on any date.</div>
   </div>
 </div>
+<!-- AI ASSISTANT DEMO VIEW (scripted, no AI service called: js/assistant-demo.js) -->
+<div id="assistant-view" class="view">
+  <div class="ai-wrap">
+    <div class="ai-head">
+      <div class="ai-title"><span class="ai-spark">✦</span>Ops Assistant <span class="ai-demo-tag">Demo</span></div>
+      <div class="ai-conn"><span class="ai-dot"></span>Connected to Ops On Time via MCP<span class="ai-unit" id="ai-unit"></span></div>
+      <button type="button" class="ai-reset" onclick="AiDemo.reset()" title="Start a new conversation">New chat</button>
+    </div>
+    <div class="ai-body">
+      <div class="ai-chat">
+        <div id="ai-msgs" class="ai-msgs"></div>
+        <div id="ai-suggest" class="ai-suggest"></div>
+        <form class="ai-form" onsubmit="return AiDemo.submit(event)" autocomplete="off">
+          <input id="ai-input" type="text" placeholder="Ask about today's operations…" spellcheck="false">
+          <button type="submit" aria-label="Send">➤</button>
+        </form>
+      </div>
+      <aside class="ai-side">
+        <div class="ai-side-h">MCP server</div>
+        <div class="ai-srv"><span class="ai-dot"></span><b>ops-on-time</b><span class="ai-dim">read only</span></div>
+        <div class="ai-side-h">Tools</div>
+        <ul class="ai-tools">
+          <li><code>get_day_summary</code><span>Flights, events and delays of a day</span></li>
+          <li><code>get_delays</code><span>Late arrivals and departures, with the times moved</span></li>
+          <li><code>get_flight</code><span>ETA, sealing, trucks and ETD of one flight</span></li>
+          <li><code>get_events</code><span>Board events in a time window</span></li>
+          <li><code>draft_message</code><span>Draft a message for a team (never sent)</span></li>
+        </ul>
+        <div class="ai-side-note">The assistant reads the same board as this screen. Any MCP client (Claude, ChatGPT, Copilot…) can connect to it.</div>
+      </aside>
+    </div>
+    <div class="ai-foot">Demo: answers are scripted from the board's data. No AI service is called.</div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <div id="live-log-overlay" onclick="if(event.target===this)closeLiveLog()">
@@ -1255,6 +1353,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 </div>
 
 <script src="js/settings-admin.js?v=20261214g"></script>
+<script src="js/assistant-demo.js?v=20261215a"></script>
 <script>
 const CFG=window.ANGA_CONFIG;
 // Wall clock of the unit (TIMEZONE in RULES / RULES_<UNIT>): every "now" of the app reads it.
@@ -1725,6 +1824,7 @@ function switchView(v){
   else prodMode='box';
   if(v==='week')buildWeekView();
   if(v==='config')lockSettings();
+  if(v==='assistant'&&window.AiDemo)AiDemo.build();
   placePanel(v);
   closeDrawer();
 }
