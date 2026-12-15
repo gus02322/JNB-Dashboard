@@ -346,12 +346,12 @@
     if (res.marginAlert && !st.marginAlerted && plan.truck - nm >= 0) {
       st.marginAlerted = true;
       addLog({ flight: f.flight, field: 'Day stop margin', old: C.m2t(plan.truck), new: 'ETA ' + C.m2t(eta), reason: res.reason });
-      tightQueue.push({ flight: f.flight, airline: f.airline, type: 'truck', lbl: 'Truck Dep', time: C.m2t(plan.truck), minsLeft: Math.round(plan.truck - nm), badge: 'Day stop margin' });
+      tightQueue.push({ flight: f.flight, airline: f.airline, type: 'truck', lbl: 'Truck Load', time: C.m2t(plan.truck), minsLeft: Math.round(plan.truck - nm), badge: 'Day stop margin' });
     }
     const prev = Object.assign({ etd: plan.etd, seal: plan.seal, truck: plan.truck, strip: plan.strip === undefined ? null : plan.strip }, st.applied || {});
     const next = {};
     const reason = (src === 'airline' ? 'live ETA ' : src === 'landed' ? 'landed ' : 'live ETA ') + C.m2t(eta) + (res.reason ? ' (' + res.reason + ')' : '');
-    [['etd', 'ETD'], ['seal', 'Sealing'], ['truck', st.dayStop ? 'Truck Load' : 'Truck Dep'], ['strip', 'Truck Strip']].forEach(([k, label]) => {
+    [['etd', 'ETD'], ['seal', 'Sealing'], ['truck', st.dayStop ? 'Truck Load' : 'Truck Strip & Load'], ['strip', 'Truck Strip']].forEach(([k, label]) => {
       if (k === 'strip' && (prev.strip === null || res.strip === null || res.strip === undefined)) { next.strip = prev.strip; return; }
       // A Sealing or Truck already past is done: a late live estimate never moves it afterwards.
       const r = k !== 'etd' && prev[k] !== null && prev[k] < nm ? { value: prev[k], changed: false } : C.applyWithThreshold(prev[k], res[k], p.threshold);
@@ -485,7 +485,7 @@
     if (kind === 'cancel') entry('Flight', plan.etd, 'CANCELLED');
     else {
       entry('ETA', plan.eta, C.m2t(v.eta));
-      [['strip', 'Truck Strip'], ['truck', plan.profile === 'DAYSTOP' ? 'Truck Load' : 'Truck Dep'], ['seal', 'Sealing'], ['etd', 'ETD']].forEach(([k, lbl]) => { if (v[k] !== undefined && v[k] !== null && v[k] !== plan[k]) entry(lbl, plan[k], C.m2t(v[k])); });
+      [['strip', 'Truck Strip'], ['truck', plan.profile === 'DAYSTOP' ? 'Truck Load' : 'Truck Strip & Load'], ['seal', 'Sealing'], ['etd', 'ETD']].forEach(([k, lbl]) => { if (v[k] !== undefined && v[k] !== null && v[k] !== plan[k]) entry(lbl, plan[k], C.m2t(v[k])); });
     }
     if (simLog.length > LOG_MAX) simLog.length = LOG_MAX;
     notify();

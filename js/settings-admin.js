@@ -102,7 +102,7 @@ function saveBizRule(k){
 /* ---------- flights ---------- */
 const FLIGHT_FIELDS=[
   ['FLIGHT','Flight','ZZ101'],['AIRLINE','Airline',''],['DAYS','Days','1234567 or daily'],['ETA','ETA','HH:MM'],['ETD','ETD','HH:MM'],
-  ['SEALING','Sealing','HH:MM'],['TRUCK','Truck Dep','HH:MM'],['FLIGHT_IN','Inbound flight',''],['RULE_PROFILE','Ground profile',''],
+  ['SEALING','Sealing','HH:MM'],['TRUCK','Truck (Strip & Load, or Load in a day stop)','HH:MM'],['FLIGHT_IN','Inbound flight',''],['RULE_PROFILE','Ground profile',''],
   ['DURATION_MIN','Flight time (min)','long / short haul'],['DEADHEAD','Deadhead positions (empty galley spaces for clean equipment)','G1, G4'],['ACTIVE','Active',''],['NOTES','Notes',''],
 ];
 let flightEditing=null;
