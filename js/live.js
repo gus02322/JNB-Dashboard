@@ -143,6 +143,14 @@
       payload.partial = upstream.length ? upstream.length + ' lookups refused by the tracking API, retried next update' : null;
     } catch (e) {
       failures++;
+      // The relay answered but the tracking API refused everything: what the relay read from the Sheet
+      // (landings and take-offs already detected today, history medians) is still true and still used.
+      if (payload && (payload.today || payload.history)) {
+        lastPayload = Object.assign({}, lastPayload, { history: payload.history || (lastPayload && lastPayload.history), today: payload.today });
+        seedFromRelay(payload, flights, now);
+        flights.forEach(f => recalc(f, p, nm));
+        saveJSON(STATE_KEY, state);
+      }
       status = { state: 'fallback', at: status.at, error: String(e.message || e) };
       notify();
       return schedule(Math.min(p.refreshSec * 2 ** failures, Math.max(900, p.refreshSec * 4))); // exponential backoff
@@ -266,7 +274,7 @@
       }
       const dep = t.dep && t.dep[String(f.flightOut || f.flight).toUpperCase() + '|' + f.etd];
       if (dep && st.departedAt === undefined && C.t2m(dep.at) !== null) {
-        st.departedAt = C.t2m(dep.at) + (dep.day && dep.day > t.date ? 1440 : 0); st.depEstimated = !!dep.est;
+        st.departedAt = C.t2m(dep.at) + (dep.day && dep.day > t.date ? 1440 : 0); st.depEstimated = !!dep.est; st.depFromRelay = true;
         addLog({ flight: f.flightOut || f.flight, field: 'ETD', old: f.etd, new: dep.at, reason: 'take-off detected by the relay' + (dep.est ? ' (estimated)' : '') });
       }
     });
@@ -285,7 +293,7 @@
       // A landing or take-off later than now cannot be real (kept in the browser from a wrong reading):
       // forgotten, as is one from the airline that the airline no longer reports.
       if (st.landedAt !== undefined && (st.landedAt > nmNow + 5 || (st.landedBy === 'adb' && !(a && a.arr.actual !== null)))) forgetLanding(st);
-      if (st.departedAt !== undefined && (st.departedAt > nmNow + 5 || (st.depBy === 'adb' && !(a && a.dep.actual !== null)))) { delete st.departedAt; delete st.depBy; delete st.depEstimated; }
+      if (st.departedAt !== undefined && (st.departedAt > nmNow + 5 || (st.depBy === 'adb' && !(a && a.dep.actual !== null)))) { delete st.departedAt; delete st.depBy; delete st.depEstimated; delete st.depFromRelay; }
       if (!a) { delete st.airline; return; }
       const prev = st.airline || {};
       const al = {
@@ -396,12 +404,14 @@
     if (!st) return null;
     // Relay down: only AeroDataBox (and what it reported) is shown; live tracking data is left aside.
     const relayOk = status.state === 'ok', al = st.airline;
-    if (!relayOk && !al) return null;
+    // Landings and take-offs read from the Sheet by the relay (seedFromRelay) are facts: shown even then.
+    const sheetEvent = st.fromRelay || st.depFromRelay;
+    if (!relayOk && !al && !sheetEvent) return null;
     const extra = { airline: al, cancelled: !!(al && al.cancelled) };
     if (st.landedAt === undefined && al && al.eta !== undefined) return Object.assign(airlineView(f, st, relayOk), extra);
-    if (st.eta === undefined || (!relayOk && st.landedBy !== 'adb')) {
+    if (st.eta === undefined || (!relayOk && st.landedBy !== 'adb' && !st.fromRelay)) {
       const v = Object.assign({ inbound: relayOk ? inboundView(f, st) : null, depGround: relayOk && st.depState === 'ground' }, extra);
-      if (st.departedAt !== undefined && (relayOk || st.depBy === 'adb')) Object.assign(v, { departedAt: st.departedAt, depEstimated: st.depEstimated, out: relayOk ? st.out : null, depBy: st.depBy });
+      if (st.departedAt !== undefined && (relayOk || st.depBy === 'adb' || st.depFromRelay)) Object.assign(v, { departedAt: st.departedAt, depEstimated: st.depEstimated, out: relayOk ? st.out : null, depBy: st.depBy });
       return v.inbound || v.departedAt !== undefined || v.depGround || v.airline ? v : null;
     }
     const plan = f.plan || {}, a = st.applied || {}, p = settings();

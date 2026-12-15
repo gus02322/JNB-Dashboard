@@ -28,3 +28,36 @@ test('a landing later than now, kept in the browser from a wrong airline reading
   assert.notEqual(v.level, 'landed');
   assert.equal(v.eta, 4); // the airline revised time
 });
+
+test('tracking API refusing everything (429): landings and take-offs already read from the Sheet are still shown', async () => {
+  const store = {};
+  globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+  globalThis.AngaLiveCore = require('../js/live-core.js');
+  const RU = globalThis.AngaRules = require('../js/rules.js');
+  const now = RU.clock.now(), pad = n => String(n).padStart(2, '0');
+  const iso = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+  const nm = now.getHours() * 60 + now.getMinutes();
+  if (nm < 120) return; // too close to midnight for a landing earlier today
+  const m2t = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+  const eta = m2t(nm - 60), landed = m2t(nm - 50), etd = m2t(nm - 30), took = m2t(nm - 20);
+  const f1 = { id: 'f1', flight: 'ZZ10', eta, etd: '23:59', plan: {}, days: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] };
+  const f2 = { id: 'f2', flight: 'ZZ20', eta: null, etd, plan: {}, days: f1.days };
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({
+    cs: {}, point: null, routes: {}, errors: [{ id: 'ZZA10', status: 429 }, { id: 'ZZA20', status: 429 }],
+    today: { date: iso, arr: { ['ZZ10|' + eta]: landed }, dep: { ['ZZ20|' + etd]: { at: took, day: iso, est: false } } },
+  }) });
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms) => { const t = realTimeout(fn, ms); if (t && t.unref) t.unref(); return t; };
+  new Function(fs.readFileSync(new URL('../js/live.js', import.meta.url), 'utf8'))();
+  const settings = { LIVE_RELAY_URL: 'https://relay.test/exec' };
+  globalThis.AngaLive.start({ setting: (k, d) => (settings[k] ?? d), get: () => ({ flights: [f1, f2] }), onChange() {}, icaoPrefixes: () => ({ ZZ: 'ZZA' }), unit: 'T' }, {});
+  await new Promise(r => realTimeout(r, 50));
+  globalThis.setTimeout = realTimeout;
+  assert.equal(globalThis.AngaLive.status().state, 'fallback');
+  const v1 = globalThis.AngaLive.forFlight(f1);
+  assert.ok(v1 && v1.landed, 'landing kept');
+  assert.equal(v1.landedAt, nm - 50);
+  const v2 = globalThis.AngaLive.forFlight(f2);
+  assert.ok(v2 && v2.departedAt === nm - 20, 'take-off kept');
+  delete globalThis.fetch;
+});
