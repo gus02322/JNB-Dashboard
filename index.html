@@ -1427,7 +1427,7 @@ function todayEvents(){
       const L=liveFor(f),cx=!!(f.cancelled||(L&&L.cancelled)),stt=flightStatus(f,L),sim=!!(L&&L.simulated);
       const b={...base,status:stt,cancelled:cx,sim};
       if(f.sealing&&activeFilters.seal){const a=!cx&&L&&L.sealAuto;evs.push({...b,key:f.id+'_sl',time:a?m2t(L.seal):f.sealing,sched:f.sealing,auto:a,type:'seal',lbl:'Sealing',tc:'type-seal'});}
-      if(f.truck&&activeFilters.truck){const a=!cx&&L&&L.truckAuto;evs.push({...b,key:f.id+'_tr',time:a?m2t(L.truck):f.truck,sched:f.truck,auto:a,type:'truck',lbl:truckLbl(f),tc:'type-truck'});}
+      if(f.truck&&activeFilters.truck){const a=!cx&&L&&L.truckAuto;evs.push({...b,key:f.id+'_tr',time:a?m2t(L.truck):f.truck,sched:f.truck,auto:a,type:'truck',lbl:truckLbl(f,true),tc:'type-truck'});}
       // Day stop: a second truck, Strip (empties the aircraft after landing), follows the arrival.
       if(f.strip&&activeFilters.truck){const a=!cx&&L&&L.stripAuto;evs.push({...b,key:f.id+'_st',time:a?m2t(L.strip):f.strip,sched:f.strip,auto:a,type:'truck',lbl:'Truck Strip',tc:'type-truck type-strip'});}
       if(f.eta&&activeFilters.eta){
@@ -2554,7 +2554,8 @@ function renderFlightView(){
   tickFlightView();
 }
 // Name of a flight's main truck: one truck in a strip & load ("Truck Strip & Load"), the Load truck in a day or night stop.
-function truckLbl(f){return f&&f.plan&&f.plan.profile==='DAYSTOP'?'Truck Load':'Truck Strip & Load';}
+// short: the compact name for the Ops board blocks ("Truck S&L"), full name on the flight sheet.
+function truckLbl(f,short){return f&&f.plan&&f.plan.profile==='DAYSTOP'?'Truck Load':short?'Truck S&L':'Truck Strip & Load';}
 // Ground profile on the flight sheet: "Strip & load" (one truck) or "Day stop" (Strip + Load trucks), with the ground time.
 function profileTag(f){const p=f&&f.plan;if(!p||f.nightStop)return'';
   const g=p.ground!==null&&p.ground!==undefined?' ('+fmtDur(p.ground)+' on the ground'+(p.profileSource==='manual'?', set by hand':'')+')':p.profileSource==='manual'?' (set by hand)':'';
