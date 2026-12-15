@@ -566,6 +566,14 @@
     },
     onUpdate(cb) { listeners.push(cb); },
     status: () => status,
+    // Latest airline read (AUTO_ live columns) among today's flights: 'YYYY-MM-DD HH:MM' unit time, or null.
+    // The screen stays Live on the airline times when aircraft positions are unavailable.
+    airlineAt() {
+      if (!state || state.day !== todayKey(unitNow())) return null;
+      let last = null;
+      Object.values(state.flights).forEach(st => { const c = st && st.airline && st.airline.checkedAt; if (c && (!last || c > last)) last = c; });
+      return last;
+    },
     // Minutes of the day since which live tracking has answered today (null: not yet).
     watchingSince: () => (state && state.day === todayKey(unitNow()) && state.since !== undefined ? state.since : null),
     forFlight, boxSlot, historyFor, setDemo, simulate, resetAll,

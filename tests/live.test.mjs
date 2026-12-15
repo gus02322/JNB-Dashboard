@@ -27,6 +27,7 @@ test('a landing later than now, kept in the browser from a wrong airline reading
   const v = globalThis.AngaLive.forFlight(f);
   assert.notEqual(v.level, 'landed');
   assert.equal(v.eta, 4); // the airline revised time
+  assert.equal(globalThis.AngaLive.airlineAt(), iso + ' 00:30'); // latest airline read: the top bar stays Live on it
 });
 
 test('tracking API refusing everything (429): landings and take-offs already read from the Sheet are still shown', async () => {

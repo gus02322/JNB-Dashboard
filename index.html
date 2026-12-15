@@ -20,7 +20,7 @@
 <script src="js/rules.js?v=20261215b"></script>
 <script src="js/data-source.js?v=20261214g"></script>
 <script src="js/live-core.js?v=20261214g"></script>
-<script src="js/live.js?v=20261215c"></script>
+<script src="js/live.js?v=20261215d"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -2692,12 +2692,16 @@ function updateLiveIndicator(){
   const on=liveOn();
   [['live-status','flex'],['live-credit','block'],['drop-live-log','flex'],['dr-credit','block']].forEach(([id,d])=>{const el=document.getElementById(id);if(el)el.style.display=on?d:'none';});
   if(!on)return;
-  const st=AngaLive.status(),ok=st.state==='ok',el=document.getElementById('live-status'),pad=v=>String(v).padStart(2,'0');
+  const st=AngaLive.status(),tracking=st.state==='ok',el=document.getElementById('live-status'),pad=v=>String(v).padStart(2,'0');
+  // Aircraft positions unavailable but airline times read recently: still Live (the flights show them).
+  const alAt=AngaLive.airlineAt?AngaLive.airlineAt():null,alAge=alAt?AngaRules.minutesSince(alAt,nowDate()):null;
+  const airline=!tracking&&alAge!==null&&alAge<=AngaData.setting('ADB_STALE_MIN',300),ok=tracking||airline;
   el.classList.toggle('fallback',!ok);
   const ml=document.getElementById('mob-live');if(ml){ml.classList.add('on');ml.classList.toggle('fallback',!ok);document.getElementById('mob-live-lbl').textContent=ok?'Live':'Sched.';}
   document.getElementById('live-lbl').textContent=ok?'Live':st.state==='starting'?'Live ...':'Scheduled times';
   const at=st.at?new Date(st.at):null;
-  el.title=ok?'Live aircraft tracking (ADS-B), updated '+pad(at.getHours())+':'+pad(at.getMinutes())+'. Estimates, not official times.'
+  el.title=airline?'Live airline times, updated '+alAt.slice(11,16)+'. Aircraft positions unavailable right now'+(st.error?' ('+st.error+')':'')+'.'
+    :ok?'Live aircraft tracking (ADS-B), updated '+pad(at.getHours())+':'+pad(at.getMinutes())+'. Estimates, not official times.'
     :'Live aircraft tracking unavailable: scheduled times shown'+(st.error?' ('+st.error+')':'');
 }
 function onLiveUpdate(){
