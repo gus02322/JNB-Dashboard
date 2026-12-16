@@ -1003,9 +1003,42 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 .tl-now-sep::after { content: ''; flex: 1; height: 2px; background: var(--now-line); box-shadow: 0 0 8px var(--now-line); }
 .ff-locked input { opacity: 0.75; cursor: not-allowed; background: transparent !important; border-style: dashed !important; }
 .dev-pills > .dev-lbl { align-self: center; min-width: 64px; margin-right: 4px; }
+#page-name { display: flex; align-items: center; height: 100%; padding: 0 16px; border-left: 1px solid var(--border); font-family: var(--font-ui); font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 768px) { #page-name { display: none; } }
+.app-login { position: fixed; inset: 0; z-index: 10000; background: var(--bg, #0e1117); display: flex; align-items: center; justify-content: center; }
+.app-login form { width: 300px; }
+html.app-locked #topbar, html.app-locked .view, html.app-locked #mob-nav, html.app-locked #mobile-stats { visibility: hidden; }
+@media (max-width: 768px) { html.c12 body #topbar #clock { font-size: 12px !important; letter-spacing: 0 !important; padding: 0 4px !important; } }
 </style>
 </head>
 <body>
+<!-- Sign-in at opening (Charles, 15/12/2026). DEMO ONLY: same screen lock as Settings, the password is in the public code.
+     A screen opened with its device link (?device=...) is not asked. -->
+<div id="app-login" class="settings-login app-login">
+  <form onsubmit="return appLogin(event)" autocomplete="off">
+    <h2>Ops On Time</h2>
+    <label>User<input id="al-user" type="text" autocomplete="off" spellcheck="false"></label>
+    <label>Password<input id="al-pass" type="password" autocomplete="off"></label>
+    <label class="sl-keep"><input type="checkbox" id="al-keep"> Stay logged in on this screen</label>
+    <div id="al-err" class="sl-err"></div>
+    <button type="submit">Sign in</button>
+  </form>
+</div>
+<script>
+(function(){var ok=false;try{ok=sessionStorage.getItem('oot_app_ok')==='1'||localStorage.getItem('oot_app_ok')==='1'||!!localStorage.getItem('oot_device')||/[?&]device=(?!none\b)[^&]+/.test(location.search);}catch(e){}
+  if(ok)document.getElementById('app-login').style.display='none';else{document.documentElement.classList.add('app-locked');setTimeout(function(){var u=document.getElementById('al-user');if(u)u.focus();},60);}})();
+function appLogin(e){
+  if(e)e.preventDefault();
+  var L=(window.ANGA_CONFIG||{}).SETTINGS_LOGIN||{},u=document.getElementById('al-user').value.trim(),pw=document.getElementById('al-pass').value;
+  if(u===L.user&&pw===L.password){
+    try{sessionStorage.setItem('oot_app_ok','1');sessionStorage.setItem('oot_settings_ok','1');if(document.getElementById('al-keep').checked){localStorage.setItem('oot_app_ok','1');localStorage.setItem('oot_settings_ok','1');}}catch(x){}
+    document.getElementById('app-login').style.display='none';document.documentElement.classList.remove('app-locked');document.getElementById('al-pass').value='';
+    if(typeof lockSettings==='function')lockSettings();
+  } else document.getElementById('al-err').textContent='Wrong user or password';
+  return false;
+}
+function appLogout(){try{['oot_app_ok','oot_settings_ok'].forEach(function(k){sessionStorage.removeItem(k);localStorage.removeItem(k);});}catch(e){}location.reload();}
+</script>
 
 <div id="topbar">
   <div class="logo" title=""><span id="logo-name">Ops On Time</span><span class="logo-dot" aria-hidden="true"></span><span id="device-badge" class="device-badge" style="display:none"></span></div>
@@ -1029,6 +1062,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div class="spill"><div class="lbl">Next</div><div class="val nxt" id="nxt-ev">-</div></div>
   </div>
   <div id="search-btn" onclick="openSearch()" title="Search flight">🔍</div>
+  <div id="page-name" title="Page shown">Ops</div>
   <div id="hamburger-wrap">
     <div id="hamburger-btn" onclick="toggleHamburger()">
       <span></span><span></span><span></span>
@@ -1047,6 +1081,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
       <div class="ndrop-item" id="drop-live-log" style="display:none" onclick="openLiveLog();closeHamburger()"><span class="ndrop-dot" style="background:#4dffb4"></span>Live log</div>
       <div class="ndrop-item" onclick="togglePanel();closeHamburger()"><span class="ndrop-dot" style="background:var(--accent)"></span>Side panel</div>
       <div class="ndrop-item" onclick="setAlertOn(!alertSettings.on);closeHamburger()"><span class="ndrop-dot" style="background:#ff6b6b"></span><span id="drop-alerts-lbl">Alerts: off</span></div>
+      <div class="ndrop-item" onclick="appLogout()"><span class="ndrop-dot" style="background:#5a6070"></span>Sign out</div>
       <div class="ndrop-item" id="drop-demo" style="display:none;" onclick="toggleDemo();closeHamburger()"><span class="ndrop-dot" style="background:#ffcc00"></span><span id="drop-demo-lbl">Demo</span></div>
     </div>
   </div>
@@ -1081,6 +1116,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
       <div class="zrow"><label>Zoom</label><input type="range" id="zoom-sl" min="1" max="8" value="3" step="0.5"><span id="zoom-v">3x</span></div>
       <div class="zrow"><label>Height</label><input type="range" id="ht-sl" min="44" max="240" value="88" step="4"><span id="ht-v">88</span></div>
       <div class="trow" style="margin-top:4px;"><label>Airline Name</label><label class="tog"><input type="checkbox" id="show-al" checked><span class="tog-sl"></span></label></div>
+      <div class="trow" style="margin-top:4px;"><label>12 h clock (AM/PM)</label><label class="tog"><input type="checkbox" class="clock12-chk" onchange="setClock12(this.checked)"><span class="tog-sl"></span></label></div>
     </div>
     <div class="psec">
       <div class="ptitle">Background</div>
@@ -1194,6 +1230,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
       </div>
       <div class="haul-row"><select class="haul-sel" onchange="setHaul(this.value)" title="Long haul = flight time of LONG_HAUL_MIN or more"><option value="all">All flights</option><option value="long">Long haul</option><option value="short">Short haul</option></select></div>
       <label class="tl-list-tog"><input type="checkbox" class="tlmode-chk" onchange="setTlMode(this.checked?'list':'cards')"><span>List view</span></label>
+      <label class="tl-list-tog"><input type="checkbox" class="clock12-chk" onchange="setClock12(this.checked)"><span>12 h clock (AM/PM)</span></label>
     </div>
     <div class="dr-section">
       <div class="dr-section-title">🔔 Alerts (Seal &amp; Truck)</div>
@@ -1645,7 +1682,7 @@ function buildTimeline(){
 
 // Timeline layout (side panel "List view"): cards (default) or list (airport board).
 function tlMode(){return ds.tlMode==='list'?'list':'cards';}
-function setTlMode(v){ds.tlMode=v;document.querySelectorAll('.tlmode-chk').forEach(el=>{el.checked=tlMode()==='list';});saveData();const ti=document.getElementById('tl-inner');if(ti)ti.innerHTML='';buildTimeline();setTimeout(scrollToNow,50);}
+function setTlMode(v){ds.tlMode=v;document.querySelectorAll('.tlmode-chk').forEach(el=>{el.checked=tlMode()==='list';});saveData();const ti=document.getElementById('tl-inner');if(ti)ti.innerHTML='';buildTimeline();const pv=document.getElementById('production-view');if(pv&&pv.classList.contains('active')){prodScrolled=false;buildProductionView();}setTimeout(scrollToNow,50);}
 function buildTimelineDesktop(inner,evs,nm){
   const mode=tlMode();
   inner.classList.toggle('tl-list',mode==='list');
@@ -1808,11 +1845,38 @@ document.addEventListener('click',function(e){
   if(wrap&&!wrap.contains(e.target))closeHamburger();
 });
 
+/* 12 h clock (AM/PM), an option of each screen (Charles, 15/12/2026). Times stay 24 h everywhere in the data and in
+   the input boxes; only the text shown on screen is rewritten ("14:05" -> "2:05 PM", "14:05:09" -> "2:05:09 PM"). */
+const CLOCK12_KEY='oot_clock12';
+let clock12=(()=>{try{return localStorage.getItem(CLOCK12_KEY)==='1';}catch(e){return false;}})(),_c12obs=null;
+const C12_RE=/\b([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?(?![:\d]|\s?[AP]M)/g;
+function to12(t){return t.replace(C12_RE,(m,h,mm,ss)=>{const H=+h,ap=H<12?'AM':'PM',h12=H%12||12;return h12+':'+mm+(ss||'')+' '+ap;});}
+function c12Node(n){
+  if(n.nodeType===3){const p=n.parentNode;if(!p||/^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.nodeName)||(p.closest&&p.closest('.no12')))return;const v=n.nodeValue;if(v&&C12_RE.test(v)){C12_RE.lastIndex=0;n.nodeValue=to12(v);}C12_RE.lastIndex=0;return;}
+  if(n.nodeType===1&&!/^(SCRIPT|STYLE|TEXTAREA|SELECT)$/.test(n.nodeName)){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);const l=[];while(w.nextNode())l.push(w.currentNode);l.forEach(c12Node);}
+}
+function applyClock12(){
+  document.querySelectorAll('.clock12-chk').forEach(el=>{el.checked=clock12;});document.documentElement.classList.toggle('c12',clock12);
+  if(_c12obs){_c12obs.disconnect();_c12obs=null;}
+  if(!clock12)return;
+  c12Node(document.body);
+  _c12obs=new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')c12Node(m.target);else m.addedNodes.forEach(c12Node);}});
+  _c12obs.observe(document.body,{subtree:true,childList:true,characterData:true});
+}
+function setClock12(on){clock12=!!on;try{localStorage.setItem(CLOCK12_KEY,clock12?'1':'0');}catch(e){}if(!clock12){location.reload();return;}applyClock12();}
+document.addEventListener('DOMContentLoaded',applyClock12);
+if(document.readyState!=='loading')setTimeout(applyClock12,0);
+
+// Name of the page shown, in the top bar between the search and the menu (Charles, 15/12/2026).
+function updatePageName(v){const el=document.getElementById('page-name');if(!el)return;
+  const n={timeline:'Ops',airline:'Airlines',week:'Week',assistant:'AI Assistant',config:'Settings'}[v]||(v==='production'?{box:'Production',tsu:'TSU',deadhead:'Deadhead'}[prodMode]||'Production':v);
+  el.textContent=n;}
 function switchView(v){
   document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.ndrop-item').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.mob-ntab').forEach(el=>el.classList.remove('active'));
   document.getElementById(v+'-view').classList.add('active');
+  updatePageName(v);
   // update dropdown active
   document.querySelectorAll('.ndrop-item').forEach(el=>{
     if(el.dataset.view===v||(v==='timeline'&&el.dataset.view==='timeline'))el.classList.add('active');
@@ -2142,6 +2206,31 @@ function buildProductionView(){
     nowWrap.style.cssText=`top:${nm*pxpm}px;position:absolute;left:0;right:0;height:3px;`;
     nowWrap.innerHTML=`<span class="now-label">NOW · ${fmtMins(nm)}</span><span class="now-dot"></span>`;
     inner.appendChild(nowWrap);
+  }
+  // List view (side panel "List view", same choice as Ops): one row per slot, airport board style.
+  if(!mobile&&tlMode()==='list'){
+    inner.innerHTML='';inner.style.height='auto';inner.style.paddingTop=inner.style.paddingBottom='8px';
+    const slotsL=prodSlots().slice().sort((a,b)=>t2m(a.time)-t2m(b.time));
+    if(!slotsL.length){const em=document.createElement('div');em.className='empty-state';em.textContent=PROD_MODES[prodMode].empty;inner.appendChild(em);}
+    let nowIn=false,lastH=-1;
+    const nowSep=()=>{const d=document.createElement('div');d.className='tl-now-sep';d.textContent='NOW · '+fmtMins(nm);inner.appendChild(d);};
+    const accent=prodMode==='tsu'?'#b388ff':prodMode==='deadhead'?'#ff88cc':null;
+    for(const s of slotsL){
+      const mins=t2m(s.time);if(mins<0)continue;
+      const isD=s.day==='D',isPast=isD&&nm>=0&&mins<nm;
+      if(nm>=0&&!nowIn&&isD&&mins>=nm){nowIn=true;nowSep();}
+      const h=Math.floor(mins/60);if(h!==lastH){lastH=h;const sep=document.createElement('div');sep.className='tl-hour-sep';sep.textContent=fmtMins(h*60);inner.appendChild(sep);}
+      const c=accent||(isD?'#66aaff':'#ffaa44');
+      const r=document.createElement('div');
+      r.className=`tl-row${isPast?' past':''}${s.hold?' is-cancelled':''}`;r.style.borderLeftColor=getColor(s.airline);
+      r.innerHTML=`<span class="tlr-time">${s.hold?'<s class="old-t">'+s.time+'</s>':s.time}${s.auto?' <s class="old-t">'+s.sched+'</s>':''}</span><span class="tlr-type" style="color:${c}">${PROD_MODES[prodMode].lbl} <span class="st-chip" style="color:${c};border-color:${c}66">${esc(s.day)}</span>${s.hold?' <span class="st-chip st-cancelled">Hold production</span>':''}</span><span class="tlr-flight">${esc(s.flight||'')}</span><span class="tlr-al">${esc(s.airline||'')}</span><span class="tlr-sub">${esc([s.forDate,(s.positions||[]).join(', ')].filter(Boolean).join(' · '))}</span>`;
+      r.addEventListener('click',()=>openFlightSheet(s.flightId));
+      inner.appendChild(r);
+    }
+    if(nm>=0&&!nowIn&&slotsL.length)nowSep();
+    inner.style.minWidth='unset';inner.style.width='100%';
+    if(nm>=0)setTimeout(()=>{if(!prodScrolled){const n=inner.querySelector('.tl-now-sep');if(n)scroll.scrollTop=Math.max(0,n.offsetTop-160);}prodScrolled=true;},50);
+    return;
   }
   const LANE=Math.round(62*uiScale()),GAP=4,BW=Math.round(200*uiScale());
   let nowInserted=false,lastHour=-1;
