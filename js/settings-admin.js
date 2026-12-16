@@ -117,6 +117,9 @@ function flightHint(f,k){
   if(k==='RULE_PROFILE'&&f.plan)return 'Auto: '+(PROFILE_LBL[f.plan.profile]||f.plan.profile)+(f.plan.ground!==null&&f.plan.ground!==undefined?' ('+Math.floor(f.plan.ground/60)+'h'+String(f.plan.ground%60).padStart(2,'0')+' on the ground)':'');
   return '';
 }
+// Fields the API (ADB) fills: never edited by hand once the API gives them (Charles, 15/12/2026).
+const API_FIELDS={ETA:'AUTO_STA',ETD:'AUTO_STD',DAYS:'AUTO_DAYS',FLIGHT_IN:'AUTO_FLIGHT_IN'};
+function apiLocked(f,k){return !!(f&&API_FIELDS[k]&&String((f.raw||{})[API_FIELDS[k]]||'').trim());}
 function openFlightForm(id){
   flightEditing=id||'new';
   const f=id?flightRowById(id):null,o=f?f.raw:{},box=document.getElementById('cfg-flight-form');if(!box)return;
@@ -124,12 +127,14 @@ function openFlightForm(id){
   const input=([k,l,ph])=>{
     const v=o[k]||'',hint=flightHint(f,k);
     let ctl;
+    if(apiLocked(f,k)){const shown=v||String(o[API_FIELDS[k]]||'');
+      return `<label class="ff-locked" title="Given by the API: not editable"><span>${esc(l)} 🔒</span><input id="ff-${k}" value="${esc(shown)}" readonly tabindex="-1"><em class="src-a">From API${v&&v!==o[API_FIELDS[k]]?' (schedule '+esc(o[API_FIELDS[k]])+')':''}</em></label>`;}
     if(k==='RULE_PROFILE')ctl=`<select id="ff-${k}"><option value="">Auto: ground time${f&&f.plan&&f.plan.profileSource!=='manual'?' ('+esc(PROFILE_LBL[f.plan.profile]||f.plan.profile)+')':''}</option>${['TURN','DAYSTOP'].map(p=>`<option value="${p}"${String(v).toUpperCase()===p?' selected':''}>${PROFILE_LBL[p]}</option>`).join('')}</select>`;
     else if(k==='ACTIVE')ctl=`<select id="ff-${k}">${[['','Yes'],['NO','No'],['CANCELLED','Cancelled']].map(([x,t])=>`<option value="${x}"${String(v).toUpperCase()===x||(x===''&&!['NO','CANCELLED'].includes(String(v).toUpperCase()))?' selected':''}>${t}</option>`).join('')}</select>`;
     else ctl=`<input id="ff-${k}" value="${esc(v)}" placeholder="${esc(hint||ph)}"${k==='AIRLINE'?' list="ff-airlines"':''}>`;
     return `<label><span>${esc(l)}</span>${ctl}${hint?`<em class="${/^From API/.test(hint)?'src-a':'src-r'}">${esc(hint)}</em>`:''}</label>`;
   };
-  box.innerHTML=`<div class="ff-title">${f?'Edit '+esc(f.flight)+(f.si?' (SI '+esc(f.si)+')':''):'New flight'} <span class="biz-note">Empty time = filled by the API (ADB) or the rule</span></div>
+  box.innerHTML=`<div class="ff-title">${f?'Edit '+esc(f.flight)+(f.si?' (SI '+esc(f.si)+')':''):'New flight'} <span class="biz-note">🔒 = given by the API, not editable. Empty time = filled by the API or the rule</span></div>
     <datalist id="ff-airlines">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
     <div class="ff-grid">${FLIGHT_FIELDS.map(input).join('')}</div>
     <div class="ff-actions"><button class="btn-primary" onclick="saveFlightForm()">Save</button><button class="cfg-link" onclick="closeFlightForm()">Cancel</button></div>`;
@@ -140,6 +145,7 @@ function closeFlightForm(){flightEditing=null;const b=document.getElementById('c
 function saveFlightForm(){
   const f=flightEditing&&flightEditing!=='new'?flightRowById(flightEditing):null,o=f?f.raw:{},values={};
   for(const [k] of FLIGHT_FIELDS){
+    if(apiLocked(f,k))continue; // read only: never written
     let v=fval('ff-'+k);
     if(['ETA','ETD','SEALING','TRUCK'].includes(k)&&v){const m=AngaRules.t2m(v);if(m===null){showToast(k+': use HH:MM');return;}v=AngaRules.m2t(m);}
     if(k==='DAYS'&&v&&!/^(daily|[0-7]+)$/i.test(v.replace(/\s/g,''))){showToast('Days: 1 to 7, daily or 0');return;}
