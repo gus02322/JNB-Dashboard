@@ -2549,7 +2549,10 @@ function renderFlightView(){
     svg=trail(u,'#00d4ff',2.5)+icon(u,'solid');posTxt=`In flight${org?' from '+esc(org.iata||org.icao):''} · ${kmTxt} · ${Math.round(P.gs||0)} kt${fl(P.alt)}`;}
   else if((level==='lost'&&L.dr)||(level==='airline'&&L.adsb&&L.adsb.dr)){waiting=false;const LL=level==='lost'?L:L.adsb,dr=LL.dr,u=nearU(C.mapFraction(dr.distKm,maxKm)),du=dr.uncKm/maxKm;
     const seg=[];for(let i=0;i<=20;i++)seg.push(q(Math.max(0,u-du)+(Math.min(1,u+du)-Math.max(0,u-du))*i/20).map(v=>v.toFixed(1)).join(','));
-    svg=trail(u,'#4a6274',2,0.9)+`<polyline points="${seg.join(' ')}" fill="none" stroke="#00d4ff" stroke-width="12" stroke-linecap="round" opacity="0.18"/>`+icon(dr.arrived?1:u,'est');
+    // Probably arrived: the whole route drawn, the aircraft above the airport like a landing (not rotated on the
+    // airport circle, which the stretched map squashed), and no uncertainty band left floating before the airport.
+    svg=dr.arrived?trail(1,'#4a6274',2,0.9)+`<g transform="translate(${P2[0]},${P2[1]-22})"><path d="${PLANE_PATH}" fill="none" stroke="#9fb4c8" stroke-width="1.6" stroke-dasharray="2.5 2"/></g>`
+      :trail(u,'#4a6274',2,0.9)+`<polyline points="${seg.join(' ')}" fill="none" stroke="#00d4ff" stroke-width="12" stroke-linecap="round" opacity="0.18"/>`+icon(u,'est');
     posTxt=(dr.arrived?'Live · estimated: probably arrived. ':'Live · estimated position. ')+`Last seen ${fmtAge(LL.ageMin)} ago`+(dr.arrived?'':` · about ${fmtKm(dr.distKm)} ± ${fmtKm(dr.uncKm)} · confidence ${dr.confidence}`);}
   else if(cx){waiting=false;posTxt='Flight cancelled: events struck, alerts off, Box Time on hold';}
   else if(simOn){waiting=false;posTxt='Demo simulation: ETA '+m2t(L.eta)+' instead of '+m2t(sc.eta)+(L.dayStop?' · day stop: plan kept':'');}
