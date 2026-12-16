@@ -3,7 +3,8 @@
  * The only module that knows where data comes from: one Google Sheet, one tab per unit.
  * Each tab is read by name (gviz CSV), then from the published CSV (gid), then from the last good
  * read kept on this device, then from an optional non-versioned local file.
- * Reads never write. Edits from the Settings page go through the relay (doPost, EDIT_KEY password):
+ * Reads never write. Edits from the Settings page: with SHEET_WRITE on (config.js) they go through the relay
+ * (doPost, EDIT_KEY password); with it off (demo) they are kept on this device and replayed over every read.
  * edit({ tab, action, ... }) then refresh().
  * Public API: refresh(), get(), onChange(cb), setting(key, fallback), unit, airlineForFlight(), icaoPrefixes(), edit().
  */
@@ -328,6 +329,57 @@
     return m;
   }
 
+  /* ---------- edits kept on this device (no write to the Sheet) ---------- */
+  // While SHEET_WRITE is off (config.js), Settings edits are not sent to the relay: they are kept on this
+  // device and replayed on every read, over the Sheet rows, with the relay's rules (setKv, saveRow,
+  // deleteRow, saveRows; rows found by every match field, flight numbers compared normalised).
+  const LOCAL_EDITS_KEY = 'oot_local_edits_v1';
+  const LOCAL_ACTIONS = ['setKv', 'saveRow', 'deleteRow', 'saveRows'];
+  function editKeyCol(tab) { return /^RULES/.test(tab) ? 'KEY' : tab === 'Airlines' ? 'NAME' : tab === 'Devices' ? 'ID' : 'FLIGHT'; }
+  function sameCell(a, b) {
+    const x = String(a || '').trim().toUpperCase().replace(/\s+/g, ''), y = String(b || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (x === y) return true;
+    return !!(R && R.normFlight && R.normFlight(x) && R.normFlight(y) && R.sameFlight(x, y));
+  }
+  // rows: CSV rows (blank rows kept). Returns new rows with the edits applied, in order.
+  function applyEdits(rows, edits, keyCol) {
+    const out = rows.map(r => r.slice());
+    let hi = out.findIndex(r => r.map(headKey).map(canon).includes(keyCol));
+    if (hi < 0) { out.splice(0, out.length, keyCol === 'KEY' ? ['KEY', 'VALUE'] : [keyCol]); hi = 0; }
+    const head = out[hi].map(h => canon(headKey(h)));
+    const colOf = k => { const c = canon(headKey(k)); let i = head.indexOf(c); if (i < 0) { i = head.length; head.push(c); out[hi].push(c); } return i; };
+    const findRow = match => {
+      const keys = Object.keys(match || {});
+      if (!keys.length) return -1;
+      const found = [];
+      for (let r = hi + 1; r < out.length; r++) {
+        if (!out[r].some(v => String(v).trim() !== '')) continue;
+        if (keys.every(k => { const c = head.indexOf(canon(headKey(k))); return c >= 0 ? sameCell(out[r][c], match[k]) : String(match[k] || '') === ''; })) found.push(r);
+      }
+      return found.length === 1 ? found[0] : found.length ? -2 : -1;
+    };
+    const save = (match, values, upsert) => {
+      const cols = Object.keys(values || {}).filter(k => !/^AUTO_/.test(canon(headKey(k))) && canon(headKey(k)) !== 'STATUS');
+      if (!cols.length) return;
+      let r = match ? findRow(match) : -1;
+      if (r === -2 || (r === -1 && match && !upsert)) return; // unclear or vanished row: the edit is dropped
+      if (r === -1) { r = out.length; out.push([]); }
+      cols.forEach(k => { const c = colOf(k), v = values[k]; while (out[r].length <= c) out[r].push(''); out[r][c] = String(v === undefined || v === null ? '' : v).trim(); });
+    };
+    (edits || []).forEach(e => {
+      if (e.action === 'setKv') { const n = String(e.name || '').trim().toUpperCase(); if (n) save({ KEY: n }, { KEY: n, VALUE: e.value === undefined ? '' : e.value }, true); }
+      else if (e.action === 'saveRow') save(e.match || null, e.values, false);
+      // saveRows (import): a row not found is added, but only when it carries its key (FLIGHT): a show/hide
+      // tick on a row that is gone never creates an empty row.
+      else if (e.action === 'saveRows') (e.rows || []).forEach(x => {
+        const found = x.match && findRow(x.match) >= 0;
+        if (found || Object.keys(x.values || {}).some(k => canon(headKey(k)) === keyCol && String(x.values[k] || '').trim())) save(found ? x.match : null, x.values, false);
+      });
+      else if (e.action === 'deleteRow') { const r = findRow(e.match); if (r >= 0) out[r] = out[r].map(() => ''); }
+    });
+    return out;
+  }
+
   /* ---------- data source instance ---------- */
 
   function cleanUnit(u) { const s = String(u || '').trim().toUpperCase(); return /^[A-Z0-9_]{1,40}$/.test(s) ? s : ''; }
@@ -342,6 +394,16 @@
     const unit = explicit || remembered || cleanUnit(cfg.DEFAULT_UNIT) || 'MAIN';
     const gids = cfg.SHEET_TAB_GIDS || {};
     let localFile, gvizDownUntil = 0;
+    const writeSheet = cfg.SHEET_WRITE === true;
+    function localEdits() { try { return JSON.parse((env.storage && env.storage.getItem(LOCAL_EDITS_KEY)) || '{}') || {}; } catch (e) { return {}; } }
+    function saveLocalEdits(all) { try { env.storage && env.storage.setItem(LOCAL_EDITS_KEY, JSON.stringify(all)); return true; } catch (e) { return false; } }
+    function localCount() { return Object.values(localEdits()).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0); }
+    // CSV rows of a tab with this device's edits on top.
+    function rowsOf(name, text, keepEmpty) {
+      const rows = parseCSV(text || '', true), list = localEdits()[name];
+      const r = list && list.length ? applyEdits(rows, list, editKeyCol(name)) : rows;
+      return keepEmpty ? r : r.filter(x => x.some(v => v !== ''));
+    }
     const state = { unit, flights: [], flightRows: [], airlines: [], settings: {}, boxTime: [], airports: [], apiUsage: {}, globalRules: {}, unitRules: {}, devices: [], tabs: {}, health: [], stats: [], rules: null, syncedAt: null };
 
     // Tab definitions: name in the Sheet, validator (a gviz read of a missing tab returns the first tab).
@@ -415,13 +477,13 @@
       const res = await Promise.all(keys.map(loadTab));
       const by = {};
       keys.forEach((k, i) => { by[k] = res[i]; state.tabs[k] = { name: TABS[k].name, source: res[i].source, via: res[i].via || '', at: res[i].at, error: res[i].error }; });
-      let airlines = parseAirlines(parseCSV(by.airlines.text));
+      let airlines = parseAirlines(rowsOf(TABS.airlines.name, by.airlines.text));
       if (!airlines.length) { // colours saved by earlier versions of the app on this device
         try { const legacy = env.storage && env.storage.getItem(LEGACY_AIRLINES_KEY); if (legacy) { airlines = JSON.parse(legacy); state.tabs.airlines.source = 'cache'; } } catch (e) { /* ignore */ }
       }
       state.airports = parseAirports(parseCSV(by.airports.text));
-      state.globalRules = parseSettings(parseCSV(by.settings.text));
-      state.unitRules = parseSettings(parseCSV(by.unitRules.text));
+      state.globalRules = parseSettings(rowsOf(TABS.settings.name, by.settings.text));
+      state.unitRules = parseSettings(rowsOf(TABS.unitRules.name, by.unitRules.text));
       state.devices = parseDevices(parseCSV(by.devices.text));
       const settings = unitSettings(state.globalRules, state.unitRules, state.airports);
       state.airlines = airlines;
@@ -433,7 +495,7 @@
       state.switchTo = !explicit && sheetUnit && sheetUnit !== unit ? sheetUnit : '';
       if (state.switchTo) { try { env.storage && env.storage.setItem(UNIT_KEY, sheetUnit); } catch (e) { /* private mode */ } }
       state.apiUsage = parseSettings(parseCSV(by.usage.text));
-      const raw = readUnitRows(parseCSV(by.flights.text, true));
+      const raw = readUnitRows(rowsOf(TABS.flights.name, by.flights.text, true));
       const built = buildUnit(raw || [], { unit, defaultUnit: cleanUnit(cfg.DEFAULT_UNIT), airlines, settings, boxTime: state.boxTime, airports: state.airports });
       if (!raw && by.flights.text === '') built.health.unshift({ level: 'error', row: null, si: '', flight: '', msg: 'Tab "' + unit + '" could not be read (' + (by.flights.error || 'empty') + ')' });
       state.flightRows = built.rows;
@@ -464,6 +526,13 @@
     // One edit through the relay (Settings page). text/plain avoids the CORS preflight Apps Script refuses.
     // req: { key, tab, action: setKv | saveRow | deleteRow | saveRows, ... }. Resolves to the relay answer.
     async function edit(req) {
+      if (!writeSheet && LOCAL_ACTIONS.includes(req && req.action)) {
+        const tab = String(req.tab || ''), all = localEdits(), e = Object.assign({}, req);
+        if (!tab) return { ok: false, error: 'No tab' };
+        delete e.key; delete e.tab;
+        all[tab] = (all[tab] || []).concat([e]).slice(-3000);
+        return saveLocalEdits(all) ? { ok: true, local: true } : { ok: false, error: 'This browser refused to keep the change (storage full or private mode)' };
+      }
       const url = String(state.settings.LIVE_RELAY_URL || '').trim();
       if (!/^https:\/\//.test(url)) return { ok: false, error: 'No LIVE_RELAY_URL in RULES: edits need the relay' };
       try {
@@ -474,7 +543,10 @@
     }
 
     return {
-      refresh, setting, airlineForFlight, write, edit, unit,
+      refresh, setting, airlineForFlight, write, edit, unit, writeSheet,
+      // Edits kept on this device (SHEET_WRITE off): how many, and forget them all.
+      localEditCount: localCount,
+      clearLocalEdits: () => { saveLocalEdits({}); },
       icaoPrefixes: () => icaoMap(state.airlines),
       sheetUrl: () => (cfg.SHEET_ID ? 'https://docs.google.com/spreadsheets/d/' + cfg.SHEET_ID + '/edit' : ''),
       get: () => state,
@@ -482,5 +554,5 @@
     };
   }
 
-  return { AIRLINE_RULES, create, unitSettings, parseCSV, parseDays, parseTable, parseAirlines, parseSettings, parseBoxTime, parseAirports, parseDevices, readUnitRows, buildUnit, stats, ALL_WEEK };
+  return { AIRLINE_RULES, create, unitSettings, parseCSV, parseDays, parseTable, parseAirlines, parseSettings, parseBoxTime, parseAirports, parseDevices, readUnitRows, buildUnit, stats, ALL_WEEK, applyEdits };
 });

@@ -1,7 +1,8 @@
 /*
  * Ops On Time Settings: editing the Sheet from the app (business rules, flights, airlines, devices, Excel import)
  * and the per-screen Device profile (?device=TOKEN).
- * Every edit goes through the relay (AngaData.edit, password = EDIT_KEY script property), then the Sheet is read again.
+ * Every edit goes through AngaData.edit, then the data is read again: kept in this browser while SHEET_WRITE is off
+ * (demo), else written to the Sheet by the relay (password = EDIT_KEY script property).
  * Loaded before the main script of index.html: uses its globals (flights, esc, showToast, alertSettings...) at call time only.
  */
 
@@ -15,7 +16,7 @@ async function sheetEdit(req,okMsg){
   try{
     const out=await AngaData.edit(Object.assign({key:editKey()},req));
     if(!out.ok){showToast('Not saved: '+(out.error||'error'));if(/password|EDIT_KEY/i.test(out.error||'')){settingsTab='system';setSettingsTab('system');}return false;}
-    showToast(okMsg||'Saved in the Sheet');
+    showToast(out.local?(okMsg||'Saved')+' · on this screen only':(okMsg||'Saved in the Sheet'));
     await fetchGSheet();
     renderConfig();renderUnitPanels();
     return true;
@@ -481,3 +482,14 @@ async function saveFlightVisibility(){
   for(const [f,on] of unsure){if(!ok)break;ok=await sheetEdit({tab:st.unit,action:'saveRow',match:flightMatch(f),values:{ACTIVE:value(f,on)}},label);}
   if(ok){flightShowPending={};renderUnitPanels();}
 }
+
+/* ---------- edits kept on this screen (SHEET_WRITE off) ---------- */
+function renderEditMode(){
+  const el=document.getElementById('cfg-edit-mode');if(!el)return;
+  const local=!AngaData.writeSheet,n=local?AngaData.localEditCount():0;
+  document.querySelectorAll('.sheet-write-only').forEach(x=>x.style.display=local?'none':'');
+  el.innerHTML=local?`<p class="sys-help">Changes made in Settings are kept in this browser only: they apply to this screen and are not written to the Sheet. ${n?n+' change'+(n>1?'s':'')+' kept on this screen.':'No change kept on this screen.'}</p>
+    ${n?'<div class="biz-head"><button class="cfg-link" onclick="clearLocalEdits(this)">Undo all changes made on this screen</button></div>':''}`
+    :'<p class="sys-help">Changes made in Settings are written to the Sheet through the relay. They need the edit password set in the relay.</p>';
+}
+async function clearLocalEdits(btn){if(!armed(btn))return;AngaData.clearLocalEdits();showToast('Changes made on this screen undone');await fetchGSheet();renderConfig();renderUnitPanels();}
