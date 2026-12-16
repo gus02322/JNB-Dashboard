@@ -1002,6 +1002,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 .tl-now-sep { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--now-line); letter-spacing: 1px; }
 .tl-now-sep::after { content: ''; flex: 1; height: 2px; background: var(--now-line); box-shadow: 0 0 8px var(--now-line); }
 .ff-locked input { opacity: 0.75; cursor: not-allowed; background: transparent !important; border-style: dashed !important; }
+.dev-pills > .dev-lbl { align-self: center; min-width: 64px; margin-right: 4px; }
 </style>
 </head>
 <body>
@@ -1045,7 +1046,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
       <div class="ndrop-sep"></div>
       <div class="ndrop-item" id="drop-live-log" style="display:none" onclick="openLiveLog();closeHamburger()"><span class="ndrop-dot" style="background:#4dffb4"></span>Live log</div>
       <div class="ndrop-item" onclick="togglePanel();closeHamburger()"><span class="ndrop-dot" style="background:var(--accent)"></span>Side panel</div>
-      <div class="ndrop-item" onclick="setAlertOn(!alertSettings.on);closeHamburger()"><span class="ndrop-dot" style="background:#ff6b6b"></span><span id="drop-alerts-lbl">Alerts: on</span></div>
+      <div class="ndrop-item" onclick="setAlertOn(!alertSettings.on);closeHamburger()"><span class="ndrop-dot" style="background:#ff6b6b"></span><span id="drop-alerts-lbl">Alerts: off</span></div>
       <div class="ndrop-item" id="drop-demo" style="display:none;" onclick="toggleDemo();closeHamburger()"><span class="ndrop-dot" style="background:#ffcc00"></span><span id="drop-demo-lbl">Demo</span></div>
     </div>
   </div>
@@ -1069,7 +1070,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div id="panel-toggle" onclick="togglePanel()"><span id="panel-toggle-icon">◀</span></div>
     <div class="psec">
       <div class="ptitle ptitle-row"><span>🔔 Alerts</span><button type="button" id="panel-close" onclick="togglePanel()" title="Close the side panel" aria-label="Close the side panel">✕</button></div>
-      <div class="trow"><label>Enable</label><label class="tog"><input type="checkbox" id="alert-on" checked><span class="tog-sl"></span></label></div>
+      <div class="trow"><label>Enable</label><label class="tog"><input type="checkbox" id="alert-on"><span class="tog-sl"></span></label></div>
       <div class="zrow" style="margin-top:6px;"><label>Warn</label><input type="number" id="alert-min" class="alert-min-num" min="1" max="240" step="1" value="15" inputmode="numeric"><span class="alert-min-unit">min</span></div>
       <div style="font-size:9px;color:var(--text-dim);margin-top:4px;"><span id="alert-goals-lbl">Sealing, Truck Dep</span> · <span id="alert-min-lbl">15</span> min before</div>
       <button class="btn-io btn-import" style="margin-top:8px;font-size:9px;" onclick="testAlert()">⚡ Test Alert</button>
@@ -1195,7 +1196,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     </div>
     <div class="dr-section">
       <div class="dr-section-title">🔔 Alerts (Seal &amp; Truck)</div>
-      <div class="dr-tog-row"><label>Enable alerts</label><label class="tog"><input type="checkbox" id="dr-alert-on" checked onchange="setAlertOn(this.checked)"><span class="tog-sl"></span></label></div>
+      <div class="dr-tog-row"><label>Enable alerts</label><label class="tog"><input type="checkbox" id="dr-alert-on" onchange="setAlertOn(this.checked)"><span class="tog-sl"></span></label></div>
       <div class="dr-row"><label>Warn before</label><input type="number" id="dr-alert-min" class="alert-min-num" min="1" max="240" step="1" value="15" inputmode="numeric" onchange="setAlertMin(this.value)"><span class="alert-min-unit">min</span></div>
       <button class="dr-btn dr-btn-test" style="margin-top:4px;" onclick="testAlert()">⚡ Test Alert</button>
     </div>
@@ -1901,15 +1902,16 @@ function renderConfig(){
 }
 
 /* ALERTS: Sealing & Truck ONLY */
-let alertSettings={on:true,min:15,goals:{eta:false,seal:true,truck:true,etd:false},offAirlines:[]},alertedKeys=new Set(),_alertDismissTimer=null;
+// Sound and pop-up alerts are OFF by default (Charles, 15/12/2026): switched on by hand on each screen.
+let alertSettings={on:false,min:15,goals:{eta:false,seal:true,truck:true,etd:false},offAirlines:[]},alertedKeys=new Set(),_alertDismissTimer=null;
 
 function loadAlertSettings(){
-  const s=localStorage.getItem('cop_alerts');if(s)alertSettings={...alertSettings,...JSON.parse(s)};
+  const s=localStorage.getItem('cop_alerts');if(s){const o=JSON.parse(s);if(!o.v2)o.on=false;alertSettings={...alertSettings,...o};} // older saves: back to off once
   ['alert-on','dr-alert-on','cfg-alert-on'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=alertSettings.on;});{const dl=document.getElementById('drop-alerts-lbl');if(dl)dl.textContent='Alerts: '+(alertSettings.on?'on':'off');}
   ['alert-min','dr-alert-min','cfg-alert-min'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=alertSettings.min;});
   updateAlertMinLabel();renderAlertChoices();
 }
-function saveAlertSettings(){localStorage.setItem('cop_alerts',JSON.stringify(alertSettings));renderAlertChoices();}
+function saveAlertSettings(){alertSettings.v2=true;localStorage.setItem('cop_alerts',JSON.stringify(alertSettings));renderAlertChoices();}
 // Settings > Alerts: which goals and which airlines raise an alert (saved on this device).
 const ALERT_GOALS=[['eta','ETA','#4dffb4'],['seal','Sealing','#ffaa44'],['truck','Truck Dep','#ff6b6b'],['etd','ETD','#66aaff']];
 function alertWanted(ev){

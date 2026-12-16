@@ -245,7 +245,7 @@ function renderDevices(){
   el.innerHTML=`<div class="dev-wrap">
     <div class="dev-list">
       <button class="btn-primary dev-new" onclick="newDevice()">+ New device</button>
-      ${list.map(x=>`<div class="dev-item${x.id===devSel?' sel':''}" onclick="devSel='${esc(x.id)}';devSearch='';renderDevices()"><div class="dev-name">${esc(x.name||x.id)}${me&&me.id===x.id?' <span class="dev-here">this screen</span>':''}</div><div class="dev-sub">${esc(x.id)} · ${x.pages.length?x.pages.length+' pages':'all pages'} · ${x.airlines.length?x.airlines.length+' airlines':'all airlines'}</div></div>`).join('')||'<div class="dev-empty">No device yet. A device is one screen of the unit: a kitchen TV, the office computer...</div>'}
+      ${list.map(x=>`<div class="dev-item${x.id===devSel?' sel':''}" onclick="devSel='${esc(x.id)}';devSearch='';renderDevices()"><div class="dev-name">${esc(x.name||x.id)}${me&&me.id===x.id?' <span class="dev-here">this screen</span>':''}</div><div class="dev-sub">${esc(x.id)} · ${x.pages.length?x.pages.length+' pages':'all pages'} · ${x.airlines.length?x.airlines.length+' airlines':'all airlines'}${x.haul?' · '+(x.haul==='long'?'long haul':'short haul'):''}${x.profile?' · '+(x.profile==='DAYSTOP'?'day stop':'strip & load'):''}</div></div>`).join('')||'<div class="dev-empty">No device yet. A device is one screen of the unit: a kitchen TV, the office computer...</div>'}
       ${me?`<button class="cfg-link" style="margin-top:10px" onclick="forgetDevice()">This screen: forget its device</button>`:''}
     </div>
     <div class="dev-detail">${d?deviceDetail(d,devSel==='new'):'<div class="dev-empty">Create a device to choose its pages, airlines and alerts.</div>'}</div>
@@ -270,10 +270,23 @@ function deviceDetail(d,isNew){
       <label><span class="dev-lbl">ID</span><input id="dv-id" value="${esc(d.id)}" placeholder="TV1"${isNew?'':' readonly'} onchange="devField('id',this.value)"></label>
     </div>
     <div class="dev-sec"><div class="dev-h">Pages shown <span class="dev-hint">none selected = all pages</span></div><div class="dev-pills">${pages}</div></div>
+    <div class="dev-sec"><div class="dev-h">Flights shown <span class="dev-hint">filters of this screen</span></div>
+      <div class="dev-pills"><span class="dev-lbl">Haul</span>${DEVICE_HAUL.map(([v,l])=>`<button class="dev-pill${(d.haul||'all')===v?' on':''}" onclick="devFilter('haul','${v}')">${esc(l)}</button>`).join('')}</div>
+      <div class="dev-pills" style="margin-top:6px"><span class="dev-lbl">Ground</span>${DEVICE_PROFILE.map(([v,l])=>`<button class="dev-pill${(d.profile||'all')===v?' on':''}" onclick="devFilter('profile','${v}')">${esc(l)}</button>`).join('')}</div></div>
     <div class="dev-sec"><div class="dev-h">Airlines shown</div>${alList}</div>
     ${alerts}
     <div class="ff-actions">${isNew?`<button class="btn-primary" onclick="createDevice()">Create the device</button><button class="cfg-link" onclick="devSel=null;devDraft=null;renderDevices()">Cancel</button>`
       :`<button class="cfg-link" onclick="useDeviceHere('${esc(d.id)}')">Use on this screen</button><button class="cfg-link" onclick="duplicateDevice()">Duplicate</button><button class="cfg-link" onclick="testAlert()">Test alert</button><button class="cfg-link dev-del" onclick="deleteDevice(this)">Delete</button>`}</div>`;
+}
+// Flight filters of a device: short or long haul (flight time, LONG_HAUL_MIN; unknown = short haul), day stop or strip & load.
+const DEVICE_HAUL=[['all','All'],['short','Short haul'],['long','Long haul']];
+const DEVICE_PROFILE=[['all','All'],['TURN','Strip & load'],['DAYSTOP','Day stop']];
+function devFilter(k,v){const d=devCurrent();if(!d)return;d[k]=v==='all'?'':v;devSave(d);}
+function deviceKeeps(d,f){
+  if(f.demo)return true;
+  if(d.haul&&(haulOf(f)||'short')!==d.haul)return false;
+  if(d.profile&&!(f.plan&&f.plan.profile===d.profile))return false;
+  return true;
 }
 function devCurrent(){return devSel==='new'?devDraft:loadDevices().find(x=>x.id===devSel);}
 function devSave(d,msg){if(devSel==='new'){devDraft=d;renderDevices();return;}const list=loadDevices().map(x=>x.id===d.id?d:x);storeDevices(list);if(msg)showToast(msg);if(currentDevice()&&currentDevice().id===d.id){applyDevice.done=true;fetchGSheet();}renderDevices();}
@@ -317,6 +330,7 @@ function applyDevice(){
   const badge=document.getElementById('device-badge');if(badge){badge.textContent=d?d.name||d.id:'';badge.style.display=d?'':'none';}
   if(!d)return;
   if(d.airlines.length){const want=new Set(d.airlines.map(a=>a.toLowerCase()));flights=flights.filter(f=>f.demo||want.has(String(f.airline).toLowerCase()));}
+  if(d.haul||d.profile)flights=flights.filter(f=>deviceKeeps(d,f));
   if(d.min)alertSettings.min=Math.min(240,Math.max(1,d.min));
   if(d.pages.length&&!applyDevice.done){
     applyDevice.done=true;
