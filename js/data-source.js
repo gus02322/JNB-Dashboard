@@ -216,7 +216,10 @@
         aircraft: auto('AIRCRAFT'), durationMin: o.DURATION_MIN || '', haulMin: haulMinutes(o.DURATION_MIN, auto('DEST'), o.ORIGIN_ICAO || auto('ORIGIN')), airlineIata: al ? al.iata : '', airlineIcao: al ? al.icao : '', defaultProfile: al ? al.defaultProfile : '',
       };
       // Airline timing rules (Airlines tab) over the unit rules.
-      const rowRules = al && Object.keys(al.rules || {}).length ? R.readRules(k => (al.rules[k] !== undefined ? al.rules[k] : ctx.settings[k])) : rules;
+      // Rules of this flight (same columns on its row, set in Settings > Rules per flight) over the airline's.
+      const own = Object.fromEntries(AIRLINE_RULES.filter(k => String(o[k] || '').trim() !== '').map(k => [k, String(o[k]).trim()]));
+      const hasAl = al && Object.keys(al.rules || {}).length, hasOwn = Object.keys(own).length;
+      const rowRules = hasAl || hasOwn ? R.readRules(k => (own[k] !== undefined ? own[k] : al && al.rules && al.rules[k] !== undefined ? al.rules[k] : ctx.settings[k])) : rules;
       const plan = R.computeRow(row, rowRules);
       if (o.ETA && !time(o.ETA) && auto('STA')) flag('info', o, 'Using AUTO_STA ' + auto('STA'));
       if (nightStop) flag('info', o, 'Arrives the day before (D-1 ' + nightStop.time + '): night stop');
@@ -245,10 +248,10 @@
         status, notes: o.NOTES || '', cancelled, aircraft: row.aircraft, adb,
         src: { eta: time(o.ETA) ? 'manual' : eta ? 'auto' : '', etd: time(o.ETD) ? 'manual' : etd ? 'auto' : '', sealing: plan.sealSource, truck: plan.truckSource,
           days: o.DAYS ? 'manual' : auto('DAYS') ? 'auto' : '', flightIn: o.FLIGHT_IN ? 'manual' : auto('FLIGHT_IN') ? 'auto' : '' },
-        plan, input: row, raw: o, rulesFrom: rowRules === rules ? 'unit' : 'airline', rowRules,
-        // TSU end rule of the airline (Airlines tab TSU_END, else RULES TSU_END) and deadhead galley positions.
-        tsuRuleText: (al && al.tsuEnd) || ctx.settings.TSU_END || '',
-        tsuRuleFrom: al && al.tsuEnd ? 'airline' : ctx.settings.TSU_END ? 'RULES' : '',
+        plan, input: row, raw: o, rulesFrom: hasOwn ? 'flight' : rowRules === rules ? 'unit' : 'airline', rowRules, ownRules: own,
+        // TSU end rule of the flight (its TSU_END column), else the airline's (Airlines tab), else RULES TSU_END; deadhead galley positions.
+        tsuRuleText: o.TSU_END || (al && al.tsuEnd) || ctx.settings.TSU_END || '',
+        tsuRuleFrom: o.TSU_END ? 'flight' : al && al.tsuEnd ? 'airline' : ctx.settings.TSU_END ? 'RULES' : '',
         deadhead: String(o.DEADHEAD || o.DEADHEAD_POSITIONS || '').split(/[,;|]+/).map(x => x.trim()).filter(Boolean),
       });
     });

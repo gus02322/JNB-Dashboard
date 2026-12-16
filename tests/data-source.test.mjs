@@ -298,3 +298,19 @@ test('with SHEET_WRITE off, edits stay on the device and nothing is posted', asy
   st = await ds.refresh();
   assert.ok(st.flights.some(f => f.flight === 'ZZ101'));
 });
+
+test('rules per flight (columns of its row) win over the airline and the unit rules', () => {
+  const al = DS.parseAirlines(DS.parseCSV('NAME,IATA,ICAO,SEAL_TO_TRUCK_MIN,TSU_END\nDemo Air One,ZZ,ZZZ,40,14:00'));
+  const raw = [
+    { _row: 2, FLIGHT: 'ZZ101', AIRLINE: 'Demo Air One', ETA: '06:00', ETD: '07:30', DAYS: 'daily' },
+    { _row: 3, FLIGHT: 'ZZ102', AIRLINE: 'Demo Air One', ETA: '06:00', ETD: '07:30', DAYS: 'daily', SEAL_TO_TRUCK_MIN: '55', TSU_END: '120' },
+  ];
+  const b = DS.buildUnit(raw, { unit: 'DEMO', airlines: al, settings: {}, boxTime: [] });
+  const by = f => b.rows.find(r => r.flight === f);
+  assert.equal(by('ZZ101').plan.sealGap, 40);
+  assert.equal(by('ZZ101').rulesFrom, 'airline');
+  assert.equal(by('ZZ102').plan.sealGap, 55);
+  assert.equal(by('ZZ102').rulesFrom, 'flight');
+  assert.equal(by('ZZ102').tsuRuleText, '120');
+  assert.equal(by('ZZ102').tsuRuleFrom, 'flight');
+});

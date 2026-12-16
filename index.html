@@ -1143,6 +1143,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div id="cfg-flights"></div></div>
   <div class="csec wide" data-stab="rules"><h2>Business rules</h2><div id="cfg-brules"></div></div>
   <div class="csec wide" data-stab="rules"><h2>Rules per airline</h2><p class="sys-help">Pre-filled times of each airline's flights, short haul and long haul (by flight time). An empty box uses the general rule above (shown in grey). The Box Time is always before the sealing.</p><div id="cfg-al-rules"></div></div>
+  <div class="csec wide" data-stab="rules"><h2>Rules per flight</h2><p class="sys-help">Times for one flight only, over its airline's rules. An empty box uses the airline's rule, else the general rule (shown in grey).</p><div id="cfg-fl-rules"></div></div>
   <div class="csec wide" data-stab="admin"><h2>Airlines</h2><div id="cfg-airlines"></div></div>
   <div class="csec wide" data-stab="system"><h2>Editing from the app</h2><div id="cfg-edit-mode"></div><div class="biz-head sheet-write-only"><span class="biz-note">Edit password = EDIT_KEY of the relay (Apps Script, Script properties). Kept for this browser session only.</span></div>
     <div class="biz-head sheet-write-only"><input id="cfg-edit-key" type="password" autocomplete="off" placeholder="Edit password"><button class="cfg-link" onclick="setEditKey(document.getElementById('cfg-edit-key').value);showToast('Edit password set')">Set</button></div></div>
@@ -1884,7 +1885,7 @@ function setSettingsTab(t){
   renderConfig();renderUnitPanels();
 }
 function renderConfig(){
-  renderAlertChoices();renderAirlinesAdmin();renderBusinessRules();renderAirlineRules();renderDevices();if(typeof renderEditMode==="function")renderEditMode();
+  renderAlertChoices();renderAirlinesAdmin();renderBusinessRules();renderAirlineRules();if(typeof renderFlightRules==='function')renderFlightRules();renderDevices();if(typeof renderEditMode==="function")renderEditMode();
   const zm=document.getElementById('cfg-zm');if(zm)zm.value=ds.zoom;
   const zmv=document.getElementById('cfg-zm-v');if(zmv)zmv.textContent=ds.zoom+'x';
   const ht=document.getElementById('cfg-ht');if(ht)ht.value=ds.blockH;

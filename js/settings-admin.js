@@ -217,6 +217,45 @@ function saveAirlineRules(i){
   sheetEdit({tab:'Airlines',action:'saveRow',match:{NAME:a.name},values},a.name+': rules saved');
 }
 
+/* ---------- rules per flight: same columns on the flight's row (empty = airline rule, then general rule) ---------- */
+let flRulesQuery='',flRulesExtra=[];
+function flightRuleValue(f,k){return String((f.raw||{})[k]||'').trim();}
+function flightHasRules(f){return AL_RULES.some(([k])=>flightRuleValue(f,k)!=='');}
+function flightRuleRows(){
+  const all=AngaData.get().flightRows||[],q=flightSearchKey(flRulesQuery);
+  const found=q?all.filter(f=>[f.flight,f.flightIn,(f.raw||{}).FLIGHT].some(x=>flightSearchKey(x).includes(q))).slice(0,20):[];
+  const keep=all.filter(f=>flightHasRules(f)||flRulesExtra.includes(f.id));
+  return [...new Map(keep.concat(found).map(f=>[f.id,f])).values()];
+}
+function airlineOrGeneral(f,k){
+  const a=(AngaData.get().airlines||[]).find(x=>x.name===f.airline);
+  const av=a?airlineRuleValue(a,k):'';if(av!=='')return av;
+  const v=AngaData.setting(k,'');return v!==''?v:bizDef(k)[0]||'';
+}
+function renderFlightRules(){
+  const el=document.getElementById('cfg-fl-rules');if(!el)return;
+  const rows=flightRuleRows(),had=document.activeElement&&document.activeElement.id==='flr-q';
+  el.innerHTML=`<div class="biz-head"><input id="flr-q" type="search" placeholder="Find a flight to give it its own rules (e.g. AC101)" value="${esc(flRulesQuery)}" oninput="flRulesQuery=this.value;renderFlightRules()" autocomplete="off" style="min-width:300px"><span class="biz-note">${(AngaData.get().flightRows||[]).filter(flightHasRules).length} flights with their own rules</span></div>
+    <div class="cfg-table-wrap" style="max-height:none"><table class="cfg-table al-rules"><tr><th>Flight</th><th>Airline</th>${AL_RULES.map(r=>`<th class="wrap">${esc(r[1])}</th>`).join('')}<th></th></tr>
+    ${rows.map(f=>`<tr><td><b>${esc(f.flight)}</b></td><td class="wrap">${esc(f.airline)}</td>${AL_RULES.map(([k])=>`<td><input class="biz-in" id="flr-${esc(f.id)}-${k}" value="${esc(flightRuleValue(f,k))}" placeholder="${esc(airlineOrGeneral(f,k)||'-')}"></td>`).join('')}<td><button class="cfg-link" onclick="saveFlightRules('${esc(f.id)}')">Save</button></td></tr>`).join('')||`<tr><td colspan="${AL_RULES.length+3}">No flight with its own rules. Find a flight above to add some.</td></tr>`}</table></div>`;
+  if(had){const q=document.getElementById('flr-q');q.focus();q.setSelectionRange(q.value.length,q.value.length);}
+}
+function saveFlightRules(id){
+  const f=flightRowById(id);if(!f)return;
+  const values={};
+  for(const [k,lbl,kind] of AL_RULES){
+    const v=fval('flr-'+id+'-'+k);
+    if(v!==''){
+      if(kind==='tsu'&&!AngaRules.parseTsuRule(v)){showToast(lbl+': HH:MM or minutes before the Box Time');return;}
+      if(kind!=='tsu'&&!/^-?\d{1,4}$/.test(v)){showToast(lbl+': whole minutes');return;}
+    }
+    if(v!==flightRuleValue(f,k))values[k]=v;
+  }
+  if(!Object.keys(values).length){showToast('Nothing changed');return;}
+  if(!flRulesExtra.includes(id))flRulesExtra.push(id);
+  sheetEdit({tab:AngaData.get().unit,action:'saveRow',match:flightMatch(f),values},f.flight+': rules saved');
+}
+
 /* ---------- devices (demo: kept in this browser; a login per device will come later) ---------- */
 const DEVICE_PAGES=[['timeline','Ops'],['airline','Airlines'],['production','Production'],['tsu','TSU'],['deadhead','Deadhead'],['week','Week']];
 const DEVICES_KEY='oot_devices',DEVICE_KEY='oot_device';
