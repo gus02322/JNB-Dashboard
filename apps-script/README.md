@@ -67,7 +67,7 @@ Réglages dans RULES (lisibles par tous, sans secret) :
 ## Limites et quotas (compte Google gratuit)
 
 - Environ 20 000 appels externes par jour côté Google.
-- **adsb.lol : environ 500 appels par jour et par adresse** (en-têtes `x-ratelimit-*`, remise à zéro à 00:00 UTC). Au-delà, tout répond 429. Le relais fait donc d'abord **une seule recherche autour de l'aéroport** (250 nm, en cache 55 s, partagée par les écrans et le déclencheur) ; les recherches vol par vol sont limitées à 5 par réponse et s'arrêtent quand il reste moins de 200 appels. Après un 429, plus aucun appel jusqu'à la remise à zéro. Ordre de grandeur : 96 appels par jour pour le déclencheur + environ 72 par écran ouvert.
+- **adsb.lol : environ 500 appels par jour et par adresse** (en-têtes `x-ratelimit-*`, remise à zéro à 00:00 UTC). Au-delà, tout répond 429. Le relais fait donc d'abord **une seule recherche autour de l'aéroport** (250 nm, en cache 55 s, partagée par les écrans et le déclencheur) ; les recherches vol par vol sont limitées à 5 par réponse et s'arrêtent quand il reste moins de 200 appels. Après un 429, pause de 5 min (les adresses de Google ont chacune leur quota). Ordre de grandeur : 96 appels par jour pour le déclencheur + environ 72 par écran ouvert.
 
 ## Relais Cloudflare (si Google reste bloqué)
 
