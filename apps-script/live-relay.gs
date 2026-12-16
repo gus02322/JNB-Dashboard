@@ -53,9 +53,10 @@ var POINT_RADIUS_NM = 250;          // one point query around the airport sees e
 // The tracking API allows about 500 calls a day per address (x-ratelimit headers, reset at 00:00 UTC).
 // The point query (1 call, every aircraft near the airport) always comes first. Lookups one by one
 // (callsign, hex, route) are only made while the remaining quota stays above ADSB_RESERVE, and at most
-// ADSB_MAX_LOOKUPS per answer. A 429 stops every call until the quota resets.
+// ADSB_MAX_LOOKUPS per answer. A 429 pauses every call ADSB_COOLDOWN_SEC.
 var ADSB_RESERVE = 200;
 var ADSB_MAX_LOOKUPS = 5;
+var ADSB_COOLDOWN_SEC = 300;
 var ROUTE_CACHE_SEC = 3600;
 var MAX_CS = 40;
 var MAX_UPSTREAM_PER_MIN = 150;     // protects the free UrlFetch quota against abuse of the public URL
@@ -299,9 +300,10 @@ function adsbNote(cache, res) {
   try { h = res.getHeaders() || {}; } catch (e) { h = {}; }
   var get = function (k) { var v = h[k] !== undefined ? h[k] : h[k.toLowerCase()]; if (v === undefined) Object.keys(h).forEach(function (x) { if (x.toLowerCase() === k) v = h[x]; }); return v; };
   var rem = parseInt(String(get('x-ratelimit-remaining') || '').split(',')[0], 10);
-  var reset = parseInt(String(get('x-ratelimit-reset') || '').split(',')[0], 10);
   if (isFinite(rem)) cache.put('adsb:rem', String(rem), 21600);
-  if (code === 429) cache.put('adsb:cool', String(Date.now()), Math.max(300, Math.min(isFinite(reset) ? reset : 3600, 21600)));
+  // Google sends the calls from many addresses, each with its own quota: a 429 on one of them pauses
+  // every call ADSB_COOLDOWN_SEC only, then the next call may leave from an address that still has quota.
+  if (code === 429) cache.put('adsb:cool', String(Date.now()), ADSB_COOLDOWN_SEC);
 }
 function adsbCooling(cache) { return !!cache.get('adsb:cool'); }
 // How many of n one-by-one lookups the daily quota allows now.

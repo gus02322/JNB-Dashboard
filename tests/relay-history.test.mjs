@@ -600,17 +600,20 @@ test('tracking quota: low remaining quota stops the lookups, the point query goe
   assert.equal(e.pointCalls.length, 2);
 });
 
-test('tracking quota: after a 429 nothing is called until the reset, the screens get the 429', () => {
+test('tracking quota: after a 429 nothing is called for 5 min, the screens get the 429', () => {
   const e = makeEnv({ refuse: true });
   e.at('2026-10-06T08:00:00Z');
   const a = JSON.parse(e.ctx.doGet({ parameter: { cs: 'QQ1', lat: '0', lon: '0', r: '250' } }));
   assert.ok(a.errors.some(x => x.status === 429));
   const calls = e.pointCalls.length + e.lookups.length;
-  e.at('2026-10-06T08:20:00Z');
+  e.at('2026-10-06T08:04:00Z');
   const b = JSON.parse(e.ctx.doGet({ parameter: { cs: 'QQ1', lat: '0', lon: '0', r: '250' } }));
   assert.ok(b.errors.some(x => x.status === 429));
   e.ctx.recordHistory();
   assert.equal(e.pointCalls.length + e.lookups.length, calls);
+  e.at('2026-10-06T08:06:00Z'); // pause over: the next call may leave from an address that still has quota
+  e.ctx.doGet({ parameter: { cs: 'QQ1', lat: '0', lon: '0', r: '250' } });
+  assert.ok(e.pointCalls.length + e.lookups.length > calls);
 });
 
 test('the trigger uses one point query, never one call per callsign', () => {
