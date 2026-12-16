@@ -153,7 +153,8 @@
       }
       status = { state: 'fallback', at: status.at, error: String(e.message || e) };
       notify();
-      return schedule(Math.min(p.refreshSec * 2 ** failures, Math.max(900, p.refreshSec * 4))); // exponential backoff
+      // Retried at the normal pace: the relay protects the tracking API itself (shared cache, pause after a 429).
+      return schedule(p.refreshSec);
     }
     failures = 0;
     lastPayload = Object.assign({}, payload, { routes: Object.assign({}, lastPayload && lastPayload.routes, payload.routes) });

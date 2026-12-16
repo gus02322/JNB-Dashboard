@@ -66,7 +66,18 @@ Réglages dans RULES (lisibles par tous, sans secret) :
 
 ## Limites et quotas (compte Google gratuit)
 
-- Environ 20 000 appels externes par jour : adsb.lol (dashboard et historique) reste autour de 1 000 à 1 500 appels par jour.
+- Environ 20 000 appels externes par jour côté Google.
+- **adsb.lol : environ 500 appels par jour et par adresse** (en-têtes `x-ratelimit-*`, remise à zéro à 00:00 UTC). Au-delà, tout répond 429. Le relais fait donc d'abord **une seule recherche autour de l'aéroport** (250 nm, en cache 55 s, partagée par les écrans et le déclencheur) ; les recherches vol par vol sont limitées à 5 par réponse et s'arrêtent quand il reste moins de 200 appels. Après un 429, pause de 5 min (les adresses de Google ont chacune leur quota). **Plafond strict compté par le relais : 450 appels par jour UTC au maximum**, dont 300 au plus pour les recherches vol par vol (compteur `ADSB_USED` dans les propriétés du script). Ordre de grandeur : 96 appels par jour pour le déclencheur + environ 72 par écran ouvert.
+
+## Relais Cloudflare (si Google reste bloqué)
+
+Les adresses de Google sont partagées par tous les scripts Apps Script : leur quota adsb.lol peut être épuisé par d'autres. Le petit relais `cloudflare/tracking-relay.js` donne nos propres adresses.
+
+1. Créer un compte gratuit sur cloudflare.com, puis Workers & Pages > Create > Worker « ops-on-time-tracking ».
+2. Edit code : coller `cloudflare/tracking-relay.js`, Deploy. Noter l'URL `https://ops-on-time-tracking.<compte>.workers.dev`.
+3. Settings > Variables : ajouter `RELAY_KEY` (secret, un mot de passe au choix).
+4. Apps Script > Paramètres du projet > Propriétés du script : `ADSB_API_BASE` = l'URL du Worker, `ADSB_API_KEY` = le même mot de passe. Pas besoin de redéployer : le relais lit ces propriétés à chaque appel.
+5. Pour revenir en arrière : supprimer `ADSB_API_BASE`.
 - Durée totale des déclencheurs : 90 min par jour. `adbTick` tourne 288 fois par jour mais s'arrête en moins d'une seconde quand rien n'est prévu.
 
 ## Historique des arrivées (onglet History)
