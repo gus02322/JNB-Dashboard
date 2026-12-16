@@ -30,7 +30,7 @@ function makeEnv(opts = {}) {
   const ss = { getSheetByName: n => sheets[n] || null, insertSheet: n => sheet(n, []), getName: () => 'Demo book' };
   const cache = new Map(), props = { TRIGGER_MIN: '15', ...(opts.props || {}) };
   let api = {}, adb = () => ({ code: 204 });
-  const adbCalls = [];
+  const adbCalls = [], pointCalls = [], lookups = [];
   const ctx = {
     Date: FakeDate, Math, JSON, parseInt, parseFloat, isFinite, String, Array, Object, RegExp, Error,
     console,
@@ -52,9 +52,11 @@ function makeEnv(opts = {}) {
         d: String(parseInt(iso.slice(8, 10), 10)), 'HH:mm': iso.slice(11, 16), "yyyy-MM-dd'T'HH:mm": iso.slice(0, 16) }[f];
     } },
     UrlFetchApp: {
-      fetchAll: reqs => reqs.map(r => { const cs = r.url.split('/').pop(); return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ac: api[cs] || [] }) }; }),
+      fetchAll: reqs => { lookups.push(...reqs.map(r => r.url)); return reqs.map(r => { const cs = r.url.split('/').pop(); if (opts.refuse) return { getResponseCode: () => 429, getHeaders: () => ({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '3600' }), getContentText: () => '' }; return { getResponseCode: () => 200, getHeaders: () => ({ 'x-ratelimit-remaining': String(opts.remaining ?? 400) }), getContentText: () => JSON.stringify({ ac: api[cs] || [] }) }; }); },
       fetch: (url) => {
         if (url.includes('aerodatabox')) { adbCalls.push(url); const r = adb(url); return { getResponseCode: () => r.code, getContentText: () => JSON.stringify(r.body || {}) }; }
+        // Point query around the airport: every aircraft of the fictive sky, under its callsign.
+        if (url.includes('/v2/point/')) { pointCalls.push(url); if (opts.refuse) return { getResponseCode: () => 429, getHeaders: () => ({ 'x-ratelimit-remaining': '0' }), getContentText: () => '' }; return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ac: Object.entries(api).flatMap(([cs, acs]) => (acs || []).map(a => ({ ...a, flight: cs }))) }) }; }
         return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ac: [] }) };
       },
     },
@@ -80,7 +82,7 @@ function makeEnv(opts = {}) {
   sheet('RULES_DEMO', [['KEY', 'VALUE', 'DESCRIPTION'], ['AIRPORT_ICAO', 'XXXX', '']]);
   sheet('RULES_NEWU', [['KEY', 'VALUE', 'DESCRIPTION'], ['AIRPORT_ICAO', 'YYYY', '']]);
   return {
-    ctx, sheets, writes, props, adbCalls,
+    ctx, sheets, writes, props, adbCalls, pointCalls, lookups,
     at(iso) { now = new RealDate(iso).getTime(); },
     api(v) { api = v; },
     adb(fn) { adb = fn; },
@@ -252,7 +254,7 @@ test('the public web app stops calling upstream above the per minute limit', () 
   const e = makeEnv();
   e.at('2026-10-06T08:00:00Z');
   let limited = false;
-  for (let i = 0; i < 10 && !limited; i++) {
+  for (let i = 0; i < 40 && !limited; i++) { // at most ADSB_MAX_LOOKUPS (5) lookups per answer
     const cs = Array.from({ length: 40 }, (_, j) => 'QQ' + (i * 40 + j)).join(',');
     const out = JSON.parse(e.ctx.doGet({ parameter: { cs } }));
     limited = out.errors.some(x => x.status === 429);
@@ -571,4 +573,58 @@ test('schedules: number - 1 / + 1 guessed as inbound only when it comes back fro
   const r = e.table('NEWU').find(x => x.FLIGHT === 'ZZ92');
   assert.deepEqual([r.AUTO_FLIGHT_IN, r.AUTO_STA, r.AUTO_ORIGIN, r.AUTO_STD], ['ZZ93', '06:40', 'XSCL', '23:50']);
   assert.ok(e.sheets.ScheduleCache.rows.some(x => x[2] === 'DEP' && x[3] === 'ZZ92' && x[12] === 'XSCL')); // destination kept in the cache
+});
+
+
+test('tracking quota: callsigns seen by the point query are never looked up one by one, at most 5 lookups', () => {
+  const e = makeEnv();
+  e.at('2026-10-06T08:00:00Z');
+  e.api({ ZZC1: [{ lat: 0.5, lon: 0, gs: 300, alt_baro: 9000, track: 180, seen_pos: 1 }] });
+  const cs = ['ZZC1'].concat(Array.from({ length: 12 }, (_, j) => 'QQ' + j)).join(',');
+  const out = JSON.parse(e.ctx.doGet({ parameter: { cs, lat: '0', lon: '0', r: '250' } }));
+  assert.equal(e.pointCalls.length, 1);
+  assert.equal(out.cs.ZZC1.length, 1);
+  assert.ok(!e.lookups.some(u => u.endsWith('/ZZC1')));
+  assert.equal(e.lookups.length, 5);
+  assert.deepEqual(out.errors, []);
+});
+
+test('tracking quota: low remaining quota stops the lookups, the point query goes on', () => {
+  const e = makeEnv({ remaining: 210 });
+  e.at('2026-10-06T08:00:00Z');
+  e.ctx.doGet({ parameter: { cs: 'QQ1,QQ2,QQ3', lat: '0', lon: '0', r: '250' } }); // learns remaining 210 from the answers
+  e.at('2026-10-06T08:02:00Z');
+  const before = e.lookups.length;
+  e.ctx.doGet({ parameter: { cs: 'QQ4,QQ5,QQ6,QQ7,QQ8,QQ9,QQ10,QQ11,QQ12,QQ13,QQ14,QQ15', lat: '0', lon: '0', r: '250' } });
+  assert.ok(e.lookups.length - before <= 5);
+  assert.equal(e.pointCalls.length, 2);
+});
+
+test('tracking quota: after a 429 nothing is called until the reset, the screens get the 429', () => {
+  const e = makeEnv({ refuse: true });
+  e.at('2026-10-06T08:00:00Z');
+  const a = JSON.parse(e.ctx.doGet({ parameter: { cs: 'QQ1', lat: '0', lon: '0', r: '250' } }));
+  assert.ok(a.errors.some(x => x.status === 429));
+  const calls = e.pointCalls.length + e.lookups.length;
+  e.at('2026-10-06T08:20:00Z');
+  const b = JSON.parse(e.ctx.doGet({ parameter: { cs: 'QQ1', lat: '0', lon: '0', r: '250' } }));
+  assert.ok(b.errors.some(x => x.status === 429));
+  e.ctx.recordHistory();
+  assert.equal(e.pointCalls.length + e.lookups.length, calls);
+});
+
+test('the trigger uses one point query, never one call per callsign', () => {
+  const e = makeEnv();
+  e.at('2026-10-06T09:30:00Z'); e.api({ ZZC789: flying(1, 180) }); e.ctx.recordHistory();
+  assert.equal(e.lookups.length, 0);
+  assert.equal(e.pointCalls.length, 1);
+  assert.ok(e.history().some(r => r[1] === 'ZZ789' && r[3]));
+});
+
+test('ADSB_API_BASE script property sends the tracking calls to our own relay', () => {
+  const e = makeEnv({ props: { ADSB_API_BASE: 'https://relay.example.test/' } });
+  e.at('2026-10-06T08:00:00Z');
+  e.ctx.doGet({ parameter: { cs: 'QQ1', lat: '0', lon: '0', r: '250' } });
+  assert.ok(e.pointCalls[0].startsWith('https://relay.example.test/v2/point/'));
+  assert.ok(e.lookups[0].startsWith('https://relay.example.test/v2/callsign/'));
 });

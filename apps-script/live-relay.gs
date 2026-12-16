@@ -47,8 +47,15 @@
  *   TRIGGER_MIN       written by installTriggers.
  *   EDIT_KEY          password of the dashboard Settings edits (doPost). Not set: no edit is possible.
  */
-var API = 'https://api.adsb.lol';
+var API = 'https://api.adsb.lol';  // ADSB_API_BASE script property (e.g. our Cloudflare relay) overrides it
 var CACHE_SEC = 55;
+var POINT_RADIUS_NM = 250;          // one point query around the airport sees every aircraft within 250 nm
+// The tracking API allows about 500 calls a day per address (x-ratelimit headers, reset at 00:00 UTC).
+// The point query (1 call, every aircraft near the airport) always comes first. Lookups one by one
+// (callsign, hex, route) are only made while the remaining quota stays above ADSB_RESERVE, and at most
+// ADSB_MAX_LOOKUPS per answer. A 429 stops every call until the quota resets.
+var ADSB_RESERVE = 200;
+var ADSB_MAX_LOOKUPS = 5;
 var ROUTE_CACHE_SEC = 3600;
 var MAX_CS = 40;
 var MAX_UPSTREAM_PER_MIN = 150;     // protects the free UrlFetch quota against abuse of the public URL
@@ -81,25 +88,25 @@ function doGet(e) {
   var out = { now: Date.now(), cs: {}, point: null, routes: {}, errors: [] };
   var cache = CacheService.getScriptCache();
   try {
-    var fetched = fetchCallsigns(list(p.cs), cache, true);
-    out.cs = fetched.cs;
+    // 1. Every aircraft within the radius of the airport: one call, shared by every screen and the trigger.
+    var lat = num(p.lat, -90, 90), lon = num(p.lon, -180, 180), r = num(p.r, 1, 250);
+    if (lat !== null && lon !== null && r !== null) {
+      var pt = pointQuery(cache, lat, lon, r, true);
+      out.point = pt.ac;
+      if (pt.error) out.errors.push(pt.error);
+    }
+    // 2. Callsigns already in the point answer cost nothing; the others are looked up one by one only
+    //    while the daily quota allows it (the first ones are the most useful: the client sends them by priority).
+    var inPoint = {};
+    (out.point || []).forEach(function (a) { var c = cleanCs(a.flight); if (c) (inPoint[c] = inPoint[c] || []).push(a); });
+    var wanted = list(p.cs);
+    wanted.forEach(function (cs) { if (inPoint[cs]) out.cs[cs] = inPoint[cs]; });
+    var fetched = fetchCallsigns(wanted.filter(function (cs) { return !inPoint[cs]; }), cache, true);
+    Object.keys(fetched.cs).forEach(function (cs) { out.cs[cs] = fetched.cs[cs]; });
     out.errors = out.errors.concat(fetched.errors);
     var byHex = fetchHex(hexList(p.hex), cache);
     out.hex = byHex.hex;
     out.errors = out.errors.concat(byHex.errors);
-
-    var lat = num(p.lat, -90, 90), lon = num(p.lon, -180, 180), r = num(p.r, 1, 250);
-    if (lat !== null && lon !== null && r !== null) {
-      var pkey = 'pt:' + lat.toFixed(3) + ',' + lon.toFixed(3) + ',' + Math.round(r);
-      var phit = cache.get(pkey);
-      if (phit) out.point = JSON.parse(phit);
-      else if (!spend(cache, 1)) out.errors.push({ id: 'relay-quota', status: 429 });
-      else {
-        var res = UrlFetchApp.fetch(API + '/v2/point/' + lat + '/' + lon + '/' + Math.round(r), { muteHttpExceptions: true });
-        if (res.getResponseCode() !== 200) out.errors.push({ id: pkey, status: res.getResponseCode() });
-        else { out.point = slim(JSON.parse(res.getContentText()).ac || []); cache.put(pkey, JSON.stringify(out.point), CACHE_SEC); }
-      }
-    }
 
     var routeCs = list(p.route);
     var missing = routeCs.filter(function (cs) {
@@ -107,12 +114,12 @@ function doGet(e) {
       if (hit) { out.routes[cs] = JSON.parse(hit); return false; }
       return true;
     });
-    if (missing.length && spend(cache, 1)) {
+    if (missing.length && spend(cache, 1) && adsbAllow(cache, 1)) {
       var planes = missing.map(function (cs) {
         var ac = (out.cs[cs] || [])[0] || {};
         return { callsign: cs, lat: ac.lat || 0, lng: ac.lon || 0 };
       });
-      var rr = UrlFetchApp.fetch(API + '/api/0/routeset', {
+      var rr = adsbFetch(cache, { url: '/api/0/routeset',
         method: 'post', contentType: 'application/json', payload: JSON.stringify({ planes: planes }), muteHttpExceptions: true,
       });
       if (rr.getResponseCode() === 200) {
@@ -276,19 +283,81 @@ function spend(cache, n) {
   return true;
 }
 
+/* ---- tracking API: base URL, daily quota, cooldown after a 429 ---- */
+
+function adsbBase() {
+  var b = PropertiesService.getScriptProperties().getProperty('ADSB_API_BASE');
+  return String(b || API).trim().replace(/\/+$/, '');
+}
+function adsbHeaders() {
+  var k = PropertiesService.getScriptProperties().getProperty('ADSB_API_KEY');
+  return k ? { 'x-relay-key': k } : {};
+}
+// Remaining calls of the day as last reported by the API (x-ratelimit-remaining), and the 429 cooldown.
+function adsbNote(cache, res) {
+  var code = res.getResponseCode(), h = {};
+  try { h = res.getHeaders() || {}; } catch (e) { h = {}; }
+  var get = function (k) { var v = h[k] !== undefined ? h[k] : h[k.toLowerCase()]; if (v === undefined) Object.keys(h).forEach(function (x) { if (x.toLowerCase() === k) v = h[x]; }); return v; };
+  var rem = parseInt(String(get('x-ratelimit-remaining') || '').split(',')[0], 10);
+  var reset = parseInt(String(get('x-ratelimit-reset') || '').split(',')[0], 10);
+  if (isFinite(rem)) cache.put('adsb:rem', String(rem), 21600);
+  if (code === 429) cache.put('adsb:cool', String(Date.now()), Math.max(300, Math.min(isFinite(reset) ? reset : 3600, 21600)));
+}
+function adsbCooling(cache) { return !!cache.get('adsb:cool'); }
+// How many of n one-by-one lookups the daily quota allows now.
+function adsbBudget(cache, n) {
+  if (!n || adsbCooling(cache)) return 0;
+  var rem = parseInt(cache.get('adsb:rem') || '', 10);
+  if (isFinite(rem) && rem - n < ADSB_RESERVE) return Math.max(0, Math.min(n, rem - ADSB_RESERVE, ADSB_MAX_LOOKUPS));
+  return Math.min(n, ADSB_MAX_LOOKUPS);
+}
+function adsbAllow(cache, n) { return adsbBudget(cache, n) >= n; }
+function adsbFetch(cache, req) {
+  var url = adsbBase() + req.url, opt = {};
+  Object.keys(req).forEach(function (k) { if (k !== 'url') opt[k] = req[k]; });
+  opt.headers = adsbHeaders(); opt.muteHttpExceptions = true;
+  var res = UrlFetchApp.fetch(url, opt);
+  adsbNote(cache, res);
+  return res;
+}
+function adsbFetchAll(cache, reqs) {
+  var base = adsbBase(), headers = adsbHeaders();
+  var res = UrlFetchApp.fetchAll(reqs.map(function (r) { return { url: base + r.url, headers: headers, muteHttpExceptions: true }; }));
+  res.forEach(function (x) { adsbNote(cache, x); });
+  return res;
+}
+// Every aircraft within r nm of the airport, cached CACHE_SEC and shared by every caller. Not counted
+// against the per minute guard when called by the trigger (guarded false).
+function pointQuery(cache, lat, lon, r, guarded) {
+  var pkey = 'pt:' + lat.toFixed(3) + ',' + lon.toFixed(3) + ',' + Math.round(r);
+  var hit = cache.get(pkey);
+  if (hit) return { ac: JSON.parse(hit) };
+  if (adsbCooling(cache)) return { ac: null, error: { id: pkey, status: 429 } };
+  if (guarded && !spend(cache, 1)) return { ac: null, error: { id: 'relay-quota', status: 429 } };
+  var res = adsbFetch(cache, { url: '/v2/point/' + lat + '/' + lon + '/' + Math.round(r) });
+  if (res.getResponseCode() !== 200) return { ac: null, error: { id: pkey, status: res.getResponseCode() } };
+  var ac = slim(JSON.parse(res.getContentText()).ac || []);
+  cache.put(pkey, JSON.stringify(ac), CACHE_SEC);
+  return { ac: ac };
+}
+function cleanCs(s) { return String(s || '').trim().toUpperCase(); }
+
 function fetchCallsigns(callsigns, cache, guarded) {
   var out = { cs: {}, errors: [] }, requests = [], keys = [];
   callsigns.forEach(function (cs) {
     var hit = cache.get('cs:' + cs);
     if (hit) out.cs[cs] = JSON.parse(hit);
-    else { keys.push(cs); requests.push({ url: API + '/v2/callsign/' + cs, muteHttpExceptions: true }); }
+    else { keys.push(cs); requests.push({ url: '/v2/callsign/' + cs, muteHttpExceptions: true }); }
   });
+  // Daily quota: only the first lookups, and none when the quota runs low (not an error: simply not looked up).
+  var n = adsbBudget(cache, requests.length);
+  requests = requests.slice(0, n); keys = keys.slice(0, n);
   if (requests.length && guarded && !spend(cache, requests.length)) {
     out.errors.push({ id: 'relay-quota', status: 429 });
     return out;
   }
   if (requests.length) {
-    UrlFetchApp.fetchAll(requests).forEach(function (res, i) {
+    adsbFetchAll(cache, requests).forEach(function (res, i) {
       var code = res.getResponseCode();
       if (code !== 200) { out.errors.push({ id: keys[i], status: code }); return; }
       var ac = slim(JSON.parse(res.getContentText()).ac || []);
@@ -305,11 +374,13 @@ function fetchHex(hexes, cache) {
   hexes.forEach(function (h) {
     var hit = cache.get('hx:' + h);
     if (hit) out.hex[h] = JSON.parse(hit);
-    else { keys.push(h); requests.push({ url: API + '/v2/hex/' + h, muteHttpExceptions: true }); }
+    else { keys.push(h); requests.push({ url: '/v2/hex/' + h, muteHttpExceptions: true }); }
   });
+  var n = adsbBudget(cache, requests.length);
+  requests = requests.slice(0, n); keys = keys.slice(0, n);
   if (requests.length && !spend(cache, requests.length)) { out.errors.push({ id: 'relay-quota', status: 429 }); return out; }
   if (requests.length) {
-    UrlFetchApp.fetchAll(requests).forEach(function (res, i) {
+    adsbFetchAll(cache, requests).forEach(function (res, i) {
       var code = res.getResponseCode();
       if (code !== 200) { out.errors.push({ id: keys[i], status: code }); return; }
       var ac = slim(JSON.parse(res.getContentText()).ac || []);
@@ -440,7 +511,13 @@ function recordUnit(ss, unit, table, audit, deps) {
   });
   if (!cands.length && !depCands.length) return;
 
-  var fetched = fetchCallsigns(unique(cands.concat(depCands).map(function (c) { return c.cs; })), CacheService.getScriptCache(), false);
+  // One point query around the airport (shared with the screens) instead of one call per callsign:
+  // approaches, landings and take-offs all happen within POINT_RADIUS_NM.
+  var pt = pointQuery(CacheService.getScriptCache(), lat, lon, POINT_RADIUS_NM, false), fetched = { cs: {} };
+  if (!pt.ac) return;
+  var wantCs = {};
+  cands.concat(depCands).forEach(function (c) { wantCs[c.cs] = true; });
+  pt.ac.forEach(function (a) { var c = cleanCs(a.flight); if (wantCs[c]) (fetched.cs[c] = fetched.cs[c] || []).push(a); });
   if (deps) recordDepartures(depCands, fetched, deps, cfg, now, nowMin, tz, lat, lon);
   var radius = toNum(cfg.LANDED_RADIUS_NM, 5), margin = toNum(cfg.APPROACH_MARGIN_MIN, 5), minGs = toNum(cfg.MIN_GS_KT, 150);
   var outlier = toNum(cfg.HISTORY_OUTLIER_MAX_MIN, 360);
