@@ -631,3 +631,17 @@ test('ADSB_API_BASE script property sends the tracking calls to our own relay', 
   assert.ok(e.pointCalls[0].startsWith('https://relay.example.test/v2/point/'));
   assert.ok(e.lookups[0].startsWith('https://relay.example.test/v2/callsign/'));
 });
+
+test('hard daily cap: never more than 450 tracking calls per UTC day, lookups stop at 300', () => {
+  const e = makeEnv();
+  let t = new Date('2026-10-06T00:00:30Z').getTime();
+  for (let i = 0; i < 700; i++) { // a screen asking every 2 minutes all day long, with 12 callsigns each time
+    e.at(new Date(t).toISOString()); t += 120000;
+    e.ctx.doGet({ parameter: { cs: Array.from({ length: 12 }, (_, j) => 'QQ' + j).join(','), hex: 'abc123', route: 'QQ1', lat: '0', lon: '0', r: '250' } });
+    if (i % 7 === 0) e.ctx.recordHistory();
+  }
+  const day1 = [...e.pointCalls, ...e.lookups].length;
+  assert.ok(day1 <= 450, 'calls on the first day: ' + day1);
+  assert.ok(e.lookups.length <= 300);
+  assert.ok(e.pointCalls.length > 100, 'the point queries kept their share');
+});

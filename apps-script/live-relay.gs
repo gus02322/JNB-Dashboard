@@ -57,6 +57,10 @@ var POINT_RADIUS_NM = 250;          // one point query around the airport sees e
 var ADSB_RESERVE = 200;
 var ADSB_MAX_LOOKUPS = 5;
 var ADSB_COOLDOWN_SEC = 300;
+// Our own hard cap, counted by the relay itself whatever the API says: never more than ADSB_DAILY_MAX
+// calls per UTC day; one-by-one lookups stop at ADSB_LOOKUP_STOP so that the point queries keep the rest.
+var ADSB_DAILY_MAX = 450;
+var ADSB_LOOKUP_STOP = 300;
 var ROUTE_CACHE_SEC = 3600;
 var MAX_CS = 40;
 var MAX_UPSTREAM_PER_MIN = 150;     // protects the free UrlFetch quota against abuse of the public URL
@@ -307,8 +311,19 @@ function adsbNote(cache, res) {
 }
 function adsbCooling(cache) { return !!cache.get('adsb:cool'); }
 // How many of n one-by-one lookups the daily quota allows now.
+// Calls made today (UTC day, the API's quota day), kept in the script properties.
+function adsbUsed() {
+  var v = String(PropertiesService.getScriptProperties().getProperty('ADSB_USED') || ''), day = new Date().toISOString().slice(0, 10);
+  return v.slice(0, 10) === day ? parseInt(v.slice(11), 10) || 0 : 0;
+}
+function adsbCount(n) {
+  var day = new Date().toISOString().slice(0, 10);
+  PropertiesService.getScriptProperties().setProperty('ADSB_USED', day + '|' + (adsbUsed() + n));
+}
 function adsbBudget(cache, n) {
   if (!n || adsbCooling(cache)) return 0;
+  n = Math.min(n, Math.max(0, ADSB_LOOKUP_STOP - adsbUsed()));
+  if (!n) return 0;
   var rem = parseInt(cache.get('adsb:rem') || '', 10);
   if (isFinite(rem) && rem - n < ADSB_RESERVE) return Math.max(0, Math.min(n, rem - ADSB_RESERVE, ADSB_MAX_LOOKUPS));
   return Math.min(n, ADSB_MAX_LOOKUPS);
@@ -318,12 +333,14 @@ function adsbFetch(cache, req) {
   var url = adsbBase() + req.url, opt = {};
   Object.keys(req).forEach(function (k) { if (k !== 'url') opt[k] = req[k]; });
   opt.headers = adsbHeaders(); opt.muteHttpExceptions = true;
+  adsbCount(1);
   var res = UrlFetchApp.fetch(url, opt);
   adsbNote(cache, res);
   return res;
 }
 function adsbFetchAll(cache, reqs) {
   var base = adsbBase(), headers = adsbHeaders();
+  adsbCount(reqs.length);
   var res = UrlFetchApp.fetchAll(reqs.map(function (r) { return { url: base + r.url, headers: headers, muteHttpExceptions: true }; }));
   res.forEach(function (x) { adsbNote(cache, x); });
   return res;
@@ -335,6 +352,7 @@ function pointQuery(cache, lat, lon, r, guarded) {
   var hit = cache.get(pkey);
   if (hit) return { ac: JSON.parse(hit) };
   if (adsbCooling(cache)) return { ac: null, error: { id: pkey, status: 429 } };
+  if (adsbUsed() >= ADSB_DAILY_MAX) return { ac: null, error: { id: 'daily-cap', status: 429 } };
   if (guarded && !spend(cache, 1)) return { ac: null, error: { id: 'relay-quota', status: 429 } };
   var res = adsbFetch(cache, { url: '/v2/point/' + lat + '/' + lon + '/' + Math.round(r) });
   if (res.getResponseCode() !== 200) return { ac: null, error: { id: pkey, status: res.getResponseCode() } };
