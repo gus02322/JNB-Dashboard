@@ -174,7 +174,6 @@ function renderAirlinesAdmin(){
   const airport=AngaData.setting('AIRPORT_IATA','')||AngaData.setting('AIRPORT_ICAO','')||st.unit;
   el.innerHTML=`<div class="biz-head"><span class="biz-note">${airlinesAll?'All airlines':'Airlines at '+esc(airport)} · ${list.length} · offered when a flight is added</span>
       <button class="cfg-link" onclick="airlinesAll=!airlinesAll;renderAirlinesAdmin()">${airlinesAll?'Only this airport':'Show all'}</button></div>
-    <div class="biz-head"><input id="af-NAME" placeholder="New airline name"><button class="btn-primary" onclick="addAirline()">+ Add airline</button></div>
     <div class="sel-list" style="max-height:420px">${list.map(a=>`<div class="sel-row" style="cursor:default"><span class="al-dot" style="background:${esc(a.color||'#888')}"></span>${esc(a.name)}</div>`).join('')||'<div class="dev-empty">No airline</div>'}</div>`;
 }
 function addAirline(){

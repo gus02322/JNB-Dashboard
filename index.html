@@ -1147,7 +1147,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
   <div class="csec wide" data-stab="system"><h2>Editing from the app</h2><div id="cfg-edit-mode"></div><div class="biz-head sheet-write-only"><span class="biz-note">Edit password = EDIT_KEY of the relay (Apps Script, Script properties). Kept for this browser session only.</span></div>
     <div class="biz-head sheet-write-only"><input id="cfg-edit-key" type="password" autocomplete="off" placeholder="Edit password"><button class="cfg-link" onclick="setEditKey(document.getElementById('cfg-edit-key').value);showToast('Edit password set')">Set</button></div></div>
   <div class="csec wide" data-stab="system" id="cfg-rules-sec"><h2>Other settings (read only: API, system)</h2><p class="sys-help">Technical settings of the RULES tab: data sources, live tracking, time zone. They are changed in the Sheet by the administrator, not here.</p><div id="cfg-rules"></div></div>
-  <div class="csec wide" data-stab="system" id="cfg-unit-sec"><h2>Site</h2><p class="sys-help">The site shown on all screens, its airport and time zone. Changing it switches every screen at its next refresh.</p><div id="cfg-unit"></div></div>
+  <div class="csec wide" data-stab="system" id="cfg-unit-sec"><h2>Site</h2><p class="sys-help">The site shown on this screen, its airport and time zone.</p><div id="cfg-unit"></div></div>
   <div class="csec" data-stab="system" id="cfg-sync-sec"><h2>Sync and tracking</h2><p class="sys-help">When the flight list was last read from the Sheet, the state of live tracking (API ADSB), and the use of the flight data service (API ADB) (read only on request, to save credits). Refresh now reads the Sheet again.</p><div id="cfg-sync"></div></div>
   <div class="csec" data-stab="system" id="cfg-health-sec"><h2>Data health</h2><p class="sys-help">Checks of the flight list: missing or unreadable times, duplicates, and Sheet times that differ from the rules. Error = row ignored; warning = shown but to check; check = differs from the rule; info = for information.</p><div id="cfg-health"></div></div>
   <div class="csec" data-stab="system" id="cfg-stats-sec"><h2>Flights per day</h2><p class="sys-help">Number of flights and events (arrival, departure, sealing, truck) for each day of the week.</p><div id="cfg-stats"></div></div>
@@ -2847,10 +2847,9 @@ function renderUnitPanels(){
   if(!document.getElementById('cfg-unit'))return;
   const st=AngaData.get(),g=(k,d)=>AngaData.setting(k,d),pad=v=>String(v).padStart(2,'0');
   const fmtAt=at=>{if(!at)return'never';const d=new Date(at+AngaRules.clock.shiftMs(at));return pad(d.getHours())+':'+pad(d.getMinutes())+' ('+Math.round((Date.now()-at)/60000)+' min ago)';};
-  const named=Object.keys(unitNames()),units=[...new Set([st.unit].concat(named.length?named:String(g('UNITS','')).split(/[,;\s]+/)).map(u=>String(u).trim().toUpperCase()).filter(Boolean))];
   const link=AngaData.sheetUrl();
-  const opts=units.map(u=>`<option value="${esc(u)}"${u===st.unit?' selected':''}>${esc(unitName(u))}</option>`).join('');
-  document.getElementById('cfg-unit').innerHTML=`<dl class="cfg-kv"><dt>Site</dt><dd><select id="cfg-unit-sel" onchange="chooseUnit(this.value)">${opts}</select></dd>
+  // Only this screen's site is named: no list of the other sites of the Sheet (Charles, 15/12/2026).
+  document.getElementById('cfg-unit').innerHTML=`<dl class="cfg-kv"><dt>Site</dt><dd><b>${esc(unitName(st.unit))}</b></dd>
     <dt>Airport</dt><dd>${esc(g('AIRPORT_ICAO','-'))} · ${esc(g('AIRPORT_LAT','-'))}, ${esc(g('AIRPORT_LON','-'))}</dd>
     <dt>Time zone</dt><dd>${esc(g('TIMEZONE','browser'))}${AngaRules.clock.zone?'':' (browser time used)'}</dd></dl>
     ${link?`<div class="cfg-units" style="margin-top:8px"><a class="cfg-link" href="${esc(link)}" target="_blank" rel="noopener">Open the Sheet ↗</a></div>`:''}`;
@@ -2876,6 +2875,9 @@ function renderUnitPanels(){
   const biz=new Set(BIZ_GROUPS.flatMap(g=>g[1])),known=new Set(AngaRules.RULE_DEFS.map(r=>r[0]).concat([...biz]).concat(HIDDEN_RULES));
   const rows=AngaRules.RULE_DEFS.filter(r=>!biz.has(r[0])&&!HIDDEN_RULES.includes(r[0])).map(r=>[r[0],st.settings[r[0]]!==undefined&&st.settings[r[0]]!==''?st.settings[r[0]]:r[1]+' (default)',r[2]])
     .concat(Object.keys(st.settings).filter(k=>!known.has(k)).sort().map(k=>[k,k==='LIVE_RELAY_URL'&&st.settings[k]?'set':st.settings[k],'']));
+  // Other sites of the Sheet are never named here (site list, default site, site names).
+  const otherSites=r=>['UNITS','DEFAULT_UNIT','UNIT_NAMES','ACTIVE_UNITS','ACTIVE_UNIT'].includes(r[0])||/\bJNB\b|johannesburg/i.test(String(r[1]));
+  for(let i=rows.length-1;i>=0;i--)if(otherSites(rows[i]))rows.splice(i,1);
   document.getElementById('cfg-rules').innerHTML=`<div style="margin-bottom:6px">${link?`<a class="cfg-link" href="${esc(link)}" target="_blank" rel="noopener">Open RULES / RULES_${esc(st.unit)} in the Sheet ↗</a>`:''}</div><div class="cfg-table-wrap" style="max-height:360px"><table class="cfg-table"><tr><th>Key</th><th>Value</th><th>Meaning</th></tr>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="wrap">${esc(r[1])}</td><td class="wrap">${esc(r[2])}</td></tr>`).join('')}</table></div>`;
   document.getElementById('cfg-stats').innerHTML=`<div class="cfg-table-wrap"><table class="cfg-table"><tr><th>Day</th><th>Flights</th><th>Events</th></tr>${st.stats.map(d=>`<tr><td>${d.day}</td><td>${d.flights}</td><td>${d.events}</td></tr>`).join('')}</table></div>`;
 }
