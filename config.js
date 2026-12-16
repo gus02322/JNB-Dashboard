@@ -26,6 +26,11 @@
     },
     SHEET_REFRESH_MS: 5 * 60 * 1000,
 
+    // Settings edits written to the Sheet through the relay. OFF FOR THE DEMO (Augustin, 16/12/2026): the site
+    // never writes to the Sheet, every change made in Settings is kept in this browser only.
+    // To be switched back on later (true): the relay code is unchanged.
+    SHEET_WRITE: false,
+
     // Settings page sign-in. DEMO ONLY: this file is public, so this is a screen lock, not security.
     SETTINGS_LOGIN: { user: 'admin', password: '1234' },
 
