@@ -26,8 +26,8 @@
  * PRIVATE (owner only): Sheet menu "Ops On Time" and time triggers
  *   Only the ACTIVE units (ACTIVE_UNITS, else DEFAULT_UNIT of RULES) are read, resolved and watched:
  *   the other unit tabs are kept as saved copies and never cost a request.
- *   adbTick          every 5 min: decides alone whether to read the AeroDataBox board (FIDS, now - 2 h to
- *                    now + 10 h, one call per airport) from ADB_SCHEDULE and the monthly budget
+ *   adbTick          every 5 min: decides alone whether to read the AeroDataBox board (FIDS, now - 6 h to
+ *                    now + 6 h by default, ADB_LOOKBACK_MIN, one call per airport) from ADB_SCHEDULE and the monthly budget
  *                    (ADB_MONTHLY_UNITS, counter in the ApiUsage tab). Writes the AUTO_ live columns
  *                    (statuses, scheduled, revised and actual times, aircraft, gate, freshness).
  *   resolveDaily     nightly: AUTO_STA, AUTO_STD, AUTO_DAYS, AUTO_FLIGHT_IN... learned from the board reads
@@ -971,6 +971,9 @@ function adbPlan(cfg) {
     schedule: parseAdbSchedule(cfg.ADB_SCHEDULE || '@00:00|04:00|08:00|11:00|14:00|18:00'),
     withLocation: String(cfg.ADB_WITH_LOCATION || 'TRUE').trim().toUpperCase() !== 'FALSE',
     provider: String(cfg.ADB_PROVIDER || 'APIMARKET').trim().toUpperCase(),
+    // Minutes read before now: 6 h so that a morning arrival is still read by a late morning read (AI187
+    // landed 07:40, read at 10:56 with the old 2 h: no landing time). The read lasts 12 h (API maximum).
+    lookbackMin: Math.min(FIDS_SPAN_MIN - 60, Math.max(0, toNum(cfg.ADB_LOOKBACK_MIN, 360))),
   };
 }
 
@@ -1066,11 +1069,12 @@ function adbEndpoint(provider) {
   return { baseUrl: baseUrl.replace(/\/+$/, ''), headers: headers, key: key };
 }
 
-// One FIDS read (now - 2 h to now + 10 h). Returns { json, counted } or { error, counted }.
+var FIDS_SPAN_MIN = 720;            // length of one FIDS read (AeroDataBox maximum: 12 h)
+// One FIDS read (now - lookback to now - lookback + 12 h). Returns { json, counted } or { error, counted }.
 function adbFids(iata, plan) {
   var ep = adbEndpoint(plan.provider);
   if (!ep.key) return { error: 'AERODATABOX_KEY is not set in the script properties', counted: false };
-  var url = ep.baseUrl + '/flights/airports/Iata/' + iata + '?offsetMinutes=-120&durationMinutes=720&direction=Both&withLeg=true' +
+  var url = ep.baseUrl + '/flights/airports/Iata/' + iata + '?offsetMinutes=-' + plan.lookbackMin + '&durationMinutes=' + FIDS_SPAN_MIN + '&direction=Both&withLeg=true' +
     '&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false&withLocation=' + (plan.withLocation ? 'true' : 'false');
   var res;
   try { res = UrlFetchApp.fetch(url, { headers: ep.headers, muteHttpExceptions: true }); }
@@ -1257,7 +1261,8 @@ function feedScheduleCache(ss, airport, moves, now, tz, plan) {
       AIRCRAFT: m.model, REG: m.reg, AIRLINE: m.airline, STATUS: m.status, FETCHED_AT: at, ORIGIN: m.dir === 'ARR' ? m.other : '', DEST: m.dir === 'DEP' ? m.other : '' });
   });
   // Coverage marker: the window read, in local minutes, for the nightly resolution.
-  var from = new Date(now.getTime() - 120 * 60000), to = new Date(now.getTime() + 600 * 60000);
+  var back = plan && plan.lookbackMin !== undefined ? plan.lookbackMin : 360;
+  var from = new Date(now.getTime() - back * 60000), to = new Date(now.getTime() + (FIDS_SPAN_MIN - back) * 60000);
   [[from, to]].forEach(function (w) {
     var d1 = Utilities.formatDate(w[0], tz, 'yyyy-MM-dd'), d2 = Utilities.formatDate(w[1], tz, 'yyyy-MM-dd');
     var t1 = Utilities.formatDate(w[0], tz, 'HH:mm'), t2 = Utilities.formatDate(w[1], tz, 'HH:mm');

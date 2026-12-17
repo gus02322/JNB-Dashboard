@@ -73,7 +73,7 @@ Contrôle d'un onglet complet : télécharger les onglets en CSV puis `node tool
 
 ## Heures réelles : AeroDataBox (source principale)
 
-- Le relais lit le tableau des vols de l'aéroport (FIDS AeroDataBox, via API.Market) selon `ADB_SCHEDULE` et le budget `ADB_MONTHLY_UNITS`, et écrit les colonnes `AUTO_` du jour. Le dashboard les lit avec le Sheet : aucun appel en plus, et elles restent affichées même si le relais ne répond pas.
+- Le relais lit le tableau des vols de l'aéroport (FIDS AeroDataBox, via API.Market) selon `ADB_SCHEDULE` et le budget `ADB_MONTHLY_UNITS`, et écrit les colonnes `AUTO_` du jour. Chaque lecture couvre 12 h, de 6 h avant à 6 h après l'heure de lecture (`ADB_LOOKBACK_MIN`, 360 par défaut) : une arrivée du matin est encore lue par une lecture de fin de matinée. Le dashboard les lit avec le Sheet : aucun appel en plus, et elles restent affichées même si le relais ne répond pas.
 - Heure du jour : réelle, sinon révisée, sinon prévue (« Airline ETA / ETD »). Retard (révisée moins prévue) sur les blocs, Sealing, Truck et Box Time D recalculés par les règles TURN / DAYSTOP, ETD jamais déduite de l'arrivée (« No matching · theoretical ETD changed: HH:MM » quand l'ETD AeroDataBox diffère du Sheet), annulation ou déroutement du jour (vol barré, sans toucher `ACTIVE`), alerte « Aircraft change », « Updated HH:MM » par vol (orange au-delà de `ADB_STALE_MIN`).
 - Crédits : Config > Sync and tracking et onglet `ApiUsage`. Notice : `apps-script/README.md`.
 
