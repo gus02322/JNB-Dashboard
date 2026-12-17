@@ -328,7 +328,7 @@ test('AeroDataBox: one FIDS call on the fixed schedule, live columns written, ch
   e.at('2026-10-06T08:02:00Z');
   assert.match(e.ctx.adbTick(), /XXX: 3 movements read, 1 flights updated/);
   assert.equal(e.adbCalls.length, 1);
-  assert.equal(e.adbCalls[0], 'https://prod.api.market/api/v1/aedbx/aerodatabox/flights/airports/Iata/XXX?offsetMinutes=-120&durationMinutes=720&direction=Both&withLeg=true&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false&withLocation=true');
+  assert.equal(e.adbCalls[0], 'https://prod.api.market/api/v1/aedbx/aerodatabox/flights/airports/Iata/XXX?offsetMinutes=-360&durationMinutes=720&direction=Both&withLeg=true&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false&withLocation=true');
   const r = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
   assert.deepEqual([r.AUTO_LIVE_DATE, r.AUTO_ARR_STATUS, r.AUTO_ARR_SCHED, r.AUTO_ARR_REVISED, r.AUTO_DEP_SCHED, r.AUTO_DEP_REVISED],
     ['2026-10-06', 'EnRoute', '2026-10-06 10:00', '2026-10-06 10:25', '2026-10-06 12:00', '2026-10-06 12:40']);
@@ -350,6 +350,25 @@ test('AeroDataBox: one FIDS call on the fixed schedule, live columns written, ch
   assert.equal(e.audit().length - before, 3); // status, actual time, aircraft type
   const usage = Object.fromEntries(e.sheets.ApiUsage.rows.slice(1).map(x => [x[0], x[1]]));
   assert.deepEqual([usage.UNITS_USED, usage.CALLS, usage.MODE], ['4', '2', 'normal']);
+});
+
+test('AeroDataBox: the read goes 6 h back (a morning landing read late morning), ADB_LOOKBACK_MIN changes it', () => {
+  const e = makeEnv({ props: { AERODATABOX_KEY: 'test-key' } });
+  e.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', '']);
+  // read at 11:56 (fixed time 11:00, late): ZZ789 landed at 10:02, ZZ790 still to leave
+  e.adb(fictiveBoard({ arrStatus: 'Arrived', arrAct: '10:02' }));
+  e.at('2026-10-06T11:56:00Z'); e.ctx.adbTick();
+  assert.match(e.adbCalls[0], /offsetMinutes=-360&durationMinutes=720/);
+  const r = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
+  assert.deepEqual([r.AUTO_ARR_STATUS, r.AUTO_ARR_ACTUAL], ['Arrived', '2026-10-06 10:02']);
+  const marks = e.sheets.ScheduleCache.rows.filter(x => x.includes('FIDS')).map(x => x.find(v => /^\d\d:\d\d-/.test(String(v))));
+  assert.deepEqual(marks, ['05:56-17:56']);
+  const e2 = makeEnv({ props: { AERODATABOX_KEY: 'test-key' } });
+  e2.sheets.RULES.rows.push(['ADB_LOOKBACK_MIN', '240', '']);
+  e2.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', '']);
+  e2.adb(fictiveBoard());
+  e2.at('2026-10-06T08:02:00Z'); e2.ctx.adbTick();
+  assert.match(e2.adbCalls[0], /offsetMinutes=-240&durationMinutes=720/);
 });
 
 test('AeroDataBox: a runway time before landing is an estimate, never an actual time', () => {

@@ -19,7 +19,7 @@
 <script src="config.js?v=20261214g"></script>
 <script src="js/rules.js?v=20261215b"></script>
 <script src="js/data-source.js?v=20261214g"></script>
-<script src="js/live-core.js?v=20261214g"></script>
+<script src="js/live-core.js?v=20261217a"></script>
 <script src="js/live.js?v=20261216a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -2613,6 +2613,14 @@ function renderFlightView(){
     const path=style==='solid'?'fill="#eef0fa" stroke="#00d4ff" stroke-width="1"':style==='est'?'fill="none" stroke="#9fb4c8" stroke-width="1.6" stroke-dasharray="2.5 2"':style==='theor'?'fill="#2a303b" stroke="#aab3c5" stroke-width="1.6" stroke-dasharray="2.5 2"':'fill="none" stroke="#5f6878" stroke-width="1.4" stroke-dasharray="2 2"';
     return`<g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" ${path}/></g>`;};
   const trail=(u,color,w,op)=>{const pts=[];for(let i=0;i<=40;i++)pts.push(q(u*i/40).map(v=>v.toFixed(1)).join(','));return`<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" opacity="${op||1}"/>`;};
+  // An aircraft on the ground at the hub: drawn inside the airport circle, next to its dot, nose towards
+  // the left end of the arc (destination). solid: departure aircraft at the gate; hollow grey: an arrival
+  // expected on the ground whose landing nobody reported (never drawn on the arc as if still flying).
+  const parked=style=>{const a=q(uRing),b=q(uRing-0.01),ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
+    const path=style==='solid'?'fill="#eef0fa" stroke="#66aaff" stroke-width="1"':'fill="#6b7486" stroke="#aab3c5" stroke-width="1"';
+    return`<g transform="translate(${P2[0]-24},${P2[1]-6}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" ${path}/></g>`;};
+  // Arrival time passed and no landing reported (no AeroDataBox actual time, not seen by live tracking).
+  const dueTxt=()=>`Due on the ground since ${m2t(t.eta)} (scheduled) · landing time not reported yet`;
   let posTxt='Waiting for a live position: the aircraft is not in live coverage yet',waiting=true,svg='';
   const fl=(alt)=>typeof alt==='number'?' · FL'+String(Math.round(alt/100)).padStart(3,'0'):'';
   // Airports of the route (Airports tab): progress on the route, km flown and km to go.
@@ -2652,21 +2660,22 @@ function renderFlightView(){
   else if(!liveOn())posTxt='Live tracking is off: scheduled times shown';
   else if(sc.eta===null)posTxt='Departure only: no inbound aircraft to track';
   else if(isToday(viewDate)&&sc.etd!==null&&nowMins()>sc.etd+30&&!(L&&L.airline)){waiting=false;posTxt='Departure scheduled at '+m2t(sc.etd)+': not seen by live tracking yet (no coverage on this route, or the relay trigger has not run). Check the flight tracker link below.';}
-  else if(isToday(viewDate)&&nowMins()>t.eta+30&&!(L&&L.airline)){waiting=false;svg=`<g transform="translate(${P2[0]},${P2[1]-22})" opacity="0.6"><path d="${PLANE_PATH}" fill="none" stroke="#5f6878" stroke-width="1.4" stroke-dasharray="2 2"/></g>`;posTxt='Arrival time passed: no live confirmation';}
+  else if(isToday(viewDate)&&nowMins()>t.eta+30&&!(L&&L.airline)){waiting=false;svg=trail(1,'#5f6878',1.6,0.8)+parked('due');posTxt=dueTxt();}
   else{
     // Theoretical position (SHOW_SCHEDULE_ESTIMATE): grey, hollow icon, always labelled, never shown as observed.
     const th=theoretical(f,t.eta);
     if(th&&th.state==='enroute'){waiting=false;const u=nearU(th.totalKm>0?C.mapFraction(th.distKm,th.totalKm):C.mapFraction(th.distKm,maxKm)),a=q(u);svg=trail(u,'#5f6878',1.6,0.8)+icon(u,'theor')+`<text x="${a[0].toFixed(1)}" y="${(a[1]-14).toFixed(1)}" fill="#9aa3b5" font-size="11" text-anchor="middle" font-family="Inter,sans-serif">~${fmtKm(th.distKm)}</text>`;posTxt=`Theoretical position (not seen live), from the ETA and a typical cruise speed · about ${fmtKm(th.distKm)} from ${esc(hub)}`;}
     else if(th&&th.state==='notdeparted'){posTxt=`Not seen yet · theoretical take-off from ${esc(f.originIcao)} about ${m2t(th.depM)} (scheduled ETA minus the flight time), not observed`;}
-    else if(th&&th.state==='arriving'){waiting=false;svg=trail(uRing,'#5f6878',1.6,0.8)+icon(uRing,'theor');posTxt=`Not seen yet · theoretically on final approach (scheduled ETA), not observed`;}
+    else if(th&&th.state==='arriving'&&nowMins()>t.eta+5){waiting=false;svg=trail(1,'#5f6878',1.6,0.8)+parked('due');posTxt=dueTxt();}
+    else if(th&&th.state==='arriving'){waiting=false;svg=trail(uRing,'#5f6878',1.6,0.8)+icon(uRing,'theor');posTxt=`Expected to land at ${m2t(t.eta)} (scheduled) · landing time not reported yet`;}
     else if(isToday(viewDate)&&sc.eta>nowMins()+AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))posTxt='Tracking starts '+fmtDur(AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))+' before the scheduled ETA';
   }
   // Departure only, not taken off yet: the aircraft is on the ground at the hub, nose towards its destination (left end).
   const etdPassed=sc.eta===null&&sc.etd!==null&&isToday(viewDate)&&nowMins()>(t.etd??sc.etd)+30;
   if(etdPassed&&!departed&&!cx&&posTxt==='Departure only: no inbound aircraft to track'){waiting=false;svg='';posTxt='Departure time passed ('+m2t(t.etd??sc.etd)+'): take-off not seen live';}
   const atHub=sc.eta===null&&!departed&&!cx&&!etdPassed;
-  if(atHub){const a=q(uRing),b=q(uRing-0.01),ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,dest=apOf(f.adb&&f.adb.dest),hubAp=apOf(hub);
-    svg=`<g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" fill="#eef0fa" stroke="#66aaff" stroke-width="1"/></g>`;
+  if(atHub){const dest=apOf(f.adb&&f.adb.dest),hubAp=apOf(hub);
+    svg=parked('solid');
     if(posTxt==='Departure only: no inbound aircraft to track'){waiting=false;posTxt='On the ground at '+esc(hubAp?(hubAp.city||hubAp.iata||hub):hub)+(sc.etd!==null?' · departs '+m2t(t.etd??sc.etd):'')+(dest?' to '+esc(dest.city||dest.iata||dest.icao):'');}}
   else if(waiting)svg=`<g transform="translate(${P0[0]+14},${P0[1]-6}) rotate(-25)" opacity="0.45"><path d="${PLANE_PATH}" fill="none" stroke="#8a93a6" stroke-width="1.4"/></g>`;
   // Route airports, one at each end: the hub on the right; on the left the destination for a departure
