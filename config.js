@@ -31,8 +31,10 @@
     // To be switched back on later (true): the relay code is unchanged.
     SHEET_WRITE: false,
 
-    // Settings page sign-in. DEMO ONLY: this file is public, so this is a screen lock, not security.
-    SETTINGS_LOGIN: { user: 'admin', password: '1234' },
+    // Sign-in (opening screen and Settings). This file is public, so only a hash of the password is kept here:
+    // passwordSha256 = SHA-256 of 'oot:' + password (hex). Changed 17/12/2026 (Google flagged the old one as unsafe).
+    // New hash: node -e "console.log(require('crypto').createHash('sha256').update('oot:'+process.argv[1]).digest('hex'))" 'NewPassword'
+    SETTINGS_LOGIN: { user: 'admin', passwordSha256: '10c19e0e9c230c2a75aa2f949de0b7ef1ce2514c29a2cffabc9a58e4f5330b24' },
 
     // Non-versioned fallback file, used only when the Sheet and the cache are both unavailable.
     LOCAL_DATA_URL: 'data/local-data.json',

@@ -1027,15 +1027,22 @@ html.app-locked #topbar, html.app-locked .view, html.app-locked #mob-nav, html.a
   </form>
 </div>
 <script>
-(function(){var ok=false;try{ok=sessionStorage.getItem('oot_app_ok')==='1'||localStorage.getItem('oot_app_ok')==='1'||!!localStorage.getItem('oot_device')||/[?&]device=(?!none\b)[^&]+/.test(location.search);}catch(e){}
+(function(){try{sessionStorage.removeItem('oot_settings_ok');localStorage.removeItem('oot_settings_ok');}catch(e){}var ok=false;try{ok=sessionStorage.getItem('oot_app_ok')==='1'||localStorage.getItem('oot_app_ok')==='1'||!!localStorage.getItem('oot_device')||/[?&]device=(?!none\b)[^&]+/.test(location.search);}catch(e){}
   if(ok)document.getElementById('app-login').style.display='none';else{document.documentElement.classList.add('app-locked');setTimeout(function(){var u=document.getElementById('al-user');if(u)u.focus();},60);}})();
-function appLogin(e){
+/* Password check: only its SHA-256 is in the public config (17/12/2026). */
+async function ootCheckLogin(u,pw){
+  var L=(window.ANGA_CONFIG||{}).SETTINGS_LOGIN||{};
+  if(!L.user||u!==L.user||!L.passwordSha256||!pw)return false;
+  try{var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('oot:'+pw));
+    var h=Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');
+    return h===String(L.passwordSha256).toLowerCase();}catch(e){return false;}
+}
+async function appLogin(e){
   if(e)e.preventDefault();
-  var L=(window.ANGA_CONFIG||{}).SETTINGS_LOGIN||{},u=document.getElementById('al-user').value.trim(),pw=document.getElementById('al-pass').value;
-  if(u===L.user&&pw===L.password){
-    try{sessionStorage.setItem('oot_app_ok','1');sessionStorage.setItem('oot_settings_ok','1');if(document.getElementById('al-keep').checked){localStorage.setItem('oot_app_ok','1');localStorage.setItem('oot_settings_ok','1');}}catch(x){}
+  var u=document.getElementById('al-user').value.trim(),pw=document.getElementById('al-pass').value;
+  if(await ootCheckLogin(u,pw)){
+    try{sessionStorage.setItem('oot_app_ok','1');if(document.getElementById('al-keep').checked)localStorage.setItem('oot_app_ok','1');}catch(x){}
     document.getElementById('app-login').style.display='none';document.documentElement.classList.remove('app-locked');document.getElementById('al-pass').value='';
-    if(typeof lockSettings==='function')lockSettings();
   } else document.getElementById('al-err').textContent='Wrong user or password';
   return false;
 }
@@ -1154,7 +1161,6 @@ function appLogout(){try{['oot_app_ok','oot_settings_ok'].forEach(function(k){se
     <h2>Settings</h2>
     <label>User<input id="sl-user" type="text" autocomplete="off" spellcheck="false"></label>
     <label>Password<input id="sl-pass" type="password" autocomplete="off"></label>
-    <label class="sl-keep"><input type="checkbox" id="sl-keep"> Stay logged in on this screen</label>
     <div id="sl-err" class="sl-err"></div>
     <button type="submit">Sign in</button>
   </form>
@@ -1876,6 +1882,8 @@ function updatePageName(v){const el=document.getElementById('page-name');if(!el)
   const n={timeline:'Ops',airline:'Airlines',week:'Week',assistant:'AI Assistant',config:'Settings'}[v]||(v==='production'?{box:'Production',tsu:'TSU',deadhead:'Deadhead'}[prodMode]||'Production':v);
   el.textContent=n;}
 function switchView(v){
+  const wasConfig=!!document.querySelector('#config-view.active');
+  if(v!=='config'||!wasConfig){settingsUnlocked=false;const sp=document.getElementById('sl-pass');if(sp)sp.value='';}
   document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.ndrop-item').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.mob-ntab').forEach(el=>el.classList.remove('active'));
@@ -1932,15 +1940,18 @@ function cfgApply(){
 
 /* SETTINGS: sign-in (demo only: the values are in the public code), tabs */
 let settingsTab='devices';
-function settingsOk(){try{return sessionStorage.getItem('oot_settings_ok')==='1'||localStorage.getItem('oot_settings_ok')==='1';}catch(e){return false;}}
-function settingsLogin(e){
+/* Settings asks for the password every time it is opened (Augustin, 17/12/2026): unlocked in memory only,
+   locked again as soon as another page is shown or the app is reloaded. */
+let settingsUnlocked=false;
+function settingsOk(){return settingsUnlocked;}
+async function settingsLogin(e){
   if(e)e.preventDefault();
-  const L=CFG.SETTINGS_LOGIN||{},u=document.getElementById('sl-user').value.trim(),pw=document.getElementById('sl-pass').value;
-  if(u===L.user&&pw===L.password){try{sessionStorage.setItem('oot_settings_ok','1');const k=document.getElementById('sl-keep');if(k&&k.checked)localStorage.setItem('oot_settings_ok','1');}catch(x){}if(!editKey())setEditKey(pw);document.getElementById('sl-err').textContent='';document.getElementById('sl-pass').value='';lockSettings();}
+  const u=document.getElementById('sl-user').value.trim(),pw=document.getElementById('sl-pass').value;
+  if(await ootCheckLogin(u,pw)){settingsUnlocked=true;if(!editKey())setEditKey(pw);document.getElementById('sl-err').textContent='';document.getElementById('sl-pass').value='';lockSettings();}
   else document.getElementById('sl-err').textContent='Wrong user or password';
   return false;
 }
-function settingsLogout(){try{sessionStorage.removeItem('oot_settings_ok');localStorage.removeItem('oot_settings_ok');}catch(e){}lockSettings();}
+function settingsLogout(){settingsUnlocked=false;lockSettings();}
 function lockSettings(){
   const cv=document.getElementById('config-view'),locked=!settingsOk();cv.classList.toggle('locked',locked);
   if(locked){setTimeout(()=>{const u=document.getElementById('sl-user');if(u&&cv.classList.contains('active'))u.focus();},50);return;}
