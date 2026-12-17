@@ -14,10 +14,11 @@
 
   // Default value and plain description of every timing rule (also written to the RULES tab).
   const RULE_DEFS = [
-    ['TURN_TRUCK_OFFSET_MIN', '-30', 'Profile TURN: Truck = ETA + this offset, minutes'],
+    ['TURN_TRUCK_OFFSET_MIN', '-30', 'Profile TURN (strip & load): the truck never leaves before ETA + this offset, minutes'],
+    ['TURN_TRUCK_ETD_OFFSET_MIN', '-180', 'Profile TURN (strip & load): Truck = ETD + this offset, minutes, but never before the ETA rule above'],
     ['DAYSTOP_TRUCK_OFFSET_MIN', '-180', 'Profile DAYSTOP: Load truck = ETD + this offset, minutes'],
     ['DAYSTOP_STRIP_OFFSET_MIN', '-30', 'Profile DAYSTOP: Strip truck (empties the aircraft) = ETA + this offset, minutes'],
-    ['DAY_STOP_MIN_GROUND', '300', 'Scheduled ground time (STD - STA) from which a flight is a DAYSTOP, minutes'],
+    ['DAY_STOP_MIN_GROUND', '720', 'Scheduled ground time (STD - STA) from which a flight is a DAYSTOP, minutes'],
     ['SEAL_TO_TRUCK_MIN', '30', 'Sealing = Truck - this many minutes (short haul)'],
     ['SEAL_TO_TRUCK_WIDE_MIN', '120', 'Sealing = Truck - this many minutes (long haul)'],
     ['HAUL_FILTER_MIN', '360', 'Long / short haul filter of the screens: flight time (minutes) from which a flight is long haul, when LONG_HAUL_MIN is empty'],
@@ -129,7 +130,7 @@
     const num = k => { const n = Number(String(raw(k)).replace(',', '.')); return Number.isFinite(n) ? n : Number(DEFAULTS[k]); };
     const time = k => { const t = t2m(raw(k)); return t === null ? t2m(DEFAULTS[k]) : t; };
     return {
-      turnTruck: num('TURN_TRUCK_OFFSET_MIN'), dayStopTruck: num('DAYSTOP_TRUCK_OFFSET_MIN'), dayStopStrip: num('DAYSTOP_STRIP_OFFSET_MIN'), dayStopMinGround: num('DAY_STOP_MIN_GROUND'),
+      turnTruck: num('TURN_TRUCK_OFFSET_MIN'), turnTruckEtd: num('TURN_TRUCK_ETD_OFFSET_MIN'), dayStopTruck: num('DAYSTOP_TRUCK_OFFSET_MIN'), dayStopStrip: num('DAYSTOP_STRIP_OFFSET_MIN'), dayStopMinGround: num('DAY_STOP_MIN_GROUND'),
       sealToTruck: num('SEAL_TO_TRUCK_MIN'), sealToTruckWide: num('SEAL_TO_TRUCK_WIDE_MIN'),
       longHaul: raw('LONG_HAUL_MIN') === '' || !Number.isFinite(Number(raw('LONG_HAUL_MIN'))) ? null : Number(raw('LONG_HAUL_MIN')),
       threshold: num('RECALC_THRESHOLD_MIN'), tight: num('TIGHT_SLOT_MIN'),
@@ -208,7 +209,11 @@
     let tr = p.profile === 'TURN' ? { ref: 'ETA', off: R.turnTruck } : { ref: 'ETD', off: R.dayStopTruck }, trSrc = 'profile ' + p.profile;
     if (tr.ref === 'ETA' && eta === null) { tr = { ref: 'ETD', off: R.dayStopTruck }; trSrc = 'no STA: ETD rule'; }
     const refM = tr.ref === 'ETA' ? eta : etd;
-    const truckRule = refM === null ? null : refM + tr.off;
+    let truckRule = refM === null ? null : refM + tr.off;
+    // Strip & load (decided 14/12): the truck leaves ETD - 3 h, never before ETA - 30 min (the aircraft must be there).
+    const truckEtdFloor = p.profile === 'TURN' && tr.ref === 'ETA' && etd !== null ? etd + R.turnTruckEtd : null;
+    if (truckEtdFloor !== null && truckRule !== null && truckEtdFloor > truckRule) { truckRule = truckEtdFloor; tr = { ref: 'ETD', off: R.turnTruckEtd }; trSrc = 'strip & load, not before ETA ' + fmtOffset(R.turnTruck); }
+    else if (truckEtdFloor !== null) trSrc = 'strip & load, ETD ' + fmtOffset(R.turnTruckEtd) + ' is earlier';
     // Sealing rule: short or long haul gap before the truck.
     const wide = isLongHaul(row, R);
     const gap = Math.abs(wide ? R.sealToTruckWide : R.sealToTruck);
@@ -225,7 +230,7 @@
     const strip = p.profile !== 'DAYSTOP' ? null : stripManual !== null ? alignTo(stripManual, stripRule !== null ? stripRule : eta) : stripRule;
     return {
       profile: p.profile, profileSource: p.source, ground: p.ground, eta, etd, wide,
-      truck, seal, truckRule, sealRule, box, strip, stripRule,
+      truck, seal, truckRule, sealRule, box, strip, stripRule, truckEtdFloor,
       stripSource: strip === null ? '' : stripManual !== null ? 'manual' : 'rule',
       stripText: strip === null ? '' : 'ETA ' + fmtOffset(R.dayStopStrip) + ' (day stop)',
       truckSource: truckManual !== null ? 'manual' : 'rule', sealSource: sealManual !== null ? 'manual' : 'rule',
@@ -263,7 +268,11 @@
     }
     if (Math.abs(delay) < R.threshold) return out;
     out.moved = true;
-    out.truck = plan.truck === null ? null : plan.truck + delay;
+    // Strip & load from the rule: ETD - 3 h stays, unless the new arrival makes ETA - 30 later (then it follows the ETA).
+    if (plan.truckSource !== 'manual' && plan.truckEtdFloor !== null && plan.truckEtdFloor !== undefined && plan.truck !== null) {
+      out.truck = Math.max(etaLive + R.turnTruck, plan.truckEtdFloor);
+      out.moved = out.truck !== plan.truck;
+    } else out.truck = plan.truck === null ? null : plan.truck + delay;
     if (out.truck !== null && plan.seal !== null && out.truck < plan.seal) out.truck = plan.seal; // never before the sealing
     // Sealing never moves with the arrival (time fixed by the client, decided 12/12), nor the Box Time
     // computed from it. The ETD never moves with the arrival either: only the airline changes it.

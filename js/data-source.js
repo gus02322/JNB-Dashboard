@@ -80,7 +80,7 @@
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 
   // Timing rules an airline can set for its own flights (Airlines tab columns, empty = unit rule).
-  const AIRLINE_RULES = ['SEAL_TO_TRUCK_MIN', 'SEAL_TO_TRUCK_WIDE_MIN', 'TURN_TRUCK_OFFSET_MIN', 'DAYSTOP_TRUCK_OFFSET_MIN', 'DAYSTOP_STRIP_OFFSET_MIN', 'DAY_STOP_MIN_GROUND', 'BOX_LONG_HAUL_MIN', 'BOX_SHORT_HAUL_MIN'];
+  const AIRLINE_RULES = ['SEAL_TO_TRUCK_MIN', 'SEAL_TO_TRUCK_WIDE_MIN', 'TURN_TRUCK_OFFSET_MIN', 'TURN_TRUCK_ETD_OFFSET_MIN', 'DAYSTOP_TRUCK_OFFSET_MIN', 'DAYSTOP_STRIP_OFFSET_MIN', 'DAY_STOP_MIN_GROUND', 'BOX_LONG_HAUL_MIN', 'BOX_SHORT_HAUL_MIN'];
   function parseAirlines(rows) {
     return parseTable(rows, 'NAME').filter(o => o.NAME).map(o => ({
       rules: Object.fromEntries(AIRLINE_RULES.filter(k => o[k] !== undefined && String(o[k]).trim() !== '').map(k => [k, String(o[k]).trim()])),

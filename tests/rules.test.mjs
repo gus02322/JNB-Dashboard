@@ -75,20 +75,20 @@ test('RULE_PROFILE overrides the ground time', () => {
 
 test('exceptions removed (12/12): RULES exceptions, widebody airlines and row offsets are ignored', () => {
   // SHEET above still holds TRUCK_EXCEPTIONS, SEAL_EXCEPTIONS and WIDEBODY_AIRLINES: the plain profile rules apply.
-  assert.equal(t(R.computeRow({ flight: 'XX848', eta: '03:55', etd: '08:20' }, rules).truck), '03:25');
+  assert.equal(t(R.computeRow({ flight: 'XX848', eta: '03:55', etd: '08:20' }, rules).truck), '05:20'); // strip & load: ETD - 3h
   const z = R.computeRow({ flight: 'ZZ344', eta: '20:45', etd: '21:45' }, rules);
   assert.equal(t(z.seal), '19:15');
-  assert.equal(t(R.computeRow({ flight: 'XW764', eta: '16:15', etd: '19:10' }, rules).seal), '14:45');
+  assert.equal(t(R.computeRow({ flight: 'XW764', eta: '16:15', etd: '19:10' }, rules).seal), '15:10');
   const p = R.computeRow({ flight: 'XX848', eta: '03:55', etd: '08:20', truckOffset: 'ETA-45', sealToTruck: '90' }, rules);
-  assert.equal(t(p.truck), '03:25');
-  assert.equal(t(p.seal), '02:25');
+  assert.equal(t(p.truck), '05:20');
+  assert.equal(t(p.seal), '04:20');
   assert.ok(!R.RULE_DEFS.some(r => /EXCEPTIONS|WIDEBODY_AIRLINES/.test(r[0])));
 });
 
 test('flight time unknown: short haul, even for a widebody aircraft (12/12)', () => {
-  assert.equal(t(R.computeRow({ flight: 'QQ1', eta: '16:15', etd: '19:10', aircraft: 'Airbus A350-900' }, rules).seal), '14:45');
-  assert.equal(t(R.computeRow({ flight: 'QQ1', eta: '16:15', etd: '19:10', aircraft: 'Airbus A350-900', durationMin: '600' }, rules).seal), '13:45');
-  assert.equal(t(R.computeRow({ flight: 'XW1', eta: '16:15', etd: '19:10', aircraft: 'Airbus A320' }, rules).seal), '14:45');
+  assert.equal(t(R.computeRow({ flight: 'QQ1', eta: '16:15', etd: '19:10', aircraft: 'Airbus A350-900' }, rules).seal), '15:10');
+  assert.equal(t(R.computeRow({ flight: 'QQ1', eta: '16:15', etd: '19:10', aircraft: 'Airbus A350-900', durationMin: '600' }, rules).seal), '14:10');
+  assert.equal(t(R.computeRow({ flight: 'XW1', eta: '16:15', etd: '19:10', aircraft: 'Airbus A320' }, rules).seal), '15:10');
 });
 
 test('manual Sealing and Truck win over the rule', () => {
@@ -131,17 +131,18 @@ test('long or short haul: flight time only, never the aircraft type (12/12)', ()
 });
 
 test('delay in TURN: only the Truck slides from the threshold; Sealing, Box Time and ETD stay fixed', () => {
-  const plan = R.computeRow({ flight: 'QQ764', eta: '16:15', etd: '19:10', aircraft: 'B77W', durationMin: '600' }, rules);
+  // 1h15 on the ground: ETA - 30 is later than ETD - 3h, the truck follows the arrival
+  const plan = R.computeRow({ flight: 'QQ764', eta: '16:15', etd: '17:30', aircraft: 'B77W', durationMin: '600' }, rules);
   const small = R.applyEta(plan, plan.eta + 4, rules);
   assert.equal(small.moved, false);
   const d = R.applyEta(plan, plan.eta + 30, rules);
   assert.equal(d.moved, true);
   assert.equal(t(d.truck), '16:15');
   assert.equal(t(d.seal), '13:45');
-  assert.equal(t(d.etd), '19:10');
-  assert.equal(t(d.box.m), '07:10'); // long haul: ETD 19:10 - 12h
+  assert.equal(t(d.etd), '17:30');
+  assert.equal(t(d.box.m), '05:30'); // long haul: ETD 17:30 - 12h
   const big = R.applyEta(plan, plan.eta + 150, rules);
-  assert.equal(t(big.etd), '19:10'); // strip and load: a late arrival keeps the planned departure
+  assert.equal(t(big.etd), '17:30'); // strip and load: a late arrival keeps the planned departure
 });
 
 test('delay on a D-1 flight: the slot does not move, it is marked Check', () => {
@@ -180,8 +181,8 @@ test('cancellation holds production', () => {
 
 test('checkRow lists the gaps between the Sheet and the rule', () => {
   const c = R.checkRow({ flight: 'QQ762', eta: '10:15', etd: '13:25', truck: '09:35', sealing: '08:35' }, rules, '10:00');
-  assert.equal(c.truckGap, 10);   // rule 09:45, Sheet 09:35
-  assert.equal(c.sealGap, 10);
+  assert.equal(c.truckGap, 50);   // rule ETD - 3h = 10:25 (later than ETA - 30), Sheet 09:35
+  assert.equal(c.sealGap, 50);
   assert.equal(c.boxDay, 'D');
   assert.equal(c.boxGap, -35);  // rule: 13:25 - 4h (short haul) = 09:25
 });
@@ -272,7 +273,7 @@ test('sealing gap: long haul by flight time only (LONG_HAUL_MIN, else HAUL_FILTE
 });
 
 test('early arrival: the Sealing never moves earlier, the Truck follows the arrival', () => {
-  const plan = R.computeRow({ flight: 'QQ5', eta: '16:15', etd: '19:10' }, rules);
+  const plan = R.computeRow({ flight: 'QQ5', eta: '16:15', etd: '17:30' }, rules);
   const e = R.applyEta(plan, plan.eta - 40, rules);
   assert.equal(e.moved, true);
   assert.equal(t(e.truck), '15:05');
@@ -296,12 +297,16 @@ test('short haul day stop: Box Time (ETD - 4h) comes before the sealing (Truck E
   assert.ok(p.box.m < p.seal);
 });
 
-test('day stop threshold: 5 h on the ground by default (DAY_STOP_MIN_GROUND 300)', () => {
+test('day stop threshold: 12 h on the ground by default (DAY_STOP_MIN_GROUND 720, decided 14/12)', () => {
   const d = R.readRules(() => undefined);
-  assert.equal(d.dayStopMinGround, 300);
+  assert.equal(d.dayStopMinGround, 720);
   assert.equal(d.dayStopStrip, -30);
-  assert.equal(R.computeRow({ flight: 'QQ1', eta: '08:00', etd: '12:59' }, d).profile, 'TURN');
-  assert.equal(R.computeRow({ flight: 'QQ1', eta: '08:00', etd: '13:00' }, d).profile, 'DAYSTOP');
+  assert.equal(R.computeRow({ flight: 'QQ1', eta: '08:00', etd: '19:59' }, d).profile, 'TURN');
+  assert.equal(R.computeRow({ flight: 'QQ1', eta: '08:00', etd: '20:00' }, d).profile, 'DAYSTOP');
+  // about 4h30 on the ground (05:39 to 10:11): strip & load, one truck
+  const turn = R.computeRow({ flight: 'QQ768', eta: '05:39', etd: '10:11' }, d);
+  assert.equal(turn.profile, 'TURN');
+  assert.equal(turn.strip, null);
 });
 
 test('day stop: two trucks, Strip from the ETA and Load from the ETD; quick turn: one truck, no Strip', () => {
@@ -326,4 +331,39 @@ test('day stop late arrival: the Strip truck follows the ETA, Load, Sealing and 
   assert.equal(late.seal, plan.seal);
   assert.equal(late.etd, plan.etd);
   assert.equal(R.applyEta(plan, plan.eta + 3, rules).strip, plan.strip); // under the threshold
+});
+
+test('strip & load truck (decided 14/12): ETD - 3h, never before ETA - 30 min', () => {
+  const d = R.readRules(() => undefined);
+  assert.equal(d.turnTruckEtd, -180);
+  // ~4h30 on the ground: the food goes on 3 h before take-off
+  const p = R.computeRow({ flight: 'QQ768', eta: '05:39', etd: '10:11' }, d);
+  assert.equal(p.profile, 'TURN');
+  assert.equal(t(p.truck), '07:11');
+  assert.match(p.truckText, /^ETD - 3h/);
+  // 1h30 on the ground: ETD - 3h would be before the landing, the ETA rule wins
+  const q = R.computeRow({ flight: 'QQ262', eta: '21:15', etd: '22:45' }, d);
+  assert.equal(t(q.truck), '20:45');
+  assert.match(q.truckText, /^ETA - 30 min/);
+  // after midnight departure
+  assert.equal(t(R.computeRow({ flight: 'QQ190', eta: '21:35', etd: '00:35' }, d).truck), '21:35');
+  // settable per unit or airline
+  const al = R.readRules(k => ({ TURN_TRUCK_ETD_OFFSET_MIN: '-120' })[k]);
+  assert.equal(t(R.computeRow({ flight: 'QQ768', eta: '05:39', etd: '10:11' }, al).truck), '08:11');
+});
+
+test('strip & load late arrival: the truck stays at ETD - 3h until ETA - 30 gets later', () => {
+  const d = R.readRules(() => undefined);
+  const p = R.computeRow({ flight: 'QQ768', eta: '05:39', etd: '10:11' }, d); // truck 07:11
+  const late = R.applyEta(p, p.eta + 60, d); // ETA 06:39, ETA - 30 = 06:09 < 07:11
+  assert.equal(t(late.truck), '07:11');
+  assert.equal(late.moved, false);
+  const veryLate = R.applyEta(p, p.eta + 150, d); // ETA 08:09, ETA - 30 = 07:39
+  assert.equal(t(veryLate.truck), '07:39');
+  assert.equal(veryLate.moved, true);
+  const early = R.applyEta(p, p.eta - 30, d);
+  assert.equal(t(early.truck), '07:11');
+  // Sheet truck typed by hand: it slides with the delay as before
+  const m = R.computeRow({ flight: 'QQ768', eta: '05:39', etd: '10:11', truck: '06:00' }, d);
+  assert.equal(t(R.applyEta(m, m.eta + 60, d).truck), '07:00');
 });
