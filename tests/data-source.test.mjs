@@ -259,3 +259,58 @@ test('night stop: the inbound landing the day before is kept for display (ETA "D
   assert.ok(!b.health.some(h => h.flight === 'ZZ3' && h.level === 'error'), 'a typed "D-1 hh:mm" ETA is not an error');
   assert.equal(r('ZZ5').nightStop, null, 'a same-day ETA wins');
 });
+
+test('applyEdits replays Settings edits over the Sheet rows (relay rules)', () => {
+  const rows = DS.parseCSV('TITLE,,\nFLIGHT,DAYS,ACTIVE\nZZ101,,\nZZ0202,135,\n,,\nZZ300,1,', true);
+  const out = DS.applyEdits(rows, [
+    { action: 'saveRows', rows: [{ match: { FLIGHT: 'ZZ0101', DAYS: '' }, values: { ACTIVE: 'NO' } }, { match: { FLIGHT: 'GONE1', DAYS: '' }, values: { ACTIVE: 'NO' } }] },
+    { action: 'saveRow', match: { FLIGHT: 'ZZ202', DAYS: '135' }, values: { ETA: '10:00', AUTO_STA: 'x' } },
+    { action: 'saveRow', match: null, values: { FLIGHT: 'ZZ900', DAYS: '7' } },
+    { action: 'deleteRow', match: { FLIGHT: 'ZZ300', DAYS: '1' } },
+  ], 'FLIGHT');
+  const t = DS.readUnitRows(out).map(o => [o.FLIGHT, o.ACTIVE || '', o.ETA || '', o.AUTO_STA || '']);
+  assert.deepEqual(t, [['ZZ101', 'NO', '', ''], ['ZZ0202', '', '10:00', ''], ['ZZ900', '', '', '']]); // no row created for GONE1
+  const kv = DS.parseSettings(DS.applyEdits([], [{ action: 'setKv', name: 'seal_to_truck_min', value: '45' }], 'KEY'));
+  assert.equal(kv.SEAL_TO_TRUCK_MIN, '45');
+});
+
+test('with SHEET_WRITE off, edits stay on the device and nothing is posted', async () => {
+  const storage = memStorage(), posts = [];
+  const fetch = async (url, o) => {
+    if (o && o.method === 'POST') { posts.push(url); return { ok: true, json: async () => ({ ok: true }) }; }
+    if (url.includes('gid=0')) return { ok: true, text: async () => UNIT };
+    if (url.includes('gid=11')) return { ok: true, text: async () => AIRLINES };
+    if (url.includes('gid=22')) return { ok: true, text: async () => RULES + '\nLIVE_RELAY_URL,https://relay.example/x,' };
+    return { ok: false, status: 404 };
+  };
+  const c = Object.assign({}, cfg, { SHEET_ID: '' });
+  const ds = DS.create(c, { fetch, storage, search: '?unit=demo' });
+  assert.equal(ds.writeSheet, false);
+  let st = await ds.refresh();
+  assert.ok(st.flights.some(f => f.flight === 'ZZ101'));
+  const r = await ds.edit({ key: 'k', tab: 'DEMO', action: 'saveRow', match: { SI: '1', FLIGHT: 'ZZ101' }, values: { ACTIVE: 'NO' } });
+  assert.deepEqual(r, { ok: true, local: true });
+  assert.equal(posts.length, 0);
+  st = await ds.refresh();
+  assert.ok(!st.flights.some(f => f.flight === 'ZZ101'));
+  assert.equal(ds.localEditCount(), 1);
+  ds.clearLocalEdits();
+  st = await ds.refresh();
+  assert.ok(st.flights.some(f => f.flight === 'ZZ101'));
+});
+
+test('rules per flight (columns of its row) win over the airline and the unit rules', () => {
+  const al = DS.parseAirlines(DS.parseCSV('NAME,IATA,ICAO,SEAL_TO_TRUCK_MIN,TSU_END\nDemo Air One,ZZ,ZZZ,40,14:00'));
+  const raw = [
+    { _row: 2, FLIGHT: 'ZZ101', AIRLINE: 'Demo Air One', ETA: '06:00', ETD: '07:30', DAYS: 'daily' },
+    { _row: 3, FLIGHT: 'ZZ102', AIRLINE: 'Demo Air One', ETA: '06:00', ETD: '07:30', DAYS: 'daily', SEAL_TO_TRUCK_MIN: '55', TSU_END: '120' },
+  ];
+  const b = DS.buildUnit(raw, { unit: 'DEMO', airlines: al, settings: {}, boxTime: [] });
+  const by = f => b.rows.find(r => r.flight === f);
+  assert.equal(by('ZZ101').plan.sealGap, 40);
+  assert.equal(by('ZZ101').rulesFrom, 'airline');
+  assert.equal(by('ZZ102').plan.sealGap, 55);
+  assert.equal(by('ZZ102').rulesFrom, 'flight');
+  assert.equal(by('ZZ102').tsuRuleText, '120');
+  assert.equal(by('ZZ102').tsuRuleFrom, 'flight');
+});

@@ -41,7 +41,7 @@
       lat: g('AIRPORT_LAT', NaN), lon: g('AIRPORT_LON', NaN), airportIcao: String(g('AIRPORT_ICAO', '')).toUpperCase(),
       refreshSec: Math.max(30, g('ADSB_REFRESH_SEC', 60)),
       before: g('ADSB_WINDOW_BEFORE_MIN', 60), after: Math.max(g('ADSB_WINDOW_AFTER_MIN', 600), 60),
-      depLateMin: g('DEP_LATE_MIN', 15),
+      depLateMin: g('DEP_LATE_MIN', 15), depEarlyMax: g('DEP_EARLY_MAX_MIN', 30),
       approachMarginMin: g('APPROACH_MARGIN_MIN', 5), minGsKt: g('MIN_GS_KT', 150), maxPosAgeSec: g('MAX_POSITION_AGE_SEC', 120),
       dayStopMinGround: g('DAY_STOP_MIN_GROUND', 720),
       threshold: g('RECALC_THRESHOLD_MIN', 5), tight: g('TIGHT_SLOT_MIN', 30),
@@ -143,14 +143,24 @@
       payload.partial = upstream.length ? upstream.length + ' lookups refused by the tracking API, retried next update' : null;
     } catch (e) {
       failures++;
+      // The relay answered but the tracking API refused everything: what the relay read from the Sheet
+      // (landings and take-offs already detected today, history medians) is still true and still used.
+      if (payload && (payload.today || payload.history)) {
+        lastPayload = Object.assign({}, lastPayload, { history: payload.history || (lastPayload && lastPayload.history), today: payload.today });
+        seedFromRelay(payload, flights, now);
+        flights.forEach(f => recalc(f, p, nm));
+        saveJSON(STATE_KEY, state);
+      }
       status = { state: 'fallback', at: status.at, error: String(e.message || e) };
       notify();
-      return schedule(Math.min(p.refreshSec * 2 ** failures, Math.max(900, p.refreshSec * 4))); // exponential backoff
+      // Retried at the normal pace: the relay protects the tracking API itself (shared cache, pause after a 429).
+      return schedule(p.refreshSec);
     }
     failures = 0;
     lastPayload = Object.assign({}, payload, { routes: Object.assign({}, lastPayload && lastPayload.routes, payload.routes) });
     process(payload, p, now, nm, flights, inbound, csMap, outMap);
-    status = { state: 'ok', at: Date.now(), error: payload.partial || null };
+    // complete: every lookup answered (an aircraft not found is an answer). One refused: not complete.
+    status = { state: 'ok', at: Date.now(), error: payload.partial || null, complete: !payload.partial };
     if (state.since === undefined) state.since = nm; // live tracking watching since (minutes of the day)
     saveJSON(STATE_KEY, state);
     notify();
@@ -237,7 +247,9 @@
       if (st.departedAt === undefined) {
         const fromGround = st.depState === 'ground';
         const flown = !fromGround && ac.gs > 50 ? (dist / ac.gs) * 60 : 0;
-        st.departedAt = C.round5(nm - (ac.seen_pos || 0) / 60 - flown);
+        const at = C.round5(nm - (ac.seen_pos || 0) / 60 - flown);
+        if (tooEarly(at, f.etd, p)) { row.reason = 'take-off ' + C.m2t(at) + ' would be too early for the ETD: another aircraft with this number, ignored'; outRows.push(row); return; }
+        st.departedAt = at;
         st.depEstimated = !fromGround;
         addLog({ flight: f.flightOut || f.flight, field: 'ETD', old: f.etd, new: C.m2t(st.departedAt), reason: fromGround ? 'take-off detected' : 'seen in flight, take-off time estimated' });
       }
@@ -254,6 +266,15 @@
 
   // Landings and take-offs the relay trigger already detected today (every 15 min, without any screen
   // open): a screen opened later, when the aircraft is out of live coverage, still knows them.
+  // A take-off more than DEP_EARLY_MAX_MIN before the scheduled ETD: the same flight number flown by
+  // another aircraft (earlier leg, other day), never this departure. Minutes of the day, midnight handled.
+  function tooEarly(at, etd, p) {
+    const e = C.t2m(etd), max = p && Number.isFinite(p.depEarlyMax) ? p.depEarlyMax : 30;
+    if (e === null || at === null || at === undefined || !(max > 0)) return false;
+    const d = ((e - at) % 1440 + 2160) % 1440 - 720; // ETD minus take-off, in [-720, 720)
+    return d > max;
+  }
+
   function seedFromRelay(payload, flights, now) {
     const t = payload.today, iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     if (!t || t.date !== iso(now)) return;
@@ -265,8 +286,8 @@
         addLog({ flight: f.flight, field: 'ETA', old: f.eta, new: arr, reason: 'landing detected by the relay' });
       }
       const dep = t.dep && t.dep[String(f.flightOut || f.flight).toUpperCase() + '|' + f.etd];
-      if (dep && st.departedAt === undefined && C.t2m(dep.at) !== null) {
-        st.departedAt = C.t2m(dep.at) + (dep.day && dep.day > t.date ? 1440 : 0); st.depEstimated = !!dep.est;
+      if (dep && st.departedAt === undefined && C.t2m(dep.at) !== null && !tooEarly(C.t2m(dep.at) + (dep.day && dep.day > t.date ? 1440 : 0), f.etd, settings())) {
+        st.departedAt = C.t2m(dep.at) + (dep.day && dep.day > t.date ? 1440 : 0); st.depEstimated = !!dep.est; st.depFromRelay = true;
         addLog({ flight: f.flightOut || f.flight, field: 'ETD', old: f.etd, new: dep.at, reason: 'take-off detected by the relay' + (dep.est ? ' (estimated)' : '') });
       }
     });
@@ -285,7 +306,7 @@
       // A landing or take-off later than now cannot be real (kept in the browser from a wrong reading):
       // forgotten, as is one from the airline that the airline no longer reports.
       if (st.landedAt !== undefined && (st.landedAt > nmNow + 5 || (st.landedBy === 'adb' && !(a && a.arr.actual !== null)))) forgetLanding(st);
-      if (st.departedAt !== undefined && (st.departedAt > nmNow + 5 || (st.depBy === 'adb' && !(a && a.dep.actual !== null)))) { delete st.departedAt; delete st.depBy; delete st.depEstimated; }
+      if (st.departedAt !== undefined && (st.departedAt > nmNow + 5 || (st.depBy !== 'adb' && tooEarly(st.departedAt, f.etd, settings())) || (st.depBy === 'adb' && !(a && a.dep.actual !== null)))) { delete st.departedAt; delete st.depBy; delete st.depEstimated; delete st.depFromRelay; }
       if (!a) { delete st.airline; return; }
       const prev = st.airline || {};
       const al = {
@@ -396,12 +417,14 @@
     if (!st) return null;
     // Relay down: only AeroDataBox (and what it reported) is shown; live tracking data is left aside.
     const relayOk = status.state === 'ok', al = st.airline;
-    if (!relayOk && !al) return null;
+    // Landings and take-offs read from the Sheet by the relay (seedFromRelay) are facts: shown even then.
+    const sheetEvent = st.fromRelay || st.depFromRelay;
+    if (!relayOk && !al && !sheetEvent) return null;
     const extra = { airline: al, cancelled: !!(al && al.cancelled) };
     if (st.landedAt === undefined && al && al.eta !== undefined) return Object.assign(airlineView(f, st, relayOk), extra);
-    if (st.eta === undefined || (!relayOk && st.landedBy !== 'adb')) {
+    if (st.eta === undefined || (!relayOk && st.landedBy !== 'adb' && !st.fromRelay)) {
       const v = Object.assign({ inbound: relayOk ? inboundView(f, st) : null, depGround: relayOk && st.depState === 'ground' }, extra);
-      if (st.departedAt !== undefined && (relayOk || st.depBy === 'adb')) Object.assign(v, { departedAt: st.departedAt, depEstimated: st.depEstimated, out: relayOk ? st.out : null, depBy: st.depBy });
+      if (st.departedAt !== undefined && (relayOk || st.depBy === 'adb' || st.depFromRelay)) Object.assign(v, { departedAt: st.departedAt, depEstimated: st.depEstimated, out: relayOk ? st.out : null, depBy: st.depBy });
       return v.inbound || v.departedAt !== undefined || v.depGround || v.airline ? v : null;
     }
     const plan = f.plan || {}, a = st.applied || {}, p = settings();
@@ -545,6 +568,14 @@
     },
     onUpdate(cb) { listeners.push(cb); },
     status: () => status,
+    // Latest airline read (AUTO_ live columns) among today's flights: 'YYYY-MM-DD HH:MM' unit time, or null.
+    // The screen stays Live on the airline times when aircraft positions are unavailable.
+    airlineAt() {
+      if (!state || state.day !== todayKey(unitNow())) return null;
+      let last = null;
+      Object.values(state.flights).forEach(st => { const c = st && st.airline && st.airline.checkedAt; if (c && (!last || c > last)) last = c; });
+      return last;
+    },
     // Minutes of the day since which live tracking has answered today (null: not yet).
     watchingSince: () => (state && state.day === todayKey(unitNow()) && state.since !== undefined ? state.since : null),
     forFlight, boxSlot, historyFor, setDemo, simulate, resetAll,

@@ -30,7 +30,7 @@ function makeEnv(opts = {}) {
   const ss = { getSheetByName: n => sheets[n] || null, insertSheet: n => sheet(n, []), getName: () => 'Demo book' };
   const cache = new Map(), props = { TRIGGER_MIN: '15', ...(opts.props || {}) };
   let api = {}, adb = () => ({ code: 204 });
-  const adbCalls = [];
+  const adbCalls = [], pointCalls = [], lookups = [];
   const ctx = {
     Date: FakeDate, Math, JSON, parseInt, parseFloat, isFinite, String, Array, Object, RegExp, Error,
     console,
@@ -39,7 +39,7 @@ function makeEnv(opts = {}) {
       get: k => { const e = cache.get(k); return e && e.exp > now ? e.v : null; },
       put: (k, v, ttl) => cache.set(k, { v, exp: now + ttl * 1000 }), remove: k => cache.delete(k) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
-    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => !opts.lockBusy, releaseLock() {} }) },
     Session: { getScriptTimeZone: () => 'UTC' },
     Logger: { log() {} },
     Utilities: { formatDate: (d, tz, f) => {
@@ -52,9 +52,11 @@ function makeEnv(opts = {}) {
         d: String(parseInt(iso.slice(8, 10), 10)), 'HH:mm': iso.slice(11, 16), "yyyy-MM-dd'T'HH:mm": iso.slice(0, 16) }[f];
     } },
     UrlFetchApp: {
-      fetchAll: reqs => reqs.map(r => { const cs = r.url.split('/').pop(); return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ac: api[cs] || [] }) }; }),
+      fetchAll: reqs => { lookups.push(...reqs.map(r => r.url)); return reqs.map(r => { const cs = r.url.split('/').pop(); if (opts.refuse) return { getResponseCode: () => 429, getHeaders: () => ({ 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '3600' }), getContentText: () => '' }; return { getResponseCode: () => 200, getHeaders: () => ({ 'x-ratelimit-remaining': String(opts.remaining ?? 400) }), getContentText: () => JSON.stringify({ ac: api[cs] || [] }) }; }); },
       fetch: (url) => {
         if (url.includes('aerodatabox')) { adbCalls.push(url); const r = adb(url); return { getResponseCode: () => r.code, getContentText: () => JSON.stringify(r.body || {}) }; }
+        // Point query around the airport: every aircraft of the fictive sky, under its callsign.
+        if (url.includes('/v2/point/')) { pointCalls.push(url); if (opts.refuse) return { getResponseCode: () => 429, getHeaders: () => ({ 'x-ratelimit-remaining': '0' }), getContentText: () => '' }; return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ac: Object.entries(api).flatMap(([cs, acs]) => (acs || []).map(a => ({ ...a, flight: cs }))) }) }; }
         return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ ac: [] }) };
       },
     },
@@ -80,7 +82,7 @@ function makeEnv(opts = {}) {
   sheet('RULES_DEMO', [['KEY', 'VALUE', 'DESCRIPTION'], ['AIRPORT_ICAO', 'XXXX', '']]);
   sheet('RULES_NEWU', [['KEY', 'VALUE', 'DESCRIPTION'], ['AIRPORT_ICAO', 'YYYY', '']]);
   return {
-    ctx, sheets, writes, props, adbCalls,
+    ctx, sheets, writes, props, adbCalls, pointCalls, lookups,
     at(iso) { now = new RealDate(iso).getTime(); },
     api(v) { api = v; },
     adb(fn) { adb = fn; },
@@ -252,7 +254,7 @@ test('the public web app stops calling upstream above the per minute limit', () 
   const e = makeEnv();
   e.at('2026-10-06T08:00:00Z');
   let limited = false;
-  for (let i = 0; i < 10 && !limited; i++) {
+  for (let i = 0; i < 40 && !limited; i++) { // at most ADSB_MAX_LOOKUPS (5) lookups per answer
     const cs = Array.from({ length: 40 }, (_, j) => 'QQ' + (i * 40 + j)).join(',');
     const out = JSON.parse(e.ctx.doGet({ parameter: { cs } }));
     limited = out.errors.some(x => x.status === 429);
@@ -270,6 +272,19 @@ test('departures: take-off recorded by the trigger and shared with every screen 
   assert.deepEqual([d[0][0], d[0][2], d[0][3], d[0][5], d[0][6]], ['2026-10-06', 'ZZ790', '12:00', '2026-10-06 12:05', 'yes']);
   const out = JSON.parse(e.ctx.doGet({ parameter: { u: 'DEMO' } }));
   assert.deepEqual(out.today.dep['ZZ790|12:00'], { at: '12:05', day: '2026-10-06', est: true });
+});
+
+test('departures: the same number flown by another aircraft, taken off long before the ETD, is ignored (WS2500 10:00 for 11:00)', () => {
+  const e = makeEnv();
+  // ZZ790 departs 12:00. At 11:05 a ZZC790 is airborne 1000 nm away flying away: take-off about 09:00, another aircraft.
+  e.at('2026-10-06T11:05:00Z'); e.api({ ZZC790: [{ flight: 'ZZC790', lat: 16.67, lon: 0, gs: 480, alt_baro: 36000, track: 0, seen_pos: 0 }] }); e.ctx.recordHistory();
+  const before = (e.sheets.Departures.rows.slice(1).filter(r => r && r[0]));
+  assert.equal(before.length, 0);
+  // The real departure, airborne 40 nm away at 12:10: recorded 12:05.
+  e.at('2026-10-06T12:10:00Z'); e.api({ ZZC790: [{ flight: 'ZZC790', lat: 0.66, lon: 0, gs: 480, alt_baro: 20000, track: 0, seen_pos: 0 }] }); e.ctx.recordHistory();
+  const d = e.sheets.Departures.rows.slice(1).filter(r => r && r[0]);
+  assert.equal(d.length, 1);
+  assert.equal(d[0][5], '2026-10-06 12:05');
 });
 
 test('inbound under number - 1 when FLIGHT_IN is empty; the outbound number flying away is ignored', () => {
@@ -313,7 +328,7 @@ test('AeroDataBox: one FIDS call on the fixed schedule, live columns written, ch
   e.at('2026-10-06T08:02:00Z');
   assert.match(e.ctx.adbTick(), /XXX: 3 movements read, 1 flights updated/);
   assert.equal(e.adbCalls.length, 1);
-  assert.equal(e.adbCalls[0], 'https://prod.api.market/api/v1/aedbx/aerodatabox/flights/airports/Iata/XXX?offsetMinutes=-120&durationMinutes=720&direction=Both&withLeg=true&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false&withLocation=true');
+  assert.equal(e.adbCalls[0], 'https://prod.api.market/api/v1/aedbx/aerodatabox/flights/airports/Iata/XXX?offsetMinutes=-360&durationMinutes=720&direction=Both&withLeg=true&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false&withLocation=true');
   const r = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
   assert.deepEqual([r.AUTO_LIVE_DATE, r.AUTO_ARR_STATUS, r.AUTO_ARR_SCHED, r.AUTO_ARR_REVISED, r.AUTO_DEP_SCHED, r.AUTO_DEP_REVISED],
     ['2026-10-06', 'EnRoute', '2026-10-06 10:00', '2026-10-06 10:25', '2026-10-06 12:00', '2026-10-06 12:40']);
@@ -335,6 +350,25 @@ test('AeroDataBox: one FIDS call on the fixed schedule, live columns written, ch
   assert.equal(e.audit().length - before, 3); // status, actual time, aircraft type
   const usage = Object.fromEntries(e.sheets.ApiUsage.rows.slice(1).map(x => [x[0], x[1]]));
   assert.deepEqual([usage.UNITS_USED, usage.CALLS, usage.MODE], ['4', '2', 'normal']);
+});
+
+test('AeroDataBox: the read goes 6 h back (a morning landing read late morning), ADB_LOOKBACK_MIN changes it', () => {
+  const e = makeEnv({ props: { AERODATABOX_KEY: 'test-key' } });
+  e.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', '']);
+  // read at 11:56 (fixed time 11:00, late): ZZ789 landed at 10:02, ZZ790 still to leave
+  e.adb(fictiveBoard({ arrStatus: 'Arrived', arrAct: '10:02' }));
+  e.at('2026-10-06T11:56:00Z'); e.ctx.adbTick();
+  assert.match(e.adbCalls[0], /offsetMinutes=-360&durationMinutes=720/);
+  const r = e.table('DEMO').find(x => x.FLIGHT === 'ZZ790');
+  assert.deepEqual([r.AUTO_ARR_STATUS, r.AUTO_ARR_ACTUAL], ['Arrived', '2026-10-06 10:02']);
+  const marks = e.sheets.ScheduleCache.rows.filter(x => x.includes('FIDS')).map(x => x.find(v => /^\d\d:\d\d-/.test(String(v))));
+  assert.deepEqual(marks, ['05:56-17:56']);
+  const e2 = makeEnv({ props: { AERODATABOX_KEY: 'test-key' } });
+  e2.sheets.RULES.rows.push(['ADB_LOOKBACK_MIN', '240', '']);
+  e2.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', '']);
+  e2.adb(fictiveBoard());
+  e2.at('2026-10-06T08:02:00Z'); e2.ctx.adbTick();
+  assert.match(e2.adbCalls[0], /offsetMinutes=-240&durationMinutes=720/);
 });
 
 test('AeroDataBox: a runway time before landing is an estimate, never an actual time', () => {
@@ -490,6 +524,37 @@ test('Settings edits: rule set and added, flight row edited, added and deleted, 
   assert.ok(e.audit().some(a => a[1] === 'Settings' && /DEMO row \d+ ZZ790 ETA/.test(a[2]) && a[3] === '10:00' && a[4] === '10:15'));
 });
 
+test('Settings Get data: reads the board now, then refuses a second read within ADB_MIN_GAP_MIN', () => {
+  const e = makeEnv({ props: { AERODATABOX_KEY: 'test-key', EDIT_KEY: 'secret' } });
+  e.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', ''], ['TIMEZONE', 'UTC', '']);
+  e.adb(fictiveBoard());
+  assert.match(post(e, { key: 'x', action: 'adbRead' }).error, /Wrong/);
+  assert.equal(e.adbCalls.length, 0);
+  e.at('2026-10-06T08:02:00Z');
+  const r = post(e, { key: 'secret', action: 'adbRead' });
+  assert.equal(r.ok, true);
+  assert.match(r.result, /XXX: 3 movements read, 1 flights updated/);
+  assert.equal(r.calls, 1);
+  assert.equal(e.adbCalls.length, 1);
+  e.at('2026-10-06T08:05:00Z');
+  const again = post(e, { key: 'secret', action: 'adbRead' });
+  assert.equal(again.ok, false); assert.equal(again.wait, 7); assert.match(again.error, /try again in 7 min/);
+  assert.equal(e.adbCalls.length, 1);
+  e.at('2026-10-06T08:13:00Z');
+  assert.equal(post(e, { key: 'secret', action: 'adbRead' }).ok, true);
+  assert.equal(e.adbCalls.length, 2);
+});
+
+test('Settings Get data: busy when another run holds the lock, nothing called', () => {
+  const e = makeEnv({ lockBusy: true, props: { AERODATABOX_KEY: 'test-key', EDIT_KEY: 'secret' } });
+  e.sheets.RULES_DEMO.rows.push(['AIRPORT_IATA', 'XXX', '']);
+  e.adb(fictiveBoard());
+  e.at('2026-10-06T08:02:00Z');
+  const r = post(e, { key: 'secret', action: 'adbRead' });
+  assert.equal(r.ok, false); assert.equal(r.busy, true); assert.match(r.error, /Busy/);
+  assert.equal(e.adbCalls.length, 0);
+});
+
 test('AeroDataBox: board times in the unit time zone, not the global RULES one', () => {
   const e = makeEnv({ props: { AERODATABOX_KEY: 'test-key' } });
   // Global RULES zone 9 h ahead (like JNB for Toronto): the unit keeps its own zone, the rows still match.
@@ -558,4 +623,75 @@ test('schedules: number - 1 / + 1 guessed as inbound only when it comes back fro
   const r = e.table('NEWU').find(x => x.FLIGHT === 'ZZ92');
   assert.deepEqual([r.AUTO_FLIGHT_IN, r.AUTO_STA, r.AUTO_ORIGIN, r.AUTO_STD], ['ZZ93', '06:40', 'XSCL', '23:50']);
   assert.ok(e.sheets.ScheduleCache.rows.some(x => x[2] === 'DEP' && x[3] === 'ZZ92' && x[12] === 'XSCL')); // destination kept in the cache
+});
+
+
+test('tracking quota: callsigns seen by the point query are never looked up one by one, at most 5 lookups', () => {
+  const e = makeEnv();
+  e.at('2026-10-06T08:00:00Z');
+  e.api({ ZZC1: [{ lat: 0.5, lon: 0, gs: 300, alt_baro: 9000, track: 180, seen_pos: 1 }] });
+  const cs = ['ZZC1'].concat(Array.from({ length: 12 }, (_, j) => 'QQ' + j)).join(',');
+  const out = JSON.parse(e.ctx.doGet({ parameter: { cs, lat: '0', lon: '0', r: '250' } }));
+  assert.equal(e.pointCalls.length, 1);
+  assert.equal(out.cs.ZZC1.length, 1);
+  assert.ok(!e.lookups.some(u => u.endsWith('/ZZC1')));
+  assert.equal(e.lookups.length, 5);
+  assert.deepEqual(out.errors, []);
+});
+
+test('tracking quota: low remaining quota stops the lookups, the point query goes on', () => {
+  const e = makeEnv({ remaining: 210 });
+  e.at('2026-10-06T08:00:00Z');
+  e.ctx.doGet({ parameter: { cs: 'QQ1,QQ2,QQ3', lat: '0', lon: '0', r: '250' } }); // learns remaining 210 from the answers
+  e.at('2026-10-06T08:02:00Z');
+  const before = e.lookups.length;
+  e.ctx.doGet({ parameter: { cs: 'QQ4,QQ5,QQ6,QQ7,QQ8,QQ9,QQ10,QQ11,QQ12,QQ13,QQ14,QQ15', lat: '0', lon: '0', r: '250' } });
+  assert.ok(e.lookups.length - before <= 5);
+  assert.equal(e.pointCalls.length, 2);
+});
+
+test('tracking quota: after a 429 nothing is called for 5 min, the screens get the 429', () => {
+  const e = makeEnv({ refuse: true });
+  e.at('2026-10-06T08:00:00Z');
+  const a = JSON.parse(e.ctx.doGet({ parameter: { cs: 'QQ1', lat: '0', lon: '0', r: '250' } }));
+  assert.ok(a.errors.some(x => x.status === 429));
+  const calls = e.pointCalls.length + e.lookups.length;
+  e.at('2026-10-06T08:04:00Z');
+  const b = JSON.parse(e.ctx.doGet({ parameter: { cs: 'QQ1', lat: '0', lon: '0', r: '250' } }));
+  assert.ok(b.errors.some(x => x.status === 429));
+  e.ctx.recordHistory();
+  assert.equal(e.pointCalls.length + e.lookups.length, calls);
+  e.at('2026-10-06T08:06:00Z'); // pause over: the next call may leave from an address that still has quota
+  e.ctx.doGet({ parameter: { cs: 'QQ1', lat: '0', lon: '0', r: '250' } });
+  assert.ok(e.pointCalls.length + e.lookups.length > calls);
+});
+
+test('the trigger uses one point query, never one call per callsign', () => {
+  const e = makeEnv();
+  e.at('2026-10-06T09:30:00Z'); e.api({ ZZC789: flying(1, 180) }); e.ctx.recordHistory();
+  assert.equal(e.lookups.length, 0);
+  assert.equal(e.pointCalls.length, 1);
+  assert.ok(e.history().some(r => r[1] === 'ZZ789' && r[3]));
+});
+
+test('ADSB_API_BASE script property sends the tracking calls to our own relay', () => {
+  const e = makeEnv({ props: { ADSB_API_BASE: 'https://relay.example.test/' } });
+  e.at('2026-10-06T08:00:00Z');
+  e.ctx.doGet({ parameter: { cs: 'QQ1', lat: '0', lon: '0', r: '250' } });
+  assert.ok(e.pointCalls[0].startsWith('https://relay.example.test/v2/point/'));
+  assert.ok(e.lookups[0].startsWith('https://relay.example.test/v2/callsign/'));
+});
+
+test('hard daily cap: never more than 450 tracking calls per UTC day, lookups stop at 300', () => {
+  const e = makeEnv();
+  let t = new Date('2026-10-06T00:00:30Z').getTime();
+  for (let i = 0; i < 700; i++) { // a screen asking every 2 minutes all day long, with 12 callsigns each time
+    e.at(new Date(t).toISOString()); t += 120000;
+    e.ctx.doGet({ parameter: { cs: Array.from({ length: 12 }, (_, j) => 'QQ' + j).join(','), hex: 'abc123', route: 'QQ1', lat: '0', lon: '0', r: '250' } });
+    if (i % 7 === 0) e.ctx.recordHistory();
+  }
+  const day1 = [...e.pointCalls, ...e.lookups].length;
+  assert.ok(day1 <= 450, 'calls on the first day: ' + day1);
+  assert.ok(e.lookups.length <= 300);
+  assert.ok(e.pointCalls.length > 100, 'the point queries kept their share');
 });

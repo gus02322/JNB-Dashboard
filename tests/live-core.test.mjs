@@ -102,7 +102,7 @@ test('map fraction and arrival status', () => {
   assert.equal(C.mapFraction(20000, 9000), 0);
   assert.equal(C.arrivalStatus(700, 600, null, 5).text, 'ETA in 1h 40m');
   assert.equal(C.arrivalStatus(700, 697, null, 5).text, 'Due now');
-  assert.equal(C.arrivalStatus(700, 720, null, 5).text, 'Scheduled time passed, no live confirmation');
+  assert.equal(C.arrivalStatus(700, 720, null, 5).text, 'Landing not reported yet');
   assert.equal(C.arrivalStatus(700, 720, 712, 5).text, 'Landed 11:52 (live)');
 });
 

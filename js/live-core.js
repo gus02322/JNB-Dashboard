@@ -170,7 +170,7 @@
       return { kind: 'before', text: 'ETA in ' + (h ? h + 'h ' + m + 'm' : m + 'm') };
     }
     if (nowM <= etaM + tolMin) return { kind: 'due', text: 'Due now' };
-    return { kind: 'passed', text: 'Scheduled time passed, no live confirmation' };
+    return { kind: 'passed', text: 'Landing not reported yet' };
   }
 
   function median(values) {

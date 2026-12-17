@@ -17,10 +17,10 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <script src="config.js?v=20261214g"></script>
-<script src="js/rules.js?v=20261214g"></script>
+<script src="js/rules.js?v=20261215b"></script>
 <script src="js/data-source.js?v=20261214g"></script>
-<script src="js/live-core.js?v=20261214g"></script>
-<script src="js/live.js?v=20261214g"></script>
+<script src="js/live-core.js?v=20261217a"></script>
+<script src="js/live.js?v=20261216a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -691,6 +691,69 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
   .wk-col-head .wk-day { font-size: 10px; letter-spacing: 1px; }
 }
 
+/* AI ASSISTANT DEMO */
+#assistant-view { box-sizing: border-box; padding-top: calc(52px * var(--scale)); height: 100vh; overflow: hidden; flex-direction: column; background: var(--bg); }
+.ai-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: 1280px; width: 100%; margin: 0 auto; padding: 14px 20px 10px; box-sizing: border-box; }
+.ai-head { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.ai-title { font-family: var(--font-ui); font-size: 22px; font-weight: 700; color: #eef0fa; display: flex; align-items: center; gap: 8px; }
+.ai-spark { color: #d4a5ff; font-size: 20px; }
+.ai-demo-tag { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #ffcc00; border: 1px solid rgba(255,204,0,0.5); border-radius: 4px; padding: 2px 6px; }
+.ai-conn { font-size: 13px; color: #8fe3b0; display: flex; align-items: center; gap: 7px; }
+.ai-unit { color: var(--text-dim); margin-left: 6px; }
+.ai-unit:not(:empty)::before { content: '· '; }
+.ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #4dffb4; box-shadow: 0 0 8px #4dffb4; flex-shrink: 0; }
+.ai-reset { margin-left: auto; background: transparent; border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-family: inherit; font-size: 12px; }
+.ai-reset:hover { border-color: var(--accent); color: var(--accent); }
+.ai-body { flex: 1; min-height: 0; display: flex; gap: 18px; padding-top: 14px; }
+.ai-chat { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.ai-msgs { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.ai-msg { max-width: 78%; font-size: 15px; line-height: 1.5; }
+.ai-user { align-self: flex-end; background: #0a3a4a; border: 1px solid rgba(0,212,255,0.35); color: #e8f8ff; padding: 9px 14px; border-radius: 14px 14px 4px 14px; }
+.ai-bot { align-self: flex-start; color: var(--text); }
+.ai-text { background: var(--surface2); border: 1px solid var(--border); padding: 10px 14px; border-radius: 14px 14px 14px 4px; }
+.ai-text p { margin: 0 0 6px; } .ai-text p:last-child { margin-bottom: 0; }
+.ai-text ul { margin: 4px 0 8px; padding-left: 20px; } .ai-text li { margin: 3px 0; }
+.ai-text .old-t { margin-left: 2px; }
+.ai-hide { opacity: 0; transform: translateY(4px); }
+.ai-text p, .ai-text li, .ai-text pre { transition: opacity 0.25s, transform 0.25s; }
+.ai-fl { color: var(--accent); font-family: var(--font-mono); font-weight: 700; cursor: pointer; text-decoration: none; border-bottom: 1px dotted rgba(0,212,255,0.5); }
+.ai-fl:hover { border-bottom-style: solid; }
+.ai-dim { color: #8a92a6; font-size: 0.92em; }
+.ai-late { color: #ff8a8a; font-weight: 700; }
+.ai-tool { font-size: 12px; color: #b9a2e0; background: rgba(179,136,255,0.08); border: 1px solid rgba(179,136,255,0.3); border-radius: 8px; padding: 5px 10px; margin-bottom: 6px; display: inline-flex; align-items: center; gap: 8px; }
+.ai-tool.done { color: #8fe3b0; background: rgba(77,255,180,0.06); border-color: rgba(77,255,180,0.25); }
+.ai-tool code, .ai-tools code { font-family: var(--font-mono); font-size: 12px; }
+.ai-spin { width: 11px; height: 11px; border: 2px solid rgba(179,136,255,0.3); border-top-color: #d4a5ff; border-radius: 50%; animation: aiSpin 0.8s linear infinite; }
+@keyframes aiSpin { to { transform: rotate(360deg); } }
+.ai-typing { display: inline-flex; gap: 4px; padding: 4px 0; } .ai-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); animation: aiDot 1s infinite; } .ai-typing i:nth-child(2) { animation-delay: 0.15s; } .ai-typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes aiDot { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+.ai-draft { white-space: pre-wrap; font-family: var(--font-mono); font-size: 13px; background: #161a24; border-left: 3px solid #d4a5ff; padding: 10px 12px; border-radius: 6px; margin: 6px 0; }
+.ai-suggest { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 18px 4px; border-top: 1px solid var(--border); }
+.ai-chip { background: transparent; border: 1px solid rgba(212,165,255,0.45); color: #e2cfff; border-radius: 16px; padding: 6px 12px; font-family: inherit; font-size: 13px; cursor: pointer; }
+.ai-chip:hover:not(:disabled) { background: rgba(212,165,255,0.12); }
+.ai-chip:disabled { opacity: 0.4; cursor: default; }
+.ai-form { display: flex; gap: 8px; padding: 10px 18px 14px; }
+.ai-form input { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 10px 14px; font-size: 15px; font-family: inherit; outline: none; }
+.ai-form input:focus { border-color: #d4a5ff; }
+.ai-form button { width: 44px; border: none; border-radius: 10px; background: #d4a5ff; color: #1a1030; font-size: 16px; cursor: pointer; }
+.ai-side { width: 270px; flex-shrink: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; overflow-y: auto; font-size: 13px; }
+.ai-side-h { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim); margin: 4px 0 8px; }
+.ai-srv { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; color: #eef0fa; } .ai-srv .ai-dim { margin-left: auto; font-size: 11px; }
+.ai-tools { list-style: none; margin: 0 0 14px; padding: 0; } .ai-tools li { padding: 7px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; } .ai-tools code { color: #d4a5ff; } .ai-tools span { color: #8a92a6; font-size: 12px; }
+.ai-side-note { color: #8a92a6; font-size: 12px; line-height: 1.45; }
+.ai-foot { text-align: center; color: var(--text-dim); font-size: 11px; padding-top: 8px; }
+@media (max-width: 768px) {
+  #assistant-view { padding-top: 48px !important; padding-bottom: 72px; }
+  .ai-wrap { padding: 8px 8px 4px; }
+  .ai-head { gap: 8px; padding-bottom: 8px; } .ai-title { font-size: 18px; } .ai-conn { font-size: 11px; order: 3; width: 100%; } .ai-unit { display: none; }
+  .ai-side { display: none; }
+  .ai-body { padding-top: 8px; }
+  .ai-msgs { padding: 12px; } .ai-msg { max-width: 92%; font-size: 14px; }
+  .ai-suggest { flex-wrap: nowrap; overflow-x: auto; padding: 8px 10px 4px; } .ai-chip { white-space: nowrap; flex-shrink: 0; }
+  .ai-form { padding: 8px 10px 10px; } .ai-form input { font-size: 16px; }
+  .ai-foot { font-size: 10px; }
+}
+
 /* FLIGHT SEARCH */
 #search-btn{display:flex;align-items:center;justify-content:center;height:100%;width:44px;min-width:44px;border-left:1px solid var(--border);cursor:pointer;color:var(--text-dim);font-size:18px;transition:all 0.15s;flex-shrink:0;user-select:none;}
 #search-btn:hover{color:var(--accent);background:var(--surface);}
@@ -896,6 +959,8 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .ff-grid label em { font-style: normal; font-size: 10px; }
 .ff-actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
 #config-view .btn-primary { background: var(--accent); color: #000; border: none; border-radius: 6px; padding: 7px 14px; font: 600 12px var(--font-ui); cursor: pointer; }
+.gd-res { margin: 6px 0; font-family: var(--font-mono, monospace); white-space: pre-wrap; }
+.gd-res.ok { color: #3ddc84; } .gd-res.busy { color: #ffb020; } .gd-res.err { color: #ff5566; }
 .cfg-link.armed { color: #ff5566 !important; border-color: #ff5566 !important; }
 .fl-act .cfg-link { padding: 1px 5px; margin: 0 2px 0 0; }
 .dv-row { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
@@ -938,9 +1003,44 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 .tl-hour-sep { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); padding: 10px 4px 2px; letter-spacing: 1px; }
 .tl-now-sep { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--now-line); letter-spacing: 1px; }
 .tl-now-sep::after { content: ''; flex: 1; height: 2px; background: var(--now-line); box-shadow: 0 0 8px var(--now-line); }
+.ff-locked input { opacity: 0.75; cursor: not-allowed; background: transparent !important; border-style: dashed !important; }
+.dev-pills > .dev-lbl { align-self: center; min-width: 64px; margin-right: 4px; }
+#page-name { display: flex; align-items: center; height: 100%; padding: 0 16px; border-left: 1px solid var(--border); font-family: var(--font-ui); font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 768px) { #page-name { display: none; } }
+.app-login { position: fixed; inset: 0; z-index: 10000; background: var(--bg, #0e1117); display: flex; align-items: center; justify-content: center; }
+.app-login form { width: 300px; }
+html.app-locked #topbar, html.app-locked .view, html.app-locked #mob-nav, html.app-locked #mobile-stats { visibility: hidden; }
+@media (max-width: 768px) { html.c12 body #topbar #clock { font-size: 12px !important; letter-spacing: 0 !important; padding: 0 4px !important; } }
 </style>
 </head>
 <body>
+<!-- Sign-in at opening (Charles, 15/12/2026). DEMO ONLY: same screen lock as Settings, the password is in the public code.
+     A screen opened with its device link (?device=...) is not asked. -->
+<div id="app-login" class="settings-login app-login">
+  <form onsubmit="return appLogin(event)" autocomplete="off">
+    <h2>Ops On Time</h2>
+    <label>User<input id="al-user" type="text" autocomplete="off" spellcheck="false"></label>
+    <label>Password<input id="al-pass" type="password" autocomplete="off"></label>
+    <label class="sl-keep"><input type="checkbox" id="al-keep"> Stay logged in on this screen</label>
+    <div id="al-err" class="sl-err"></div>
+    <button type="submit">Sign in</button>
+  </form>
+</div>
+<script>
+(function(){var ok=false;try{ok=sessionStorage.getItem('oot_app_ok')==='1'||localStorage.getItem('oot_app_ok')==='1'||!!localStorage.getItem('oot_device')||/[?&]device=(?!none\b)[^&]+/.test(location.search);}catch(e){}
+  if(ok)document.getElementById('app-login').style.display='none';else{document.documentElement.classList.add('app-locked');setTimeout(function(){var u=document.getElementById('al-user');if(u)u.focus();},60);}})();
+function appLogin(e){
+  if(e)e.preventDefault();
+  var L=(window.ANGA_CONFIG||{}).SETTINGS_LOGIN||{},u=document.getElementById('al-user').value.trim(),pw=document.getElementById('al-pass').value;
+  if(u===L.user&&pw===L.password){
+    try{sessionStorage.setItem('oot_app_ok','1');sessionStorage.setItem('oot_settings_ok','1');if(document.getElementById('al-keep').checked){localStorage.setItem('oot_app_ok','1');localStorage.setItem('oot_settings_ok','1');}}catch(x){}
+    document.getElementById('app-login').style.display='none';document.documentElement.classList.remove('app-locked');document.getElementById('al-pass').value='';
+    if(typeof lockSettings==='function')lockSettings();
+  } else document.getElementById('al-err').textContent='Wrong user or password';
+  return false;
+}
+function appLogout(){try{['oot_app_ok','oot_settings_ok'].forEach(function(k){sessionStorage.removeItem(k);localStorage.removeItem(k);});}catch(e){}location.reload();}
+</script>
 
 <div id="topbar">
   <div class="logo" title=""><span id="logo-name">Ops On Time</span><span class="logo-dot" aria-hidden="true"></span><span id="device-badge" class="device-badge" style="display:none"></span></div>
@@ -964,6 +1064,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div class="spill"><div class="lbl">Next</div><div class="val nxt" id="nxt-ev">-</div></div>
   </div>
   <div id="search-btn" onclick="openSearch()" title="Search flight">🔍</div>
+  <div id="page-name" title="Page shown">Ops</div>
   <div id="hamburger-wrap">
     <div id="hamburger-btn" onclick="toggleHamburger()">
       <span></span><span></span><span></span>
@@ -976,11 +1077,13 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
       <div class="ndrop-item" data-view="tsu" onclick="showProd('tsu');closeHamburger()"><span class="ndrop-dot" style="background:#b388ff"></span>TSU</div>
       <div class="ndrop-item" data-view="deadhead" onclick="showProd('deadhead');closeHamburger()"><span class="ndrop-dot" style="background:#ff88cc"></span>Deadhead</div>
       <div class="ndrop-item" data-view="week" onclick="switchView('week');closeHamburger()"><span class="ndrop-dot" style="background:#aa66ff"></span>Week</div>
+      <div class="ndrop-item" data-view="assistant" onclick="switchView('assistant');closeHamburger()"><span class="ndrop-dot" style="background:#d4a5ff"></span>AI Assistant</div>
       <div class="ndrop-item" data-view="config" onclick="switchView('config');closeHamburger()"><span class="ndrop-dot" style="background:#5a6070"></span>Settings</div>
       <div class="ndrop-sep"></div>
       <div class="ndrop-item" id="drop-live-log" style="display:none" onclick="openLiveLog();closeHamburger()"><span class="ndrop-dot" style="background:#4dffb4"></span>Live log</div>
       <div class="ndrop-item" onclick="togglePanel();closeHamburger()"><span class="ndrop-dot" style="background:var(--accent)"></span>Side panel</div>
-      <div class="ndrop-item" onclick="setAlertOn(!alertSettings.on);closeHamburger()"><span class="ndrop-dot" style="background:#ff6b6b"></span><span id="drop-alerts-lbl">Alerts: on</span></div>
+      <div class="ndrop-item" onclick="setAlertOn(!alertSettings.on);closeHamburger()"><span class="ndrop-dot" style="background:#ff6b6b"></span><span id="drop-alerts-lbl">Alerts: off</span></div>
+      <div class="ndrop-item" onclick="appLogout()"><span class="ndrop-dot" style="background:#5a6070"></span>Sign out</div>
       <div class="ndrop-item" id="drop-demo" style="display:none;" onclick="toggleDemo();closeHamburger()"><span class="ndrop-dot" style="background:#ffcc00"></span><span id="drop-demo-lbl">Demo</span></div>
     </div>
   </div>
@@ -1004,7 +1107,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div id="panel-toggle" onclick="togglePanel()"><span id="panel-toggle-icon">◀</span></div>
     <div class="psec">
       <div class="ptitle ptitle-row"><span>🔔 Alerts</span><button type="button" id="panel-close" onclick="togglePanel()" title="Close the side panel" aria-label="Close the side panel">✕</button></div>
-      <div class="trow"><label>Enable</label><label class="tog"><input type="checkbox" id="alert-on" checked><span class="tog-sl"></span></label></div>
+      <div class="trow"><label>Enable</label><label class="tog"><input type="checkbox" id="alert-on"><span class="tog-sl"></span></label></div>
       <div class="zrow" style="margin-top:6px;"><label>Warn</label><input type="number" id="alert-min" class="alert-min-num" min="1" max="240" step="1" value="15" inputmode="numeric"><span class="alert-min-unit">min</span></div>
       <div style="font-size:9px;color:var(--text-dim);margin-top:4px;"><span id="alert-goals-lbl">Sealing, Trucks</span> · <span id="alert-min-lbl">15</span> min before</div>
       <button class="btn-io btn-import" style="margin-top:8px;font-size:9px;" onclick="testAlert()">⚡ Test Alert</button>
@@ -1015,6 +1118,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
       <div class="zrow"><label>Zoom</label><input type="range" id="zoom-sl" min="1" max="8" value="3" step="0.5"><span id="zoom-v">3x</span></div>
       <div class="zrow"><label>Height</label><input type="range" id="ht-sl" min="44" max="240" value="88" step="4"><span id="ht-v">88</span></div>
       <div class="trow" style="margin-top:4px;"><label>Airline Name</label><label class="tog"><input type="checkbox" id="show-al" checked><span class="tog-sl"></span></label></div>
+      <div class="trow" style="margin-top:4px;"><label>12 h clock (AM/PM)</label><label class="tog"><input type="checkbox" class="clock12-chk" onchange="setClock12(this.checked)"><span class="tog-sl"></span></label></div>
     </div>
     <div class="psec">
       <div class="ptitle">Background</div>
@@ -1069,19 +1173,22 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div class="biz-head"><button class="btn-primary" onclick="openFlightForm('')">+ Add flight</button>
       <button class="cfg-link" onclick="document.getElementById('xlsx-import').click()">Import Excel</button>
       <button class="cfg-link" onclick="exportExcel()">Export to Excel</button>
+      <button class="cfg-link" id="adb-get-btn" onclick="openGetData()" title="Read the latest flight times now (API ADB). Asks before calling: each read uses credits.">⟳ Get data</button>
       <input type="file" id="xlsx-import" accept=".xlsx,.xls,.csv" style="display:none" onchange="importExcel(this)"></div>
+    <div id="cfg-getdata" class="ff-box" style="display:none"></div>
     <div id="cfg-import" class="ff-box" style="display:none"></div>
     <div id="cfg-flight-form" class="ff-box" style="display:none"></div>
     <div class="biz-head fvis-bar"><input id="fvis-q" type="search" placeholder="Search flight (e.g. XA101)" oninput="setFlightQuery(this.value)" autocomplete="off"><span id="cfg-fvis" class="fvis-ctl"></span></div>
-    <p class="sys-help">Ticked = the flight appears on every screen. Unticked = hidden everywhere (Sheet column ACTIVE = NO).</p>
+    <p class="sys-help" id="fvis-help">Ticked = the flight appears on the screens. Unticked = hidden.</p>
     <div id="cfg-flights"></div></div>
   <div class="csec wide" data-stab="rules"><h2>Business rules</h2><div id="cfg-brules"></div></div>
   <div class="csec wide" data-stab="rules"><h2>Rules per airline</h2><p class="sys-help">Pre-filled times of each airline's flights, short haul and long haul (by flight time). An empty box uses the general rule above (shown in grey). The Box Time is always before the sealing.</p><div id="cfg-al-rules"></div></div>
+  <div class="csec wide" data-stab="rules"><h2>Rules per flight</h2><p class="sys-help">Times for one flight only, over its airline's rules. An empty box uses the airline's rule, else the general rule (shown in grey).</p><div id="cfg-fl-rules"></div></div>
   <div class="csec wide" data-stab="admin"><h2>Airlines</h2><div id="cfg-airlines"></div></div>
-  <div class="csec wide" data-stab="system"><h2>Editing from the app</h2><p class="sys-help">Changes made in Settings are written to the Sheet through the relay. They need the edit password set in the relay.</p><div class="biz-head"><span class="biz-note">Edit password = EDIT_KEY of the relay (Apps Script, Script properties). Kept for this browser session only.</span></div>
-    <div class="biz-head"><input id="cfg-edit-key" type="password" autocomplete="off" placeholder="Edit password"><button class="cfg-link" onclick="setEditKey(document.getElementById('cfg-edit-key').value);showToast('Edit password set')">Set</button></div></div>
+  <div class="csec wide" data-stab="system"><h2>Editing from the app</h2><div id="cfg-edit-mode"></div><div class="biz-head sheet-write-only"><span class="biz-note">Edit password = EDIT_KEY of the relay (Apps Script, Script properties). Kept for this browser session only.</span></div>
+    <div class="biz-head sheet-write-only"><input id="cfg-edit-key" type="password" autocomplete="off" placeholder="Edit password"><button class="cfg-link" onclick="setEditKey(document.getElementById('cfg-edit-key').value);showToast('Edit password set')">Set</button></div></div>
   <div class="csec wide" data-stab="system" id="cfg-rules-sec"><h2>Other settings (read only: API, system)</h2><p class="sys-help">Technical settings of the RULES tab: data sources, live tracking, time zone. They are changed in the Sheet by the administrator, not here.</p><div id="cfg-rules"></div></div>
-  <div class="csec wide" data-stab="system" id="cfg-unit-sec"><h2>Site</h2><p class="sys-help">The site shown on all screens, its airport and time zone. Changing it switches every screen at its next refresh.</p><div id="cfg-unit"></div></div>
+  <div class="csec wide" data-stab="system" id="cfg-unit-sec"><h2>Site</h2><p class="sys-help">The site shown on this screen, its airport and time zone.</p><div id="cfg-unit"></div></div>
   <div class="csec" data-stab="system" id="cfg-sync-sec"><h2>Sync and tracking</h2><p class="sys-help">When the flight list was last read from the Sheet, the state of live tracking (API ADSB), and the use of the flight data service (API ADB) (read only on request, to save credits). Refresh now reads the Sheet again.</p><div id="cfg-sync"></div></div>
   <div class="csec" data-stab="system" id="cfg-health-sec"><h2>Data health</h2><p class="sys-help">Checks of the flight list: missing or unreadable times, duplicates, and Sheet times that differ from the rules. Error = row ignored; warning = shown but to check; check = differs from the rule; info = for information.</p><div id="cfg-health"></div></div>
   <div class="csec" data-stab="system" id="cfg-stats-sec"><h2>Flights per day</h2><p class="sys-help">Number of flights and events (arrival, departure, sealing, truck) for each day of the week.</p><div id="cfg-stats"></div></div>
@@ -1127,10 +1234,11 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
       </div>
       <div class="haul-row"><select class="haul-sel" onchange="setHaul(this.value)" title="Long haul = flight time of LONG_HAUL_MIN or more"><option value="all">All flights</option><option value="long">Long haul</option><option value="short">Short haul</option></select></div>
       <label class="tl-list-tog"><input type="checkbox" class="tlmode-chk" onchange="setTlMode(this.checked?'list':'cards')"><span>List view</span></label>
+      <label class="tl-list-tog"><input type="checkbox" class="clock12-chk" onchange="setClock12(this.checked)"><span>12 h clock (AM/PM)</span></label>
     </div>
     <div class="dr-section">
       <div class="dr-section-title">🔔 Alerts (Seal &amp; Truck)</div>
-      <div class="dr-tog-row"><label>Enable alerts</label><label class="tog"><input type="checkbox" id="dr-alert-on" checked onchange="setAlertOn(this.checked)"><span class="tog-sl"></span></label></div>
+      <div class="dr-tog-row"><label>Enable alerts</label><label class="tog"><input type="checkbox" id="dr-alert-on" onchange="setAlertOn(this.checked)"><span class="tog-sl"></span></label></div>
       <div class="dr-row"><label>Warn before</label><input type="number" id="dr-alert-min" class="alert-min-num" min="1" max="240" step="1" value="15" inputmode="numeric" onchange="setAlertMin(this.value)"><span class="alert-min-unit">min</span></div>
       <button class="dr-btn dr-btn-test" style="margin-top:4px;" onclick="testAlert()">⚡ Test Alert</button>
     </div>
@@ -1245,6 +1353,40 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
     <div class="dp-note">Loop: a delay on one flight, a cancellation on another, then a reset. Works on any date.</div>
   </div>
 </div>
+<!-- AI ASSISTANT DEMO VIEW (scripted, no AI service called: js/assistant-demo.js) -->
+<div id="assistant-view" class="view">
+  <div class="ai-wrap">
+    <div class="ai-head">
+      <div class="ai-title"><span class="ai-spark">✦</span>Ops Assistant <span class="ai-demo-tag">Demo</span></div>
+      <div class="ai-conn"><span class="ai-dot"></span>Connected to Ops On Time via MCP<span class="ai-unit" id="ai-unit"></span></div>
+      <button type="button" class="ai-reset" onclick="AiDemo.reset()" title="Start a new conversation">New chat</button>
+    </div>
+    <div class="ai-body">
+      <div class="ai-chat">
+        <div id="ai-msgs" class="ai-msgs"></div>
+        <div id="ai-suggest" class="ai-suggest"></div>
+        <form class="ai-form" onsubmit="return AiDemo.submit(event)" autocomplete="off">
+          <input id="ai-input" type="text" placeholder="Ask about today's operations…" spellcheck="false">
+          <button type="submit" aria-label="Send">➤</button>
+        </form>
+      </div>
+      <aside class="ai-side">
+        <div class="ai-side-h">MCP server</div>
+        <div class="ai-srv"><span class="ai-dot"></span><b>ops-on-time</b><span class="ai-dim">read only</span></div>
+        <div class="ai-side-h">Tools</div>
+        <ul class="ai-tools">
+          <li><code>get_day_summary</code><span>Flights, events and delays of a day</span></li>
+          <li><code>get_delays</code><span>Late arrivals and departures, with the times moved</span></li>
+          <li><code>get_flight</code><span>ETA, sealing, trucks and ETD of one flight</span></li>
+          <li><code>get_events</code><span>Board events in a time window</span></li>
+          <li><code>draft_message</code><span>Draft a message for a team (never sent)</span></li>
+        </ul>
+        <div class="ai-side-note">The assistant reads the same board as this screen. Any MCP client (Claude, ChatGPT, Copilot…) can connect to it.</div>
+      </aside>
+    </div>
+    <div class="ai-foot">Demo: answers are scripted from the board's data. No AI service is called.</div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <div id="live-log-overlay" onclick="if(event.target===this)closeLiveLog()">
@@ -1255,6 +1397,7 @@ button.cfg-link { background: none; cursor: pointer; font-family: inherit; }
 </div>
 
 <script src="js/settings-admin.js?v=20261214g"></script>
+<script src="js/assistant-demo.js?v=20261215a"></script>
 <script>
 const CFG=window.ANGA_CONFIG;
 // Wall clock of the unit (TIMEZONE in RULES / RULES_<UNIT>): every "now" of the app reads it.
@@ -1414,7 +1557,7 @@ function depLate(f,L){
   const sc=AngaLiveCore.schedule(f);if(sc.nextDayEtd)return null;
   const etd=L&&L.etd!==undefined?L.etd:sc.etd,late=Math.round(nowMins()-etd),since=AngaLive.watchingSince();
   // Only when live tracking was already watching at the ETD: otherwise a take-off may simply have been missed.
-  if(since===null||since>etd+5||AngaLive.status().state!=='ok')return null;
+  if(since===null||since>etd+5||AngaLive.status().state!=='ok'||!AngaLive.status().complete)return null; // a refused lookup is not "not airborne"
   return late>=AngaData.setting('DEP_LATE_MIN',15)&&late<=180?late:null;
 }
 const STATUS_LBL={live:'Live',estimated:'Live · estimated',scheduled:'Scheduled',delayed:'Delayed',cancelled:'Cancelled'};
@@ -1543,7 +1686,7 @@ function buildTimeline(){
 
 // Timeline layout (side panel "List view"): cards (default) or list (airport board).
 function tlMode(){return ds.tlMode==='list'?'list':'cards';}
-function setTlMode(v){ds.tlMode=v;document.querySelectorAll('.tlmode-chk').forEach(el=>{el.checked=tlMode()==='list';});saveData();const ti=document.getElementById('tl-inner');if(ti)ti.innerHTML='';buildTimeline();setTimeout(scrollToNow,50);}
+function setTlMode(v){ds.tlMode=v;document.querySelectorAll('.tlmode-chk').forEach(el=>{el.checked=tlMode()==='list';});saveData();const ti=document.getElementById('tl-inner');if(ti)ti.innerHTML='';buildTimeline();const pv=document.getElementById('production-view');if(pv&&pv.classList.contains('active')){prodScrolled=false;buildProductionView();}setTimeout(scrollToNow,50);}
 function buildTimelineDesktop(inner,evs,nm){
   const mode=tlMode();
   inner.classList.toggle('tl-list',mode==='list');
@@ -1706,11 +1849,38 @@ document.addEventListener('click',function(e){
   if(wrap&&!wrap.contains(e.target))closeHamburger();
 });
 
+/* 12 h clock (AM/PM), an option of each screen (Charles, 15/12/2026). Times stay 24 h everywhere in the data and in
+   the input boxes; only the text shown on screen is rewritten ("14:05" -> "2:05 PM", "14:05:09" -> "2:05:09 PM"). */
+const CLOCK12_KEY='oot_clock12';
+let clock12=(()=>{try{return localStorage.getItem(CLOCK12_KEY)==='1';}catch(e){return false;}})(),_c12obs=null;
+const C12_RE=/\b([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?(?![:\d]|\s?[AP]M)/g;
+function to12(t){return t.replace(C12_RE,(m,h,mm,ss)=>{const H=+h,ap=H<12?'AM':'PM',h12=H%12||12;return h12+':'+mm+(ss||'')+' '+ap;});}
+function c12Node(n){
+  if(n.nodeType===3){const p=n.parentNode;if(!p||/^(SCRIPT|STYLE|TEXTAREA|OPTION)$/.test(p.nodeName)||(p.closest&&p.closest('.no12')))return;const v=n.nodeValue;if(v&&C12_RE.test(v)){C12_RE.lastIndex=0;n.nodeValue=to12(v);}C12_RE.lastIndex=0;return;}
+  if(n.nodeType===1&&!/^(SCRIPT|STYLE|TEXTAREA|SELECT)$/.test(n.nodeName)){const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);const l=[];while(w.nextNode())l.push(w.currentNode);l.forEach(c12Node);}
+}
+function applyClock12(){
+  document.querySelectorAll('.clock12-chk').forEach(el=>{el.checked=clock12;});document.documentElement.classList.toggle('c12',clock12);
+  if(_c12obs){_c12obs.disconnect();_c12obs=null;}
+  if(!clock12)return;
+  c12Node(document.body);
+  _c12obs=new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')c12Node(m.target);else m.addedNodes.forEach(c12Node);}});
+  _c12obs.observe(document.body,{subtree:true,childList:true,characterData:true});
+}
+function setClock12(on){clock12=!!on;try{localStorage.setItem(CLOCK12_KEY,clock12?'1':'0');}catch(e){}if(!clock12){location.reload();return;}applyClock12();}
+document.addEventListener('DOMContentLoaded',applyClock12);
+if(document.readyState!=='loading')setTimeout(applyClock12,0);
+
+// Name of the page shown, in the top bar between the search and the menu (Charles, 15/12/2026).
+function updatePageName(v){const el=document.getElementById('page-name');if(!el)return;
+  const n={timeline:'Ops',airline:'Airlines',week:'Week',assistant:'AI Assistant',config:'Settings'}[v]||(v==='production'?{box:'Production',tsu:'TSU',deadhead:'Deadhead'}[prodMode]||'Production':v);
+  el.textContent=n;}
 function switchView(v){
   document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.ndrop-item').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.mob-ntab').forEach(el=>el.classList.remove('active'));
   document.getElementById(v+'-view').classList.add('active');
+  updatePageName(v);
   // update dropdown active
   document.querySelectorAll('.ndrop-item').forEach(el=>{
     if(el.dataset.view===v||(v==='timeline'&&el.dataset.view==='timeline'))el.classList.add('active');
@@ -1725,6 +1895,7 @@ function switchView(v){
   else prodMode='box';
   if(v==='week')buildWeekView();
   if(v==='config')lockSettings();
+  if(v==='assistant'&&window.AiDemo)AiDemo.build();
   placePanel(v);
   closeDrawer();
 }
@@ -1782,7 +1953,7 @@ function setSettingsTab(t){
   renderConfig();renderUnitPanels();
 }
 function renderConfig(){
-  renderAlertChoices();renderAirlinesAdmin();renderBusinessRules();renderAirlineRules();renderDevices();
+  renderAlertChoices();renderAirlinesAdmin();renderBusinessRules();renderAirlineRules();if(typeof renderFlightRules==='function')renderFlightRules();renderDevices();if(typeof renderEditMode==="function")renderEditMode();
   const zm=document.getElementById('cfg-zm');if(zm)zm.value=ds.zoom;
   const zmv=document.getElementById('cfg-zm-v');if(zmv)zmv.textContent=ds.zoom+'x';
   const ht=document.getElementById('cfg-ht');if(ht)ht.value=ds.blockH;
@@ -1800,15 +1971,16 @@ function renderConfig(){
 }
 
 /* ALERTS: Sealing & Truck ONLY */
-let alertSettings={on:true,min:15,goals:{eta:false,seal:true,truck:true,etd:false},offAirlines:[]},alertedKeys=new Set(),_alertDismissTimer=null;
+// Sound and pop-up alerts are OFF by default (Charles, 15/12/2026): switched on by hand on each screen.
+let alertSettings={on:false,min:15,goals:{eta:false,seal:true,truck:true,etd:false},offAirlines:[]},alertedKeys=new Set(),_alertDismissTimer=null;
 
 function loadAlertSettings(){
-  const s=localStorage.getItem('cop_alerts');if(s)alertSettings={...alertSettings,...JSON.parse(s)};
+  const s=localStorage.getItem('cop_alerts');if(s){const o=JSON.parse(s);if(!o.v2)o.on=false;alertSettings={...alertSettings,...o};} // older saves: back to off once
   ['alert-on','dr-alert-on','cfg-alert-on'].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=alertSettings.on;});{const dl=document.getElementById('drop-alerts-lbl');if(dl)dl.textContent='Alerts: '+(alertSettings.on?'on':'off');}
   ['alert-min','dr-alert-min','cfg-alert-min'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=alertSettings.min;});
   updateAlertMinLabel();renderAlertChoices();
 }
-function saveAlertSettings(){localStorage.setItem('cop_alerts',JSON.stringify(alertSettings));renderAlertChoices();}
+function saveAlertSettings(){alertSettings.v2=true;localStorage.setItem('cop_alerts',JSON.stringify(alertSettings));renderAlertChoices();}
 // Settings > Alerts: which goals and which airlines raise an alert (saved on this device).
 const ALERT_GOALS=[['eta','ETA','#4dffb4'],['seal','Sealing','#ffaa44'],['truck','Trucks','#ff6b6b'],['etd','ETD','#66aaff']];
 function alertWanted(ev){
@@ -2038,6 +2210,31 @@ function buildProductionView(){
     nowWrap.style.cssText=`top:${nm*pxpm}px;position:absolute;left:0;right:0;height:3px;`;
     nowWrap.innerHTML=`<span class="now-label">NOW · ${fmtMins(nm)}</span><span class="now-dot"></span>`;
     inner.appendChild(nowWrap);
+  }
+  // List view (side panel "List view", same choice as Ops): one row per slot, airport board style.
+  if(!mobile&&tlMode()==='list'){
+    inner.innerHTML='';inner.style.height='auto';inner.style.paddingTop=inner.style.paddingBottom='8px';
+    const slotsL=prodSlots().slice().sort((a,b)=>t2m(a.time)-t2m(b.time));
+    if(!slotsL.length){const em=document.createElement('div');em.className='empty-state';em.textContent=PROD_MODES[prodMode].empty;inner.appendChild(em);}
+    let nowIn=false,lastH=-1;
+    const nowSep=()=>{const d=document.createElement('div');d.className='tl-now-sep';d.textContent='NOW · '+fmtMins(nm);inner.appendChild(d);};
+    const accent=prodMode==='tsu'?'#b388ff':prodMode==='deadhead'?'#ff88cc':null;
+    for(const s of slotsL){
+      const mins=t2m(s.time);if(mins<0)continue;
+      const isD=s.day==='D',isPast=isD&&nm>=0&&mins<nm;
+      if(nm>=0&&!nowIn&&isD&&mins>=nm){nowIn=true;nowSep();}
+      const h=Math.floor(mins/60);if(h!==lastH){lastH=h;const sep=document.createElement('div');sep.className='tl-hour-sep';sep.textContent=fmtMins(h*60);inner.appendChild(sep);}
+      const c=accent||(isD?'#66aaff':'#ffaa44');
+      const r=document.createElement('div');
+      r.className=`tl-row${isPast?' past':''}${s.hold?' is-cancelled':''}`;r.style.borderLeftColor=getColor(s.airline);
+      r.innerHTML=`<span class="tlr-time">${s.hold?'<s class="old-t">'+s.time+'</s>':s.time}${s.auto?' <s class="old-t">'+s.sched+'</s>':''}</span><span class="tlr-type" style="color:${c}">${PROD_MODES[prodMode].lbl} <span class="st-chip" style="color:${c};border-color:${c}66">${esc(s.day)}</span>${s.hold?' <span class="st-chip st-cancelled">Hold production</span>':''}</span><span class="tlr-flight">${esc(s.flight||'')}</span><span class="tlr-al">${esc(s.airline||'')}</span><span class="tlr-sub">${esc([s.forDate,(s.positions||[]).join(', ')].filter(Boolean).join(' · '))}</span>`;
+      r.addEventListener('click',()=>openFlightSheet(s.flightId));
+      inner.appendChild(r);
+    }
+    if(nm>=0&&!nowIn&&slotsL.length)nowSep();
+    inner.style.minWidth='unset';inner.style.width='100%';
+    if(nm>=0)setTimeout(()=>{if(!prodScrolled){const n=inner.querySelector('.tl-now-sep');if(n)scroll.scrollTop=Math.max(0,n.offsetTop-160);}prodScrolled=true;},50);
+    return;
   }
   const LANE=Math.round(62*uiScale()),GAP=4,BW=Math.round(200*uiScale());
   let nowInserted=false,lastHour=-1;
@@ -2420,6 +2617,14 @@ function renderFlightView(){
     const path=style==='solid'?'fill="#eef0fa" stroke="#00d4ff" stroke-width="1"':style==='est'?'fill="none" stroke="#9fb4c8" stroke-width="1.6" stroke-dasharray="2.5 2"':style==='theor'?'fill="#2a303b" stroke="#aab3c5" stroke-width="1.6" stroke-dasharray="2.5 2"':'fill="none" stroke="#5f6878" stroke-width="1.4" stroke-dasharray="2 2"';
     return`<g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" ${path}/></g>`;};
   const trail=(u,color,w,op)=>{const pts=[];for(let i=0;i<=40;i++)pts.push(q(u*i/40).map(v=>v.toFixed(1)).join(','));return`<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" opacity="${op||1}"/>`;};
+  // An aircraft on the ground at the hub: drawn inside the airport circle, next to its dot, nose towards
+  // the left end of the arc (destination). solid: departure aircraft at the gate; hollow grey: an arrival
+  // expected on the ground whose landing nobody reported (never drawn on the arc as if still flying).
+  const parked=style=>{const a=q(uRing),b=q(uRing-0.01),ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
+    const path=style==='solid'?'fill="#eef0fa" stroke="#66aaff" stroke-width="1"':'fill="#6b7486" stroke="#aab3c5" stroke-width="1"';
+    return`<g transform="translate(${P2[0]-24},${P2[1]-6}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" ${path}/></g>`;};
+  // Arrival time passed and no landing reported (no AeroDataBox actual time, not seen by live tracking).
+  const dueTxt=()=>`Due on the ground since ${m2t(t.eta)} (scheduled) · landing time not reported yet`;
   let posTxt='Waiting for a live position: the aircraft is not in live coverage yet',waiting=true,svg='';
   const fl=(alt)=>typeof alt==='number'?' · FL'+String(Math.round(alt/100)).padStart(3,'0'):'';
   // Airports of the route (Airports tab): progress on the route, km flown and km to go.
@@ -2449,28 +2654,32 @@ function renderFlightView(){
     svg=trail(u,'#00d4ff',2.5)+icon(u,'solid');posTxt=`In flight${org?' from '+esc(org.iata||org.icao):''} · ${kmTxt} · ${Math.round(P.gs||0)} kt${fl(P.alt)}`;}
   else if((level==='lost'&&L.dr)||(level==='airline'&&L.adsb&&L.adsb.dr)){waiting=false;const LL=level==='lost'?L:L.adsb,dr=LL.dr,u=nearU(C.mapFraction(dr.distKm,maxKm)),du=dr.uncKm/maxKm;
     const seg=[];for(let i=0;i<=20;i++)seg.push(q(Math.max(0,u-du)+(Math.min(1,u+du)-Math.max(0,u-du))*i/20).map(v=>v.toFixed(1)).join(','));
-    svg=trail(u,'#4a6274',2,0.9)+`<polyline points="${seg.join(' ')}" fill="none" stroke="#00d4ff" stroke-width="12" stroke-linecap="round" opacity="0.18"/>`+icon(dr.arrived?1:u,'est');
+    // Probably arrived: the whole route drawn, the aircraft above the airport like a landing (not rotated on the
+    // airport circle, which the stretched map squashed), and no uncertainty band left floating before the airport.
+    svg=dr.arrived?trail(1,'#4a6274',2,0.9)+`<g transform="translate(${P2[0]},${P2[1]-22})"><path d="${PLANE_PATH}" fill="none" stroke="#9fb4c8" stroke-width="1.6" stroke-dasharray="2.5 2"/></g>`
+      :trail(u,'#4a6274',2,0.9)+`<polyline points="${seg.join(' ')}" fill="none" stroke="#00d4ff" stroke-width="12" stroke-linecap="round" opacity="0.18"/>`+icon(u,'est');
     posTxt=(dr.arrived?'Live · estimated: probably arrived. ':'Live · estimated position. ')+`Last seen ${fmtAge(LL.ageMin)} ago`+(dr.arrived?'':` · about ${fmtKm(dr.distKm)} ± ${fmtKm(dr.uncKm)} · confidence ${dr.confidence}`);}
   else if(cx){waiting=false;posTxt='Flight cancelled: events struck, alerts off, Box Time on hold';}
   else if(simOn){waiting=false;posTxt='Demo simulation: ETA '+m2t(L.eta)+' instead of '+m2t(sc.eta)+(L.dayStop?' · day stop: plan kept':'');}
   else if(!liveOn())posTxt='Live tracking is off: scheduled times shown';
   else if(sc.eta===null)posTxt='Departure only: no inbound aircraft to track';
   else if(isToday(viewDate)&&sc.etd!==null&&nowMins()>sc.etd+30&&!(L&&L.airline)){waiting=false;posTxt='Departure scheduled at '+m2t(sc.etd)+': not seen by live tracking yet (no coverage on this route, or the relay trigger has not run). Check the flight tracker link below.';}
-  else if(isToday(viewDate)&&nowMins()>t.eta+30&&!(L&&L.airline)){waiting=false;svg=`<g transform="translate(${P2[0]},${P2[1]-22})" opacity="0.6"><path d="${PLANE_PATH}" fill="none" stroke="#5f6878" stroke-width="1.4" stroke-dasharray="2 2"/></g>`;posTxt='Arrival time passed: no live confirmation';}
+  else if(isToday(viewDate)&&nowMins()>t.eta+30&&!(L&&L.airline)){waiting=false;svg=trail(1,'#5f6878',1.6,0.8)+parked('due');posTxt=dueTxt();}
   else{
     // Theoretical position (SHOW_SCHEDULE_ESTIMATE): grey, hollow icon, always labelled, never shown as observed.
     const th=theoretical(f,t.eta);
     if(th&&th.state==='enroute'){waiting=false;const u=nearU(th.totalKm>0?C.mapFraction(th.distKm,th.totalKm):C.mapFraction(th.distKm,maxKm)),a=q(u);svg=trail(u,'#5f6878',1.6,0.8)+icon(u,'theor')+`<text x="${a[0].toFixed(1)}" y="${(a[1]-14).toFixed(1)}" fill="#9aa3b5" font-size="11" text-anchor="middle" font-family="Inter,sans-serif">~${fmtKm(th.distKm)}</text>`;posTxt=`Theoretical position (not seen live), from the ETA and a typical cruise speed · about ${fmtKm(th.distKm)} from ${esc(hub)}`;}
     else if(th&&th.state==='notdeparted'){posTxt=`Not seen yet · theoretical take-off from ${esc(f.originIcao)} about ${m2t(th.depM)} (scheduled ETA minus the flight time), not observed`;}
-    else if(th&&th.state==='arriving'){waiting=false;svg=trail(uRing,'#5f6878',1.6,0.8)+icon(uRing,'theor');posTxt=`Not seen yet · theoretically on final approach (scheduled ETA), not observed`;}
+    else if(th&&th.state==='arriving'&&nowMins()>t.eta+5){waiting=false;svg=trail(1,'#5f6878',1.6,0.8)+parked('due');posTxt=dueTxt();}
+    else if(th&&th.state==='arriving'){waiting=false;svg=trail(uRing,'#5f6878',1.6,0.8)+icon(uRing,'theor');posTxt=`Expected to land at ${m2t(t.eta)} (scheduled) · landing time not reported yet`;}
     else if(isToday(viewDate)&&sc.eta>nowMins()+AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))posTxt='Tracking starts '+fmtDur(AngaData.setting('ADSB_WINDOW_AFTER_MIN',600))+' before the scheduled ETA';
   }
   // Departure only, not taken off yet: the aircraft is on the ground at the hub, nose towards its destination (left end).
   const etdPassed=sc.eta===null&&sc.etd!==null&&isToday(viewDate)&&nowMins()>(t.etd??sc.etd)+30;
   if(etdPassed&&!departed&&!cx&&posTxt==='Departure only: no inbound aircraft to track'){waiting=false;svg='';posTxt='Departure time passed ('+m2t(t.etd??sc.etd)+'): take-off not seen live';}
   const atHub=sc.eta===null&&!departed&&!cx&&!etdPassed;
-  if(atHub){const a=q(uRing),b=q(uRing-0.01),ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI,dest=apOf(f.adb&&f.adb.dest),hubAp=apOf(hub);
-    svg=`<g transform="translate(${a[0].toFixed(1)},${a[1].toFixed(1)}) rotate(${ang.toFixed(1)})"><path d="${PLANE_PATH}" fill="#eef0fa" stroke="#66aaff" stroke-width="1"/></g>`;
+  if(atHub){const dest=apOf(f.adb&&f.adb.dest),hubAp=apOf(hub);
+    svg=parked('solid');
     if(posTxt==='Departure only: no inbound aircraft to track'){waiting=false;posTxt='On the ground at '+esc(hubAp?(hubAp.city||hubAp.iata||hub):hub)+(sc.etd!==null?' · departs '+m2t(t.etd??sc.etd):'')+(dest?' to '+esc(dest.city||dest.iata||dest.icao):'');}}
   else if(waiting)svg=`<g transform="translate(${P0[0]+14},${P0[1]-6}) rotate(-25)" opacity="0.45"><path d="${PLANE_PATH}" fill="none" stroke="#8a93a6" stroke-width="1.4"/></g>`;
   // Route airports, one at each end: the hub on the right; on the left the destination for a departure
@@ -2595,13 +2804,20 @@ function updateLiveIndicator(){
   const on=liveOn();
   [['live-status','flex'],['live-credit','block'],['drop-live-log','flex'],['dr-credit','block']].forEach(([id,d])=>{const el=document.getElementById(id);if(el)el.style.display=on?d:'none';});
   if(!on)return;
-  const st=AngaLive.status(),ok=st.state==='ok',el=document.getElementById('live-status'),pad=v=>String(v).padStart(2,'0');
+  const st=AngaLive.status(),tracking=st.state==='ok'&&st.complete,el=document.getElementById('live-status'),pad=v=>String(v).padStart(2,'0');
+  // Live tracking counts only when every lookup was answered (Augustin 15/12: one refusal is not Live).
+  // Aircraft positions unavailable: Live only when the last airline sync really succeeded (ApiUsage
+  // LAST_RESULT "... movements read ...") and this screen holds airline times of today from it.
+  const u=AngaData.get().apiUsage||{},synced=/movements read/.test(u.LAST_RESULT||'')&&!!u.LAST_CALL_AT;
+  const alAt=AngaLive.airlineAt?AngaLive.airlineAt():null;
+  const airline=!tracking&&synced&&!!alAt,ok=tracking||airline;
   el.classList.toggle('fallback',!ok);
   const ml=document.getElementById('mob-live');if(ml){ml.classList.add('on');ml.classList.toggle('fallback',!ok);document.getElementById('mob-live-lbl').textContent=ok?'Live':'Sched.';}
   document.getElementById('live-lbl').textContent=ok?'Live':st.state==='starting'?'Live ...':'Scheduled times';
   const at=st.at?new Date(st.at):null;
-  el.title=ok?'Live aircraft tracking (ADS-B), updated '+pad(at.getHours())+':'+pad(at.getMinutes())+'. Estimates, not official times.'
-    :'Live aircraft tracking unavailable: scheduled times shown'+(st.error?' ('+st.error+')':'');
+  el.title=airline?'Live airline times, synced '+String(u.LAST_CALL_AT).slice(-5)+'. Aircraft positions unavailable right now'+(st.error?' ('+st.error+')':'')+'.'
+    :ok?'Live aircraft tracking (ADS-B), updated '+pad(at.getHours())+':'+pad(at.getMinutes())+'. Estimates, not official times.'
+    :'Live aircraft tracking unavailable: scheduled times shown'+(st.error?' ('+st.error+')':'')+(u.LAST_RESULT&&!synced?'. Last airline sync failed: '+u.LAST_RESULT:'');
 }
 function onLiveUpdate(){
   updateLiveIndicator();
@@ -2619,7 +2835,7 @@ function openLiveLog(){
   let h=`<div>Status: ${esc(st.state)}${st.error?' ('+esc(st.error)+')':''}. Live data: airline times, positions, landings and take-offs.</div>`;
   const log=AngaLive.log();
   h+='<h3>Recalculations (this screen)</h3>';
-  h+=log.length?'<table><tr><th>Time</th><th>Flight</th><th>Field</th><th>Old</th><th>New</th><th>Reason</th></tr>'+log.map(e=>{const d=new Date(Date.parse(e.at)+AngaRules.clock.shiftMs(Date.parse(e.at)));return`<tr${e.sim?' style="color:#ffcc00"':''}><td>${pad(d.getHours())}:${pad(d.getMinutes())}${e.sim?' demo':''}</td><td>${esc(e.flight)}</td><td>${esc(e.field)}</td><td>${esc(e.old)}</td><td>${esc(e.new)}</td><td>${esc(e.reason)}</td></tr>`;}).join('')+'</table>':'<div>No recalculation yet.</div>';
+  h+=log.length?'<table><tr><th>Time</th><th>Flight</th><th>Field</th><th>Old</th><th>New</th><th>Reason</th></tr>'+log.map(e=>{const d=new Date(Date.parse(e.at)+AngaRules.clock.shiftMs(Date.parse(e.at)));const day=d.toDateString()===AngaRules.clock.now().toDateString()?'':d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' ';return`<tr${e.sim?' style="color:#ffcc00"':''}><td>${day}${pad(d.getHours())}:${pad(d.getMinutes())}${e.sim?' demo':''}</td><td>${esc(e.flight)}</td><td>${esc(e.field)}</td><td>${esc(e.old)}</td><td>${esc(e.new)}</td><td>${esc(e.reason)}</td></tr>`;}).join('')+'</table>':'<div>No recalculation yet.</div>';
   if(CFG.flag('DIAGNOSTIC')){
     const dg=AngaLive.diagnostic();
     h+='<h3>Diagnostic: expected flights</h3>';
@@ -2737,10 +2953,9 @@ function renderUnitPanels(){
   if(!document.getElementById('cfg-unit'))return;
   const st=AngaData.get(),g=(k,d)=>AngaData.setting(k,d),pad=v=>String(v).padStart(2,'0');
   const fmtAt=at=>{if(!at)return'never';const d=new Date(at+AngaRules.clock.shiftMs(at));return pad(d.getHours())+':'+pad(d.getMinutes())+' ('+Math.round((Date.now()-at)/60000)+' min ago)';};
-  const named=Object.keys(unitNames()),units=[...new Set([st.unit].concat(named.length?named:String(g('UNITS','')).split(/[,;\s]+/)).map(u=>String(u).trim().toUpperCase()).filter(Boolean))];
   const link=AngaData.sheetUrl();
-  const opts=units.map(u=>`<option value="${esc(u)}"${u===st.unit?' selected':''}>${esc(unitName(u))}</option>`).join('');
-  document.getElementById('cfg-unit').innerHTML=`<dl class="cfg-kv"><dt>Site</dt><dd><select id="cfg-unit-sel" onchange="chooseUnit(this.value)">${opts}</select></dd>
+  // Only this screen's site is named: no list of the other sites of the Sheet (Charles, 15/12/2026).
+  document.getElementById('cfg-unit').innerHTML=`<dl class="cfg-kv"><dt>Site</dt><dd><b>${esc(unitName(st.unit))}</b></dd>
     <dt>Airport</dt><dd>${esc(g('AIRPORT_ICAO','-'))} · ${esc(g('AIRPORT_LAT','-'))}, ${esc(g('AIRPORT_LON','-'))}</dd>
     <dt>Time zone</dt><dd>${esc(g('TIMEZONE','browser'))}${AngaRules.clock.zone?'':' (browser time used)'}</dd></dl>
     ${link?`<div class="cfg-units" style="margin-top:8px"><a class="cfg-link" href="${esc(link)}" target="_blank" rel="noopener">Open the Sheet ↗</a></div>`:''}`;
@@ -2753,7 +2968,7 @@ function renderUnitPanels(){
     <dt>Schedules</dt><dd>${cnt('Resolved')} resolved · ${cnt('Manual override')} manual · ${cnt('Unresolved')} unresolved</dd>
     <dt>AeroDataBox</dt><dd>${(u=>u.MONTH?esc(u.UNITS_USED||0)+' / '+esc(u.MONTHLY_UNITS||'?')+' units this month ('+esc(u.CALLS||0)+' calls) · mode <b class="adb-mode-'+esc(u.MODE)+'">'+esc(u.MODE||'normal')+'</b> · last call '+esc(u.LAST_CALL_AT||'never')+(u.LAST_RESULT?' · '+esc(u.LAST_RESULT):''):'no call yet (ApiUsage tab written by the relay)')(st.apiUsage||{})}</dd>
     <dt>AeroDataBox schedule</dt><dd>${esc(g('ADB_SCHEDULE','@00:00|04:00|08:00|11:00|14:00|18:00'))} · ${esc(g('ADB_UNITS_PER_CALL','2'))} units per call</dd></dl>
-    <div style="margin-top:8px"><button class="cfg-link" onclick="forceRefresh()" title="Reloads the Sheet (with the last API ADB times) and live tracking now. Shortcut: Shift + R. API ADB itself is read by the relay on its schedule, or from the Sheet menu Ops On Time > Read AeroDataBox now.">↻ Refresh now</button></div>
+    <div style="margin-top:8px"><button class="cfg-link" onclick="forceRefresh()" title="Reloads the Sheet (with the last API ADB times) and live tracking now. Shortcut: Shift + R. API ADB itself is read by the relay on its schedule, from Settings > Flights > Get data, or from the Sheet menu Ops On Time > Read AeroDataBox now.">↻ Refresh now</button></div>
     <div class="cfg-table-wrap" style="margin-top:8px;max-height:200px"><table class="cfg-table"><tr><th>Tab</th><th>Source</th><th>Error</th></tr>${tabs}</table></div>`;
   const lv={error:0,warn:0,check:0,info:0};st.health.forEach(h=>lv[h.level]++);
   document.getElementById('cfg-health').innerHTML=`<div>${Object.entries(lv).map(([k,n])=>`<span class="hl-count hl-${k}">${n} ${k}</span>`).join('')}</div>
@@ -2766,6 +2981,9 @@ function renderUnitPanels(){
   const biz=new Set(BIZ_GROUPS.flatMap(g=>g[1])),known=new Set(AngaRules.RULE_DEFS.map(r=>r[0]).concat([...biz]).concat(HIDDEN_RULES));
   const rows=AngaRules.RULE_DEFS.filter(r=>!biz.has(r[0])&&!HIDDEN_RULES.includes(r[0])).map(r=>[r[0],st.settings[r[0]]!==undefined&&st.settings[r[0]]!==''?st.settings[r[0]]:r[1]+' (default)',r[2]])
     .concat(Object.keys(st.settings).filter(k=>!known.has(k)).sort().map(k=>[k,k==='LIVE_RELAY_URL'&&st.settings[k]?'set':st.settings[k],'']));
+  // Other sites of the Sheet are never named here (site list, default site, site names).
+  const otherSites=r=>['UNITS','DEFAULT_UNIT','UNIT_NAMES','ACTIVE_UNITS','ACTIVE_UNIT'].includes(r[0])||/\bJNB\b|johannesburg/i.test(String(r[1]));
+  for(let i=rows.length-1;i>=0;i--)if(otherSites(rows[i]))rows.splice(i,1);
   document.getElementById('cfg-rules').innerHTML=`<div style="margin-bottom:6px">${link?`<a class="cfg-link" href="${esc(link)}" target="_blank" rel="noopener">Open RULES / RULES_${esc(st.unit)} in the Sheet ↗</a>`:''}</div><div class="cfg-table-wrap" style="max-height:360px"><table class="cfg-table"><tr><th>Key</th><th>Value</th><th>Meaning</th></tr>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="wrap">${esc(r[1])}</td><td class="wrap">${esc(r[2])}</td></tr>`).join('')}</table></div>`;
   document.getElementById('cfg-stats').innerHTML=`<div class="cfg-table-wrap"><table class="cfg-table"><tr><th>Day</th><th>Flights</th><th>Events</th></tr>${st.stats.map(d=>`<tr><td>${d.day}</td><td>${d.flights}</td><td>${d.events}</td></tr>`).join('')}</table></div>`;
 }
