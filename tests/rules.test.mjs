@@ -383,3 +383,26 @@ test('truck allocation: own value 1 to 4, else the aircraft type rule, else none
   const R2 = R.readRules(k => ({ TRUCKS_WIDEBODY: '3' })[k]);
   assert.equal(R.truckAllocation('', 'A333', R2).n, 3);
 });
+
+test('departure delay (demo): ETD, Truck, Sealing and Box Time shift by the same minutes; ETA and Strip stay', () => {
+  const plan = R.computeRow({ flight: 'QQ764', eta: '16:15', etd: '17:30', aircraft: 'B77W', durationMin: '600' }, rules);
+  const d = R.applyEtd(plan, plan.etd + 60, rules);
+  assert.equal(d.moved, true);
+  assert.equal(t(d.etd), '18:30');
+  assert.equal(d.truck, plan.truck + 60);
+  assert.equal(d.seal, plan.seal + 60);
+  assert.equal(d.eta, plan.eta);
+  const ds = R.computeRow({ flight: 'QQ840', eta: '08:10', etd: '22:25' }, rules);
+  const e = R.applyEtd(ds, ds.etd + 60, rules);
+  assert.equal(e.truck, ds.truck + 60);
+  assert.equal(e.seal, ds.seal + 60);
+  assert.equal(e.strip, ds.strip);
+});
+
+test('early departure (demo): a quick turn truck never leaves before the aircraft is there', () => {
+  const plan = R.computeRow({ flight: 'QQ852', eta: '11:25', etd: '13:10' }, rules);
+  const d = R.applyEtd(plan, plan.etd - 120, rules);
+  assert.equal(t(d.etd), '11:10');
+  assert.ok(d.truck >= plan.eta + rules.turnTruck);
+  assert.ok(d.truck >= d.seal);
+});

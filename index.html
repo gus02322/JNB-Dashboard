@@ -862,6 +862,10 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .fv-sim { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 10px 18px 0; }
 .fv-sim-lbl { font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #13161e; background: #ffcc00; border-radius: 4px; padding: 2px 6px; }
 .fv-sim .fv-sim-reset { border-color: #ffcc00; }
+.fv-possible { color: #ffcc00; font-weight: 800; }
+.fv-side { display: inline-flex; border: 1px solid #ffcc00; border-radius: 7px; overflow: hidden; margin-right: 4px; }
+#demo-box .fv-side button, .fv-sim .fv-side button { border: 0; border-radius: 0; background: transparent; }
+#demo-box .fv-side button.on, .fv-sim .fv-side button.on { background: #ffcc00; color: #13161e; }
 .fv-pill.sim { color: #ffcc00; border-color: rgba(255,204,0,0.5); background: rgba(255,204,0,0.08); }
 .fv-pill.cancelled { color: #fff; border-color: #d64545; background: rgba(214,69,69,0.35); }
 .fv-mini.sim { color: #ffcc00; border: 1px solid rgba(255,204,0,0.5); }
@@ -1362,8 +1366,9 @@ function appLogout(){try{['oot_app_ok','oot_settings_ok'].forEach(function(k){se
     <h3>Demo panel <span onclick="closeDemoPanel()">✕</span></h3>
     <div>Simulated changes on this screen only. Nothing is written to the Sheet or the Audit tab.</div>
     <div class="dp-row"><select id="dp-flight"></select></div>
+    <div class="dp-row"><span class="fv-side" id="dp-side"><button data-side="arr" onclick="setDemoSide('arr')">Arrival delay</button><button data-side="dep" onclick="setDemoSide('dep')">Departure delay</button></span></div>
     <div class="dp-row"><button onclick="dpRun('delay',15)">Delay +15</button><button onclick="dpRun('delay',30)">Delay +30</button><button onclick="dpRun('delay',60)">Delay +60</button><input id="dp-min" type="number" value="45" min="-180" max="600" style="width:80px"><button onclick="dpRun('delay',document.getElementById('dp-min').value)">Custom</button></div>
-    <div class="dp-row"><button onclick="dpRun('early',20)">Early arrival -20</button><button onclick="dpRun('cancel')">Cancel flight</button><button onclick="dpRun('reset')">Reset flight</button><button onclick="AngaLive.resetAll();showToast('Demo reset')">Reset all</button></div>
+    <div class="dp-row"><button onclick="dpRun('early',20)">Early -20</button><button onclick="dpRun('cancel')">Cancel flight</button><button onclick="dpRun('reset')">Reset flight</button><button onclick="AngaLive.resetAll();showToast('Demo reset')">Reset all</button></div>
     <h3 style="margin-top:14px">Auto demo</h3>
     <div class="dp-row"><label>Every <input id="dp-every" type="number" value="2" min="1" max="60" style="width:60px"> min</label><button id="dp-auto-btn" onclick="toggleAutoDemo()">Start</button></div>
     <div class="dp-note">Loop: a delay on one flight, a cancellation on another, then a reset. Works on any date.</div>
@@ -1526,7 +1531,7 @@ function demoTagOf(f){
   if(!CFG.flag('DEMO_MODE')||!AngaLive.simulated().includes(f.id))return null;
   const L=AngaLive.forFlight(f);if(!L||!L.simulated)return null;
   if(L.cancelled)return{txt:'Demo · cancelled',cx:true};
-  const d=Math.round(L.delay||0);return{txt:'Demo · '+(d>=0?'delayed +'+d:'early '+d)+' min',cx:false};
+  const d=Math.round(L.delay||0);return{txt:'Demo · '+(L.side==='dep'?'dep. ':'arr. ')+(d>=0?'delayed +'+d:'early '+d)+' min',cx:false};
 }
 function demoTagHtml(t){return t?`<span class="demo-tag${t.cx?' cx':''}">${esc(t.txt)}</span>`:'';}
 function liveFor(f){if(liveOn()||CFG.flag('DEMO_MODE')){const sim=AngaLive.simulated().includes(f.id);if(sim)return AngaLive.forFlight(f);}return liveOn()&&isToday(viewDate)?AngaLive.forFlight(f):null;}
@@ -1594,7 +1599,7 @@ function todayEvents(){
       const L=liveFor(f),cx=!!(f.cancelled||(L&&L.cancelled)),stt=flightStatus(f,L),sim=!!(L&&L.simulated);
       const b={...base,status:stt,cancelled:cx,sim,demo:sim?demoTagOf(f):null};
       if(f.sealing&&activeFilters.seal){const a=!cx&&L&&L.sealAuto;evs.push({...b,key:f.id+'_sl',time:a?m2t(L.seal):f.sealing,sched:f.sealing,auto:a,type:'seal',lbl:'Sealing',tc:'type-seal'});}
-      if(f.truck&&activeFilters.truck){const a=!cx&&L&&L.truckAuto;evs.push({...b,key:f.id+'_tr',time:a?m2t(L.truck):f.truck,sched:f.truck,auto:a,type:'truck',lbl:truckLbl(f,true),tc:'type-truck',trucks:f.trucks});}
+      if(f.truck&&activeFilters.truck){const a=!cx&&L&&L.truckAuto;evs.push({...b,...(L&&L.truckPossible?{demo:{txt:'Possible delay +'+Math.round(L.delay)+' min',cx:false}}:{}),key:f.id+'_tr',time:a?m2t(L.truck):f.truck,sched:f.truck,auto:a,type:'truck',lbl:truckLbl(f,true),tc:'type-truck',trucks:f.trucks});}
       // Day stop: a second truck, Strip (empties the aircraft after landing), follows the arrival.
       if(f.strip&&activeFilters.truck){const a=!cx&&L&&L.stripAuto;evs.push({...b,key:f.id+'_st',time:a?m2t(L.strip):f.strip,sched:f.strip,auto:a,type:'truck',lbl:'Truck Strip',tc:'type-truck type-strip',trucks:f.trucks});}
       if(f.eta&&activeFilters.eta){
@@ -1604,7 +1609,7 @@ function todayEvents(){
         const rest=inNum?stx.replace('◂ '+esc(inNum),'').trim():'';
         const sub=inNum?'for '+esc(f.flight)+(rest?' · '+rest.replace(/^◂\s*/,''):''):stx;
         const be={...b,flight:inNum||f.flight};
-        if(sim&&!cx){evs.push({...be,key:f.id+'_et',time:m2t(L.eta),sched:f.eta,auto:L.eta!==sc.eta,simEta:true,type:'eta',lbl:'ETA',tc:'type-eta',sub});}
+        if(sim&&!cx){evs.push({...be,...(L.side==='dep'?{status:'scheduled'}:{}),key:f.id+'_et',time:m2t(L.eta),sched:f.eta,auto:L.eta!==sc.eta,simEta:true,type:'eta',lbl:'ETA',tc:'type-eta',sub});}
         else{const ae=cx?{kind:null,time:f.eta}:arrivalEstimate(f,L,sc);evs.push({...be,key:f.id+'_et',time:ae.time,sched:f.eta,live:ae.kind,ageMin:ae.ageMin,histN:ae.histN,delay:ae.delay,by:ae.by,type:'eta',lbl:'ETA',tc:'type-eta',sub});}
       }
       // An ETD earlier than the ETA is on the next day: shown on the next day's board.
@@ -2651,7 +2656,7 @@ function renderFlightView(){
   const departed=!!(L&&L.departedAt!==undefined),inFlight=departed&&!!L.out;
   const fallback=status&&status.state!=='ok'&&liveOn()&&!f.demo&&!(L&&L.airline);
   const cx=!!(f.cancelled||(L&&L.cancelled)),simOn=!!(L&&L.simulated&&Number.isFinite(L.delay));
-  const pill=cx?'<span class="fv-pill cancelled">Cancelled</span>':simOn?'<span class="fv-pill sim">Demo · '+(L.delay>0?'delay +'+L.delay+' min':'early '+L.delay+' min')+'</span>':inFlight?(L.out.seenAt&&(Date.now()-L.out.seenAt)/60000>AngaData.setting('LIVE_STALE_MIN',10)?'<span class="fv-pill est">Live · estimated</span>':'<span class="fv-pill live"><span class="live-dot"></span>Live · in flight</span>'):departed?'<span class="fv-pill live">Departed · live</span>'
+  const pill=cx?'<span class="fv-pill cancelled">Cancelled</span>':simOn?'<span class="fv-pill sim">Demo · '+(L.side==='dep'?'departure ':'arrival ')+(L.delay>0?'delay +'+L.delay+' min':'early '+L.delay+' min')+'</span>':inFlight?(L.out.seenAt&&(Date.now()-L.out.seenAt)/60000>AngaData.setting('LIVE_STALE_MIN',10)?'<span class="fv-pill est">Live · estimated</span>':'<span class="fv-pill live"><span class="live-dot"></span>Live · in flight</span>'):departed?'<span class="fv-pill live">Departed · live</span>'
     :level==='live'?'<span class="fv-pill live"><span class="live-dot"></span>Live</span>'
     :level==='lost'?'<span class="fv-pill est">Live · estimated</span>'
     :level==='landed'?'<span class="fv-pill live">Landed · live</span>'
@@ -2714,7 +2719,7 @@ function renderFlightView(){
       :trail(u,'#4a6274',2,0.9)+`<polyline points="${seg.join(' ')}" fill="none" stroke="#00d4ff" stroke-width="12" stroke-linecap="round" opacity="0.18"/>`+icon(u,'est');
     posTxt=(dr.arrived?'Live · estimated: probably arrived. ':'Live · estimated position. ')+`Last seen ${fmtAge(LL.ageMin)} ago`+(dr.arrived?'':` · about ${fmtKm(dr.distKm)} ± ${fmtKm(dr.uncKm)} · confidence ${dr.confidence}`);}
   else if(cx){waiting=false;posTxt='Flight cancelled: events struck, alerts off, Box Time on hold';}
-  else if(simOn){waiting=false;posTxt='Demo simulation: ETA '+m2t(L.eta)+' instead of '+m2t(sc.eta)+(L.dayStop?' · day stop: plan kept':'');}
+  else if(simOn){waiting=false;posTxt=L.side==='dep'?'Demo simulation: aircraft on time, departure '+m2t(L.etd)+' instead of '+m2t(sc.etd):'Demo simulation: ETA '+m2t(L.eta)+' instead of '+m2t(sc.eta)+(L.dayStop?' · day stop: plan kept':'');}
   else if(!liveOn())posTxt='Live tracking is off: scheduled times shown';
   else if(sc.eta===null)posTxt='Departure only: no inbound aircraft to track';
   else if(isToday(viewDate)&&sc.etd!==null&&nowMins()>sc.etd+30&&!(L&&L.airline)){waiting=false;posTxt='Departure scheduled at '+m2t(sc.etd)+': not seen by live tracking yet (no coverage on this route, or the relay trigger has not run). Check the flight tracker link below.';}
@@ -2753,7 +2758,7 @@ function renderFlightView(){
   // headline: arrival (or departure for a departure-only flight or once the aircraft took off)
   const headKey=departed||sc.eta===null?'etd':'eta',headM=t[headKey];
   const headLbl=cx?(L&&L.airline&&L.airline.diverted?'Diverted':'Cancelled'):departed?'Took off (live)'
-    :headKey==='eta'?(level==='sim'?'Simulated ETA (demo)':level==='live'?'Live ETA':level==='lost'?'Live · estimated ETA (last seen '+fmtAge(L.ageMin)+' ago)':level==='landed'?'Landed (live)':level==='airline'?'Live ETA':level==='hist'?'Theoretical ETA (last '+hist.n+' days)':'Scheduled ETA')
+    :headKey==='eta'?(level==='sim'?(L.side==='dep'?'ETA on time (demo: departure delayed)':'Simulated ETA (demo)'):level==='live'?'Live ETA':level==='lost'?'Live · estimated ETA (last seen '+fmtAge(L.ageMin)+' ago)':level==='landed'?'Landed (live)':level==='airline'?'Live ETA':level==='hist'?'Theoretical ETA (last '+hist.n+' days)':'Scheduled ETA')
     :(L&&L.airline&&L.airline.etd!==undefined&&!L.simulated?'Live ETD':L&&L.etd!==undefined?(level==='lost'?'Live · estimated ETD':'Live ETD'):'Scheduled ETD');
   const lblCls=level==='live'||level==='landed'||departed||level==='airline'?'':level==='lost'||level==='hist'?' est':' sched';
   const eta=`<div class="fv-eta"><div><div class="fv-eta-lbl${lblCls}">${headLbl}</div><div class="fv-eta-time">${headM===null?'-':m2t(headM)}</div></div>
@@ -2763,7 +2768,7 @@ function renderFlightView(){
   const card=(c,lbl,m,sched,badge,sub)=>`<div class="fv-card${/truck/i.test(lbl)?' fv-key':''}" data-lbl="${esc(String(lbl).replace(/<[^>]*>/g,''))}" style="border-top-color:${c};--c:${c}"><div class="fv-card-lbl" style="color:${c}">${lbl}${badge||''}</div><div class="fv-card-time">${m===null||m===undefined?'-':m2t(m)}</div><div class="fv-card-sub">${sub!==undefined?sub:sched!==null&&sched!==undefined?'Scheduled '+m2t(sched):'Not planned'}</div></div>`;
   const liveB='<span class="fv-mini live"><span class="live-dot"></span>Live</span>',estB='<span class="fv-mini est">Live · estimated</span>',autoB=' <span class="auto-badge">Auto</span>';
   const alB=liveB,thB='<span class="fv-mini est">Theoretical</span>';
-  const etaB=level==='sim'?'<span class="fv-mini sim">Demo</span>':level==='airline'?alB:level==='live'?liveB:level==='lost'?estB:level==='hist'?thB:level==='landed'?liveB:'';
+  const etaB=level==='sim'?(L.side==='dep'?'':'<span class="fv-mini sim">Demo</span>'):level==='airline'?alB:level==='live'?liveB:level==='lost'?estB:level==='hist'?thB:level==='landed'?liveB:'';
   const nd=t.etd!==null&&t.etd>=1440?' · next day':'';
   // Sheet time against the airline's scheduled time (AeroDataBox): OK, or "No matching hours".
   const al=L&&!L.simulated?L.airline:null,thr=AngaData.setting('RECALC_THRESHOLD_MIN',5);
@@ -2782,7 +2787,7 @@ function renderFlightView(){
   const ndOf=m=>m===null||m===undefined?'':m>=1440&&sc.nextDayEtd?' · next day':m<0?' · day before':'';
   // Night stop: the inbound landed the day before, shown first (D-1), nothing is computed from it.
   const etaCard=ns?[-1440+AngaLiveCore.t2m(ns.time),card('#4dffb4','ETA',AngaLiveCore.t2m(ns.time),null,'','Day before (D-1) · '+(f.flightIn?esc(f.flightIn)+' for '+esc(f.flight)+' · ':'')+'night stop')]:[t.eta,card('#4dffb4','ETA',t.eta,sc.eta,etaB,etaSub)];
-  const cardList=[etaCard,[t.seal,card('#ffaa44','Sealing',t.seal,sc.seal,L&&L.sealAuto?autoB:'',sc.seal!==null?'Scheduled '+m2t(sc.seal)+ndOf(t.seal):undefined)],[boxKey,card('#c8aaff','Box Time',box?box.m:null,null,box&&box.hold?' <span class="st-chip st-cancelled">Hold</span>':box&&box.auto?autoB:box&&box.flagged?' <span class="gap-badge">Check</span>':'',box?(box.hold?'Hold production · ':'')+(boxDep<0?'Day before departure ('+boxDay+')':boxDep>0?'Day after ('+boxDay+')':'Departure day (D)')+(box.haul?' · '+box.haul+' haul':'')+(box.auto?' · scheduled '+m2t(box.base):'')+(box.rule?' · rule':' · override'):'No slot')],[t.truck,card('#ff6b6b',truckLbl(f)+truckAllocTag(f.trucks),t.truck,sc.truck,L&&L.truckAuto?autoB:'',t.stripSc!==null?'Scheduled '+(sc.truck===null?'-':m2t(sc.truck))+' · brings the meals · kept if late'+ndOf(t.truck):sc.truck!==null?'Scheduled '+m2t(sc.truck)+ndOf(t.truck):undefined)],[t.etd,card('#66aaff','ETD',t.etd,sc.etd,(level==='sim'?(L.etdAuto?autoB:''):L&&L.departedAt!==undefined?liveB:L&&L.airline&&L.airline.etd!==undefined?alB:L&&L.etd!==undefined?(level==='lost'?estB:liveB):'')+projB,(L&&L.departedAt!==undefined?'Took off (live) · scheduled '+(sc.etd===null?'-':m2t(sc.etd)):etdSub!==undefined?etdSub:'Scheduled '+(sc.etd===null?'-':m2t(sc.etd)))+nd)]];
+  const cardList=[etaCard,[t.seal,card('#ffaa44','Sealing',t.seal,sc.seal,L&&L.sealAuto?autoB:'',sc.seal!==null?'Scheduled '+m2t(sc.seal)+ndOf(t.seal):undefined)],[boxKey,card('#c8aaff','Box Time',box?box.m:null,null,box&&box.hold?' <span class="st-chip st-cancelled">Hold</span>':box&&box.auto?autoB:box&&box.flagged?' <span class="gap-badge">Check</span>':'',box?(box.hold?'Hold production · ':'')+(boxDep<0?'Day before departure ('+boxDay+')':boxDep>0?'Day after ('+boxDay+')':'Departure day (D)')+(box.haul?' · '+box.haul+' haul':'')+(box.auto?' · scheduled '+m2t(box.base):'')+(box.rule?' · rule':' · override'):'No slot')],[t.truck,card('#ff6b6b',truckLbl(f)+truckAllocTag(f.trucks),t.truck,sc.truck,L&&L.truckAuto?autoB:'',t.stripSc!==null?'Scheduled '+(sc.truck===null?'-':m2t(sc.truck))+' · brings the meals · kept if late'+ndOf(t.truck):sc.truck!==null?(L&&L.truckPossible?'<b class="fv-possible">Possible delay +'+Math.round(L.delay)+' min (late arrival)</b> · ':'')+'Scheduled '+m2t(sc.truck)+ndOf(t.truck):undefined)],[t.etd,card('#66aaff','ETD',t.etd,sc.etd,(level==='sim'?(L.etdAuto?autoB:''):L&&L.departedAt!==undefined?liveB:L&&L.airline&&L.airline.etd!==undefined?alB:L&&L.etd!==undefined?(level==='lost'?estB:liveB):'')+projB,(L&&L.departedAt!==undefined?'Took off (live) · scheduled '+(sc.etd===null?'-':m2t(sc.etd)):etdSub!==undefined?etdSub:(L&&L.etdToConfirm?'<b class="fv-possible">To be confirmed by the airline</b> · ':'')+'Scheduled '+(sc.etd===null?'-':m2t(sc.etd)))+nd)]];
   // Day stop: the Strip truck (empties the aircraft) follows the arrival; the Load truck keeps the sealing.
   if(t.stripSc!==null)cardList.push([t.strip,card('#ff6b6b','Truck Strip'+truckAllocTag(f.trucks),t.strip,t.stripSc,L&&L.stripAuto?autoB:'','Scheduled '+m2t(t.stripSc)+' · empties the aircraft · follows the arrival'+ndOf(t.strip))]);
   if(f.tsu)cardList.push([f.tsu.dayOff*1440+f.tsu.m,card('#b388ff','TSU end',f.tsu.m,null,'',((o=>o===0?'Departure day (D)':o<0?'Day before departure (D'+o+')':'Day after (D+'+o+')')(f.tsu.dayOff-(sc.nextDayEtd?1:0)))+' · '+esc(f.tsu.rule)+((f.deadhead||[]).length?' · deadhead '+esc(f.deadhead.join(', ')):''))]);
@@ -2816,7 +2821,7 @@ function renderFlightView(){
   const trkLinks=legs.map(([n,w])=>`<a href="${trackerUrl(CFG.TRACKER_LIVE_URL,n)}" target="_blank" rel="noopener">Track ${esc(n)}${w?' ('+w+')':''} ↗</a><a href="${trackerUrl(CFG.TRACKER_HISTORY_URL,n)}" target="_blank" rel="noopener">${esc(n)} history ↗</a>`).join('');
   const inbStrip=cxTxt+acTxt+(lateM?`<div class="fv-inb late">Takeoff of ${esc(f.flightOut||f.flight)} not seen by live tracking, ${lateM} min after its departure time ${m2t(t.etd)}</div>`:'')+(inbTxt&&!departed?`<div class="fv-inb">${inbTxt}</div>`:'')+(adbInfo?`<div class="fv-inb">${adbInfo}</div>`:'');
   const demoBanner=f.demo?'<div class="fv-demo">Demo: fictive flight with simulated observations, not real data.</div>':simOn||cx&&L&&L.simulated?'<div class="fv-demo">Demo simulation on this screen only: nothing is written to the Sheet.</div>':'';
-  const demoCtl=demoOn()?`<div class="fv-sim"><span class="fv-sim-lbl">Demo</span>${[15,30,60].map(m=>`<button onclick="simFlight('${f.id}','delay',${m})">Delay +${m}</button>`).join('')}<button onclick="simFlight('${f.id}','delay',prompt('Delay in minutes','45'))">Custom</button><button onclick="simFlight('${f.id}','early',20)">Early -20</button><button onclick="simFlight('${f.id}','cancel')">Cancel flight</button><button class="fv-sim-reset" onclick="simFlight('${f.id}','reset')">Reset</button></div>`:'';
+  const demoCtl=demoOn()?`<div class="fv-sim"><span class="fv-sim-lbl">Demo</span><span class="fv-side" role="group" title="Delay the arrival (ETA) or the departure (ETD)"><button class="${demoSide==='arr'?'on':''}" onclick="setDemoSide('arr')">Arrival</button><button class="${demoSide==='dep'?'on':''}" onclick="setDemoSide('dep')">Departure</button></span>${[15,30,60].map(m=>`<button onclick="simFlight('${f.id}','delay',${m})">Delay +${m}</button>`).join('')}<button onclick="simFlight('${f.id}','delay',prompt('Delay in minutes','45'))">Custom</button><button onclick="simFlight('${f.id}','early',20)">Early -20</button><button onclick="simFlight('${f.id}','cancel')">Cancel flight</button><button class="fv-sim-reset" onclick="simFlight('${f.id}','reset')">Reset</button></div>`:'';
   document.getElementById('fv-box').innerHTML=`<div class="fv-head"><span class="fv-dot" style="background:${color}"></span><span class="fv-flight">${esc(f.flight)}</span><span class="fv-sub">${esc(f.airline)} · ${dir}${meal}${profileTag(f)}</span>${pill}<span class="fv-close" onclick="closeFlightView()" title="Close">✕</span></div>
     ${demoBanner}${inbStrip}${map}${eta}${cards}${tl}${demoCtl}<div class="fv-links">${trkLinks}</div>`;
   tickFlightView();
@@ -2937,9 +2942,15 @@ function openDemoPanel(){
   sel.innerHTML=viewFlights().map(f=>`<option value="${esc(f.id)}">${esc(f.flight)} · ${esc(f.airline)} · ETA ${esc(f.eta||'-')} · ETD ${esc(f.etd||'-')} · ${f.plan?f.plan.profile:''}</option>`).join('');
   if(cur)sel.value=cur;
   else if(isToday(viewDate)){const nm=nowMins(),up=viewFlights().find(f=>t2m(f.truck||f.etd)>nm);if(up)sel.value=up.id;}
+  setDemoSide(demoSide);
   document.getElementById('demo-panel').classList.add('show');
 }
 function closeDemoPanel(){document.getElementById('demo-panel').classList.remove('show');}
+// Demo: the delay applies to the arrival (ETA) or to the departure (ETD, everything tied to it slides).
+let demoSide='arr';
+function setDemoSide(sd){demoSide=sd==='dep'?'dep':'arr';
+  document.querySelectorAll('#dp-side button').forEach(b=>b.classList.toggle('on',b.dataset.side===demoSide));
+  if(fvId)renderFlightView();}
 function dpRun(kind,min){const id=document.getElementById('dp-flight').value;if(id)simFlight(id,kind,min);}
 function simFlight(id,kind,min){
   const f=flights.find(x=>x.id===id);if(!f)return;
@@ -2983,11 +2994,11 @@ function animateCards(before){
 }
 function simFlightRun(f,kind,m){
   const id=f.id;
-  AngaLive.simulate(f,kind==='early'?'delay':kind,m);
+  AngaLive.simulate(f,kind==='early'?'delay':kind,m,demoSide);
   setTimeout(()=>{const b=[...document.querySelectorAll('.view.active [data-key]')].find(x=>x.dataset.key.startsWith(id+'_')||x.dataset.key==='bx_'+id);
     if(b){const r=b.getBoundingClientRect();if(r.top<60||r.bottom>innerHeight-40)b.scrollIntoView({block:'center',behavior:'smooth'});}},60);
   const L=AngaLive.forFlight(f);
-  showToast(kind==='reset'?f.flight+': back to plan':kind==='cancel'?f.flight+' cancelled (demo)':f.flight+(m>0?' delayed +'+m:' early '+m)+' min (demo)'+(L&&L.dayStop?': day stop, plan kept':': plan updated'));
+  showToast(kind==='reset'?f.flight+': back to plan':kind==='cancel'?f.flight+' cancelled (demo)':f.flight+(demoSide==='dep'?' departure':' arrival')+(m>0?' delayed +'+m:' early '+m)+' min (demo)'+(demoSide!=='dep'&&L&&L.dayStop?': day stop, plan kept':': plan updated'));
   // alert when a moved Sealing or Truck falls inside the alert window
   if(kind!=='reset'&&kind!=='cancel'&&alertSettings.on&&isToday(viewDate)){
     const nm=nowMins(),ev=todayEvents().find(e=>e.flightId===id&&(e.type==='seal'||e.type==='truck')&&t2m(e.time)-nm>-5&&t2m(e.time)-nm<=alertSettings.min);

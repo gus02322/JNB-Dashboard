@@ -321,6 +321,28 @@
     return out;
   }
 
+  // Plan after a departure delay (demo, Augustin 18/12): the aircraft arrived on time but leaves later.
+  // Everything tied to the departure slides by the same minutes: ETD, Truck (Load), Sealing and the
+  // Box Time computed from the Sealing. What belongs to the arrival stays: ETA, Strip truck.
+  // A quick turn truck never leaves before the aircraft is there (ETA + truck offset), and never before the Sealing.
+  function applyEtd(plan, etdNew, R) {
+    const out = { delay: null, moved: false, eta: plan.eta, etd: plan.etd, truck: plan.truck, seal: plan.seal, strip: plan.strip === undefined ? null : plan.strip, box: plan.box, d1Check: false, marginAlert: false, reason: '' };
+    if (etdNew === null || etdNew === undefined || plan.etd === null) return out;
+    const delay = etdNew - plan.etd;
+    out.delay = delay; out.etd = etdNew;
+    if (!delay) return out;
+    out.moved = true;
+    if (plan.seal !== null) out.seal = plan.seal + delay;
+    if (plan.truck !== null) {
+      out.truck = plan.truck + delay;
+      if (plan.profile === 'TURN' && plan.eta !== null && out.truck < plan.eta + R.turnTruck) out.truck = plan.eta + R.turnTruck;
+      if (out.seal !== null && out.truck < out.seal) out.truck = out.seal;
+    }
+    if (plan.box && plan.box.day !== 'D') out.d1Check = true;
+    out.reason = 'departure ' + (delay > 0 ? 'delay +' : 'early ') + Math.round(delay) + ' min';
+    return out;
+  }
+
   // Cancelled flight: every event struck, alerts off, Box Time "Hold production".
   function cancelPlan(plan) {
     return Object.assign({}, plan, { cancelled: true, holdProduction: true });
@@ -418,6 +440,6 @@
     adbDay, schedMatch, minutesSince, dayMin,
     DAY, RULE_DEFS, DEFAULTS, t2m, m2t, diff, fmtOffset, normFlight, sameFlight, callsigns, neighbours, parseOffset, parseExceptions,
     parseTsuRule, tsuSlot, aircraftFamily, truckAllocation,
-    readRules, isLongHaul, profileOf, boxSlot, dayOffOf, computeRow, applyEta, cancelPlan, checkRow, tzOffsetMin, clock,
+    readRules, isLongHaul, profileOf, boxSlot, dayOffOf, computeRow, applyEta, applyEtd, cancelPlan, checkRow, tzOffsetMin, clock,
   };
 });
