@@ -30,6 +30,7 @@ function fval(id){const el=document.getElementById(id);return el?String(el.value
 const PROFILE_LBL={TURN:'Strip & load',DAYSTOP:'Day stop'};
 const BIZ_GROUPS=[
   ['Truck departure',['DAY_STOP_MIN_GROUND','TURN_TRUCK_ETD_OFFSET_MIN','TURN_TRUCK_OFFSET_MIN','DAYSTOP_STRIP_OFFSET_MIN','DAYSTOP_TRUCK_OFFSET_MIN']],
+  ['Truck allocation',['TRUCKS_NARROWBODY','TRUCKS_WIDEBODY','TRUCKS_747','TRUCKS_A380']],
   ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','HAUL_FILTER_MIN']],
   ['Box Time',['BOX_LONG_HAUL_MIN','BOX_SHORT_HAUL_MIN']],
   ['TSU and Deadhead',['TSU_END']],
@@ -45,6 +46,10 @@ const BIZ_LABELS={
   DAYSTOP_STRIP_OFFSET_MIN:['Day stop: when the Strip truck leaves','Day stop: a first truck empties the aircraft after landing. It leaves this many minutes before (-) or after (+) the arrival. Example: -30 = 30 min before the aircraft lands. Moves with a late arrival. No sealing for this truck.'],
   DAYSTOP_TRUCK_OFFSET_MIN:['Day stop: when the Load truck leaves','Day stop: a second truck brings the meals and drinks before take-off. It leaves this many minutes before the departure. Example: -180 = 3 h before take-off. The sealing and the Box Time depend on it. A late arrival does not move it.'],
   DAY_STOP_MIN_GROUND:['Ground time that makes a flight a day stop','A flight scheduled on the ground at least this many minutes is a day stop (two trucks: Strip, then Load); shorter, it is a strip & load (one truck). Example: 720 = 12 h (a 5 h turn is still a strip & load). A flight can be set by hand in Flights > Ground profile.'],
+  TRUCKS_NARROWBODY:['Trucks for a narrow body','Number of trucks (1 to 4) for an A320 family, 737, 757 or regional aircraft, when the flight has no truck allocation of its own (Flights). Aircraft type from the API; unknown type: nothing shown.'],
+  TRUCKS_WIDEBODY:['Trucks for a wide body','Number of trucks (1 to 4) for an A330, A340, A350, 767, 777 or 787, when the flight has no truck allocation of its own (Flights).'],
+  TRUCKS_747:['Trucks for a Boeing 747','Number of trucks (1 to 4) for a 747, when the flight has no truck allocation of its own (Flights).'],
+  TRUCKS_A380:['Trucks for an A380','Number of trucks (1 to 4) for an A380 (main deck and upper deck), when the flight has no truck allocation of its own (Flights).'],
   SEAL_TO_TRUCK_MIN:['Sealing before the truck, short haul','The trolleys are sealed this many minutes before the truck leaves, for short haul flights.'],
   SEAL_TO_TRUCK_WIDE_MIN:['Sealing before the truck, long haul','The trolleys are sealed this many minutes before the truck leaves, for long haul flights (more services on board).'],
   HAUL_FILTER_MIN:['Long haul from this flight time (filter, sealing and Box Time)','A flight of at least this many minutes is long haul for the screens\' Long haul / Short haul filter, the sealing time and the Box Time. Used when the setting above is empty.'],
@@ -69,6 +74,7 @@ function bizCheck(k,v){
   if(k==='TSU_END')return AngaRules.parseTsuRule(v)?'':'Use HH:MM or minutes before the Box Time';
   if(/_EXCEPTIONS$/.test(k))return v.split('|').every(p=>/^[A-Z0-9]{2,3}\d{1,5}[A-Z]?:/i.test(p.trim()))?'':'Use FLIGHT:value separated by |';
   if(/^WIDEBODY_/.test(k))return '';
+  if(/^TRUCKS_/.test(k))return /^[1-4]$/.test(v)?'':'1 to 4 trucks';
   if(/^BOX_(LONG|SHORT)_HAUL_MIN$/.test(k))return /^\d{1,4}$/.test(v)&&parseInt(v,10)<=4320?'':'Minutes before the departure, 0 to 4320 (72 h)';
   return /^-?\d{1,5}$/.test(v)?'':'Whole minutes';
 }
@@ -103,7 +109,7 @@ function saveBizRule(k){
 /* ---------- flights ---------- */
 const FLIGHT_FIELDS=[
   ['FLIGHT','Flight','ZZ101'],['AIRLINE','Airline',''],['DAYS','Days','1234567 or daily'],['ETA','ETA','HH:MM'],['ETD','ETD','HH:MM'],
-  ['SEALING','Sealing','HH:MM'],['TRUCK','Truck (Strip & Load, or Load in a day stop)','HH:MM'],['FLIGHT_IN','Inbound flight',''],['RULE_PROFILE','Ground profile',''],
+  ['SEALING','Sealing','HH:MM'],['TRUCK','Truck (Strip & Load, or Load in a day stop)','HH:MM'],['TRUCKS','Truck allocation (trucks for this aircraft)','1 to 4'],['FLIGHT_IN','Inbound flight',''],['RULE_PROFILE','Ground profile',''],
   ['DURATION_MIN','Flight time (min)','long / short haul'],['DEADHEAD','Deadhead positions (empty galley spaces for clean equipment)','G1, G4'],['ACTIVE','Active',''],['NOTES','Notes',''],
 ];
 let flightEditing=null;
@@ -115,6 +121,7 @@ function flightHint(f,k){
   if(auto)return 'From API: '+auto;
   if(k==='SEALING'&&f.src.sealing==='rule'&&f.sealing)return 'Rule: '+f.sealing;
   if(k==='TRUCK'&&f.src.truck==='rule'&&f.truck)return 'Rule: '+f.truck;
+  if(k==='TRUCKS'&&f.trucks&&f.trucks.source!=='manual')return 'Auto: '+f.trucks.n+' ('+(f.aircraft||'')+')';
   if(k==='RULE_PROFILE'&&f.plan)return 'Auto: '+(PROFILE_LBL[f.plan.profile]||f.plan.profile)+(f.plan.ground!==null&&f.plan.ground!==undefined?' ('+Math.floor(f.plan.ground/60)+'h'+String(f.plan.ground%60).padStart(2,'0')+' on the ground)':'');
   return '';
 }
@@ -131,6 +138,7 @@ function openFlightForm(id){
     if(apiLocked(f,k)){const shown=v||String(o[API_FIELDS[k]]||'');
       return `<label class="ff-locked" title="Given by the API: not editable"><span>${esc(l)} 🔒</span><input id="ff-${k}" value="${esc(shown)}" readonly tabindex="-1"><em class="src-a">From API${v&&v!==o[API_FIELDS[k]]?' (schedule '+esc(o[API_FIELDS[k]])+')':''}</em></label>`;}
     if(k==='RULE_PROFILE')ctl=`<select id="ff-${k}"><option value="">Auto: ground time${f&&f.plan&&f.plan.profileSource!=='manual'?' ('+esc(PROFILE_LBL[f.plan.profile]||f.plan.profile)+')':''}</option>${['TURN','DAYSTOP'].map(p=>`<option value="${p}"${String(v).toUpperCase()===p?' selected':''}>${PROFILE_LBL[p]}</option>`).join('')}</select>`;
+    else if(k==='TRUCKS')ctl=`<select id="ff-${k}"><option value="">${f&&f.trucks&&f.trucks.source!=='manual'?'Auto: '+f.trucks.n:'Auto (aircraft type)'}</option>${[1,2,3,4].map(n=>`<option value="${n}"${String(v).trim()===String(n)?' selected':''}>${n}</option>`).join('')}</select>`;
     else if(k==='ACTIVE')ctl=`<select id="ff-${k}">${[['','Yes'],['NO','No'],['CANCELLED','Cancelled']].map(([x,t])=>`<option value="${x}"${String(v).toUpperCase()===x||(x===''&&!['NO','CANCELLED'].includes(String(v).toUpperCase()))?' selected':''}>${t}</option>`).join('')}</select>`;
     else ctl=`<input id="ff-${k}" value="${esc(v)}" placeholder="${esc(hint||ph)}"${k==='AIRLINE'?' list="ff-airlines"':''}>`;
     return `<label><span>${esc(l)}</span>${ctl}${hint?`<em class="${/^From API/.test(hint)?'src-a':'src-r'}">${esc(hint)}</em>`:''}</label>`;
@@ -384,13 +392,13 @@ function applyDevice(){
 // [code, column title in the file]. Columns marked (info) are exported for reading and ignored on import.
 const XL_COLS=[
   ['REF','Row ref (do not change)'],['FLIGHT','Flight number'],['AIRLINE','Airline'],['DAYS','Days (1 = Monday ... 7 = Sunday, or daily)'],
-  ['ETA','Arrival time (ETA)'],['ETD','Departure time (ETD)'],['SEALING','Sealing time'],['TRUCK','Truck departure time'],
+  ['ETA','Arrival time (ETA)'],['ETD','Departure time (ETD)'],['SEALING','Sealing time'],['TRUCK','Truck departure time'],['TRUCKS','Truck allocation (1 to 4, empty = by aircraft type)'],
   ['FLIGHT_IN','Inbound flight number'],['RULE_PROFILE','Ground profile (TURN = strip & load, DAYSTOP = day stop, empty = automatic)'],['DURATION_MIN','Flight time (minutes)'],
   ['DEADHEAD','Deadhead positions'],['ACTIVE','Active (yes / no / cancelled)'],['NOTES','Notes'],
   ['I_ETA','Arrival from the API (info)'],['I_ETD','Departure from the API (info)'],['I_SEAL','Sealing by the rule (info)'],['I_TRUCK','Truck by the rule (info)'],
 ];
 const XL_ALIASES={FLIGHT:['FLIGHT','FLIGHT_NO','FLIGHT_NUMBER','VOL'],AIRLINE:['AIRLINE','COMPAGNIE'],DAYS:['DAYS','JOURS'],ETA:['ETA','STA'],ETD:['ETD','STD'],
-  SEALING:['SEALING','SEAL'],TRUCK:['TRUCK','TRUCK_DEP','TRUCK_DEPARTURE'],FLIGHT_IN:['FLIGHT_IN'],RULE_PROFILE:['RULE_PROFILE','PROFILE'],
+  SEALING:['SEALING','SEAL'],TRUCK:['TRUCK','TRUCK_DEP','TRUCK_DEPARTURE'],TRUCKS:['TRUCKS','TRUCK_ALLOCATION','TRUCKS_ALLOCATION','NB_TRUCKS'],FLIGHT_IN:['FLIGHT_IN'],RULE_PROFILE:['RULE_PROFILE','PROFILE'],
   DURATION_MIN:['DURATION_MIN'],DEADHEAD:['DEADHEAD','DEADHEAD_POSITIONS'],ACTIVE:['ACTIVE'],NOTES:['NOTES'],REF:['REF']};
 function xlCode(h){
   const t=String(h||'').trim();
@@ -465,6 +473,7 @@ async function importExcel(input){
       for(const k of ['ETA','ETD','SEALING','TRUCK'])if(v[k]!==undefined){const t=importTime(v[k]);if(t===null){errors.push('Line '+line+' '+v.FLIGHT+': time "'+v[k]+'" not understood');return;}v[k]=t;}
       if(v.DAYS!==undefined){v.DAYS=String(v.DAYS).replace(/\s/g,'');if(v.DAYS&&!/^(daily|[0-7]+)$/i.test(v.DAYS)){errors.push('Line '+line+' '+v.FLIGHT+': days "'+v.DAYS+'" not understood');return;}}
       if(v.ACTIVE!==undefined)v.ACTIVE=activeIn(v.ACTIVE);
+      if(v.TRUCKS!==undefined){v.TRUCKS=String(v.TRUCKS).trim();if(v.TRUCKS&&!/^[1-4]$/.test(v.TRUCKS)){errors.push('Line '+line+' '+v.FLIGHT+': truck allocation "'+v.TRUCKS+'" (1 to 4)');return;}}
       if(v.RULE_PROFILE!==undefined){v.RULE_PROFILE=String(v.RULE_PROFILE).trim().toUpperCase();if(v.RULE_PROFILE&&!['TURN','DAYSTOP'].includes(v.RULE_PROFILE)){errors.push('Line '+line+' '+v.FLIGHT+': profile "'+v.RULE_PROFILE+'"');return;}}
       let old=null;
       if(String(v.REF||'').trim()){old=refMatch(v.REF);if(!old){errors.push('Line '+line+' '+v.FLIGHT+': row ref "'+v.REF+'" not found (export again)');return;}}
