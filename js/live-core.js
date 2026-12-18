@@ -24,10 +24,15 @@
 
   // Scheduled times of one Sheet row, on its operating day.
   function schedule(row) {
-    const eta = t2m(row.eta), seal = t2m(row.sealing), truck = t2m(row.truck);
-    let etd = t2m(row.etd);
+    const eta = t2m(row.eta);
+    let etd = t2m(row.etd), seal = t2m(row.sealing), truck = t2m(row.truck);
     if (etd !== null && eta !== null && etd < eta) etd += DAY;
-    return { eta, etd, seal, truck, nextDayEtd: etd !== null && etd >= DAY };
+    // Overnight turn (ETD the next day): a Sealing or Truck earlier than the ETA in the day is after
+    // midnight, on the ETD's day (e.g. ETA 21:15, Sealing 03:15, ETD 06:45).
+    const nextDayEtd = etd !== null && etd >= DAY;
+    if (nextDayEtd && seal !== null && seal < eta) seal += DAY;
+    if (nextDayEtd && truck !== null && truck < eta) truck += DAY;
+    return { eta, etd, seal, truck, nextDayEtd, nextDaySeal: seal !== null && seal >= DAY, nextDayTruck: truck !== null && truck >= DAY };
   }
 
   /* ---------- Box Time rule ---------- */
