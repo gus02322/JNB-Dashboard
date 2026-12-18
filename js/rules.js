@@ -19,6 +19,10 @@
     ['DAYSTOP_TRUCK_OFFSET_MIN', '-180', 'Profile DAYSTOP: Load truck = ETD + this offset, minutes'],
     ['DAYSTOP_STRIP_OFFSET_MIN', '-30', 'Profile DAYSTOP: Strip truck (empties the aircraft) = ETA + this offset, minutes'],
     ['DAY_STOP_MIN_GROUND', '720', 'Scheduled ground time (STD - STA) from which a flight is a DAYSTOP, minutes'],
+    ['TRUCKS_A380', '4', 'Truck allocation: trucks for an A380 when the flight has none set (1 to 4)'],
+    ['TRUCKS_747', '3', 'Truck allocation: trucks for a Boeing 747 when the flight has none set (1 to 4)'],
+    ['TRUCKS_WIDEBODY', '2', 'Truck allocation: trucks for another wide body (A330, A340, A350, 767, 777, 787) when the flight has none set (1 to 4)'],
+    ['TRUCKS_NARROWBODY', '1', 'Truck allocation: trucks for a narrow body (A320 family, 737, regional) when the flight has none set (1 to 4)'],
     ['SEAL_TO_TRUCK_MIN', '30', 'Sealing = Truck - this many minutes (short haul)'],
     ['SEAL_TO_TRUCK_WIDE_MIN', '120', 'Sealing = Truck - this many minutes (long haul)'],
     ['HAUL_FILTER_MIN', '360', 'Long / short haul filter of the screens: flight time (minutes) from which a flight is long haul, when LONG_HAUL_MIN is empty'],
@@ -124,6 +128,41 @@
     return map;
   }
 
+  // Truck allocation: 1 to 4 trucks per flight (Augustin 18/12/2026).
+  function trucksNum(n) { n = Math.round(Number(n)); return n >= 1 && n <= 4 ? n : null; }
+  // Aircraft family from the type text of the API ("Airbus A380-800", "Boeing 777-300ER", "388", "B77W"...):
+  // 'a380', 'b747', 'wide', 'narrow', or '' when unknown.
+  function aircraftFamily(text) {
+    const t = String(text || '').toUpperCase().trim();
+    if (!t) return '';
+    const famOf = code => { // Airbus "A3xx"/"A2xx" or Boeing "7x7" model code
+      if (/^A38/.test(code)) return 'a380';
+      if (/^74/.test(code)) return 'b747';
+      if (/^A3(0|10|3|4|5)/.test(code) || /^7[678]/.test(code)) return 'wide';
+      if (/^A(3[12]|2|1)/.test(code) || /^7[1235]/.test(code)) return 'narrow';
+      return '';
+    };
+    // Full names and ICAO codes: "Airbus A350-900", "A359", "A20N", "Boeing 777-300ER", "B77W", "B38M"
+    let m = /(?:^|[^A-Z0-9])(A3\d{2}|A3\d[A-Z]|A[12]\d[A-Z0-9])/.exec(t);
+    if (m) return famOf(m[1]);
+    m = /(?:^|[^0-9])(7[0-8]7)(?:[^0-9]|$)/.exec(t) || /(?:^|[^A-Z0-9])B(7[0-8])[0-9A-Z](?:[^A-Z0-9]|$)/.exec(t);
+    if (m) return famOf(m[1]);
+    if (/(?:^|[^A-Z0-9])B3[0-9X]M(?:[^A-Z0-9]|$)/.test(t)) return 'narrow'; // 737 MAX
+    // IATA codes alone: "388", "359", "77W", "789", "74H", "320", "32N", "73H"
+    m = /^(3\d|7\d)[0-9A-Z]$/.exec(t);
+    if (m) return m[1] === '38' ? 'a380' : m[1] === '74' ? 'b747' : /^(3[0345]|7[678])$/.test(m[1]) ? 'wide' : /^(3[12]|7[1235])$/.test(m[1]) ? 'narrow' : '';
+    if (/MD-?11|IL-?96/.test(t)) return 'wide';
+    if (/EMBRAER|ERJ|E-?JET|E1[79]\d|E19\d|E2\d\d|CRJ|CANADAIR|ATR|DASH|DHC|Q400|SUPERJET|SSJ|C919|MD-?8\d|MD-?90|FOKKER|BAE|AVRO/.test(t)) return 'narrow';
+    return '';
+  }
+  // Trucks for a flight: its own value (1 to 4) or the rule of its aircraft type. { n, source: 'manual' | 'aircraft' } or null.
+  function truckAllocation(own, aircraft, R) {
+    const m = trucksNum(String(own || '').trim() === '' ? NaN : own);
+    if (m) return { n: m, source: 'manual' };
+    const fam = aircraftFamily(aircraft), n = fam && R && R.trucks ? R.trucks[fam] : null;
+    return n ? { n, source: 'aircraft', family: fam } : null;
+  }
+
   // get(key) returns the Sheet value (string) or undefined. Missing or invalid keys use DEFAULTS.
   function readRules(get) {
     const raw = k => { const v = get ? get(k) : undefined; return v === undefined || v === null || String(v).trim() === '' ? DEFAULTS[k] : String(v).trim(); };
@@ -137,6 +176,7 @@
       dayStopMargin: num('DAYSTOP_MARGIN_MIN'), healthGap: num('HEALTH_GAP_MIN'),
       haulFilter: num('HAUL_FILTER_MIN'),
       box: { long: Math.abs(num('BOX_LONG_HAUL_MIN')), short: Math.abs(num('BOX_SHORT_HAUL_MIN')) },
+      trucks: { a380: trucksNum(num('TRUCKS_A380')), b747: trucksNum(num('TRUCKS_747')), wide: trucksNum(num('TRUCKS_WIDEBODY')), narrow: trucksNum(num('TRUCKS_NARROWBODY')) },
     };
   }
 
@@ -377,7 +417,7 @@
   return {
     adbDay, schedMatch, minutesSince, dayMin,
     DAY, RULE_DEFS, DEFAULTS, t2m, m2t, diff, fmtOffset, normFlight, sameFlight, callsigns, neighbours, parseOffset, parseExceptions,
-    parseTsuRule, tsuSlot,
+    parseTsuRule, tsuSlot, aircraftFamily, truckAllocation,
     readRules, isLongHaul, profileOf, boxSlot, dayOffOf, computeRow, applyEta, cancelPlan, checkRow, tzOffsetMin, clock,
   };
 });

@@ -61,6 +61,7 @@
   const ALIASES = {
     FLIGHT: ['FLIGHT', 'FLIGHT_NO', 'FLIGHT_NUMBER'], AIRLINE: ['AIRLINE'], MEAL: ['H_W', 'MEAL', 'MEAL_TYPE'],
     ETA: ['ETA', 'STA'], ETD: ['ETD', 'STD'], SEALING: ['SEALING', 'SEAL'], TRUCK: ['TRUCK_DEP', 'TRUCK', 'TRUCK_DEPARTURE'],
+    TRUCKS: ['TRUCKS', 'TRUCK_ALLOCATION', 'TRUCKS_ALLOCATION', 'NB_TRUCKS'],
   };
   function canon(k) { for (const [c, list] of Object.entries(ALIASES)) if (list.includes(k)) return c; return k; }
 
@@ -221,6 +222,9 @@
       const hasAl = al && Object.keys(al.rules || {}).length, hasOwn = Object.keys(own).length;
       const rowRules = hasAl || hasOwn ? R.readRules(k => (own[k] !== undefined ? own[k] : al && al.rules && al.rules[k] !== undefined ? al.rules[k] : ctx.settings[k])) : rules;
       const plan = R.computeRow(row, rowRules);
+      // Truck allocation (1 to 4): the flight's TRUCKS column, else the rule of its aircraft type (API), else none.
+      const trucks = R.truckAllocation(o.TRUCKS, row.aircraft, rowRules);
+      if (String(o.TRUCKS || '').trim() && !(trucks && trucks.source === 'manual')) flag('warn', o, 'TRUCKS "' + o.TRUCKS + '" not understood (1 to 4)');
       if (o.ETA && !time(o.ETA) && auto('STA')) flag('info', o, 'Using AUTO_STA ' + auto('STA'));
       if (nightStop) flag('info', o, 'Arrives the day before (D-1 ' + nightStop.time + '): night stop');
       const si = o.SI && /^\d+$/.test(o.SI) ? parseInt(o.SI, 10) : null;
@@ -245,7 +249,7 @@
         eta, etd, sealing: time(o.SEALING) || R.m2t(plan.seal), truck: time(o.TRUCK) || R.m2t(plan.truck), strip: plan.strip === null ? '' : time(o.STRIP) || R.m2t(plan.strip), nightStop,
         days, flightOut: o.FLIGHT_OUT || '', flightIn, callsigns: [...new Set(inCalls.concat(extra))], inGuess, outCallsigns: R.callsigns(o.FLIGHT_OUT || flightRaw, prefixes),
         originIcao: (o.ORIGIN_ICAO || auto('ORIGIN') || '').toUpperCase(), durationMin: o.DURATION_MIN ? parseInt(o.DURATION_MIN, 10) || null : null, haulMin: row.haulMin,
-        status, notes: o.NOTES || '', cancelled, aircraft: row.aircraft, adb,
+        status, notes: o.NOTES || '', cancelled, aircraft: row.aircraft, adb, trucks,
         src: { eta: time(o.ETA) ? 'manual' : eta ? 'auto' : '', etd: time(o.ETD) ? 'manual' : etd ? 'auto' : '', sealing: plan.sealSource, truck: plan.truckSource,
           days: o.DAYS ? 'manual' : auto('DAYS') ? 'auto' : '', flightIn: o.FLIGHT_IN ? 'manual' : auto('FLIGHT_IN') ? 'auto' : '' },
         plan, input: row, raw: o, rulesFrom: hasOwn ? 'flight' : rowRules === rules ? 'unit' : 'airline', rowRules, ownRules: own,

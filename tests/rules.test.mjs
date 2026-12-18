@@ -367,3 +367,19 @@ test('strip & load late arrival: the truck stays at ETD - 3h until ETA - 30 gets
   const m = R.computeRow({ flight: 'QQ768', eta: '05:39', etd: '10:11', truck: '06:00' }, d);
   assert.equal(t(R.applyEta(m, m.eta + 60, d).truck), '07:00');
 });
+
+test('truck allocation: own value 1 to 4, else the aircraft type rule, else none', () => {
+  const RR = R.readRules(() => undefined);
+  assert.deepEqual([['Airbus A380-800'], ['388'], ['Boeing 747-8'], ['B744'], ['Boeing 777-300ER'], ['A359'], ['789'], ['Airbus A320neo'], ['A21N'], ['Boeing 737-800'], ['B38M'], ['Embraer 190'], ['ATR 72'], [''], ['Cessna 208']]
+    .map(([a]) => R.aircraftFamily(a)),
+  ['a380', 'a380', 'b747', 'b747', 'wide', 'wide', 'wide', 'narrow', 'narrow', 'narrow', 'narrow', 'narrow', 'narrow', '', '']);
+  assert.deepEqual(R.truckAllocation('', 'Airbus A380-800', RR), { n: 4, source: 'aircraft', family: 'a380' });
+  assert.equal(R.truckAllocation('', 'Boeing 747-400', RR).n, 3);
+  assert.equal(R.truckAllocation('', 'Boeing 787-9', RR).n, 2);
+  assert.equal(R.truckAllocation('', 'Airbus A320', RR).n, 1);
+  assert.deepEqual(R.truckAllocation('3', 'Airbus A320', RR), { n: 3, source: 'manual' });
+  assert.equal(R.truckAllocation('', '', RR), null);
+  assert.equal(R.truckAllocation('9', '', RR), null);
+  const R2 = R.readRules(k => ({ TRUCKS_WIDEBODY: '3' })[k]);
+  assert.equal(R.truckAllocation('', 'A333', R2).n, 3);
+});

@@ -317,6 +317,7 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .al-tag { display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: .5px; padding: 0 3px; margin-right: 5px; border: 1px solid #9fb4c8; border-radius: 3px; color: #9fb4c8; vertical-align: middle; line-height: 13px; }
 .est-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.5px dashed #9fb4c8; margin-right: 5px; vertical-align: middle; }
 @keyframes livepulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.75); } }
+.truck-alloc { font-size: 0.82em; color: rgba(255,255,255,0.5); font-weight: 400; letter-spacing: 0; text-transform: none; white-space: nowrap; }
 .eb-sched { font-family: var(--font-mono); font-size: 0.82em; color: rgba(255,255,255,0.45); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .auto-badge { display: inline-block; font-family: var(--font-ui); font-size: 0.85em; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 0 5px; border-radius: 3px; color: #13161e; background: #00d4ff; vertical-align: middle; }
 .gap-badge { display: inline-block; font-size: 0.85em; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 0 5px; border-radius: 3px; color: #13161e; background: #ffaa44; vertical-align: middle; }
@@ -1576,9 +1577,9 @@ function todayEvents(){
       const L=liveFor(f),cx=!!(f.cancelled||(L&&L.cancelled)),stt=flightStatus(f,L),sim=!!(L&&L.simulated);
       const b={...base,status:stt,cancelled:cx,sim};
       if(f.sealing&&activeFilters.seal){const a=!cx&&L&&L.sealAuto;evs.push({...b,key:f.id+'_sl',time:a?m2t(L.seal):f.sealing,sched:f.sealing,auto:a,type:'seal',lbl:'Sealing',tc:'type-seal'});}
-      if(f.truck&&activeFilters.truck){const a=!cx&&L&&L.truckAuto;evs.push({...b,key:f.id+'_tr',time:a?m2t(L.truck):f.truck,sched:f.truck,auto:a,type:'truck',lbl:truckLbl(f,true),tc:'type-truck'});}
+      if(f.truck&&activeFilters.truck){const a=!cx&&L&&L.truckAuto;evs.push({...b,key:f.id+'_tr',time:a?m2t(L.truck):f.truck,sched:f.truck,auto:a,type:'truck',lbl:truckLbl(f,true),tc:'type-truck',trucks:f.trucks});}
       // Day stop: a second truck, Strip (empties the aircraft after landing), follows the arrival.
-      if(f.strip&&activeFilters.truck){const a=!cx&&L&&L.stripAuto;evs.push({...b,key:f.id+'_st',time:a?m2t(L.strip):f.strip,sched:f.strip,auto:a,type:'truck',lbl:'Truck Strip',tc:'type-truck type-strip'});}
+      if(f.strip&&activeFilters.truck){const a=!cx&&L&&L.stripAuto;evs.push({...b,key:f.id+'_st',time:a?m2t(L.strip):f.strip,sched:f.strip,auto:a,type:'truck',lbl:'Truck Strip',tc:'type-truck type-strip',trucks:f.trucks});}
       if(f.eta&&activeFilters.eta){
         // The ETA belongs to the incoming flight (e.g. EK767 for the departure EK768): its number is shown,
         // with "for EK768" below. Unknown incoming number: the departure number, as before.
@@ -1631,7 +1632,10 @@ function evTimeHtml(ev){
   if(ev.nextDay)return`${ev.time} <span class="eb-sched" title="Departure of the previous day's flight">prev. day</span>`;
   return ev.time;
 }
-function evLabel(ev){
+// Truck allocation (1 to 4 trucks for the aircraft), shown discreetly next to every truck (Augustin 18/12/2026).
+function truckAllocTag(t,short){if(!t||!t.n)return'';const tip=t.n+' truck'+(t.n>1?'s':'')+(t.source==='manual'?' set for this flight':' by aircraft type'+(t.family?' ('+({a380:'A380',b747:'747',wide:'wide body',narrow:'narrow body'})[t.family]+')':''));return' <span class="truck-alloc" title="'+tip+'">'+(short?'× '+t.n:'Truck allocation = '+t.n)+'</span>';}
+function evLabel(ev){return evLabel0(ev)+(ev.type==='truck'&&!ev.cancelled?truckAllocTag(ev.trucks):'');}
+function evLabel0(ev){
   if(ev.cancelled)return ev.lbl+' <span class="st-chip st-cancelled">Cancelled</span>';
   if(ev.live==='eta')return'ETA <span class="st-chip st-live">Live</span>';
   if(ev.live==='landed')return'Landed <span class="st-chip st-live">Live</span>';
@@ -2735,9 +2739,9 @@ function renderFlightView(){
   const boxOff=box?(box.dayOff!==undefined?box.dayOff:AngaRules.dayOffOf(box.day)):0,boxKey=box?box.m+boxOff*1440:null;
   // Night stop: the inbound landed the day before, shown first (D-1), nothing is computed from it.
   const etaCard=ns?[-1440+AngaLiveCore.t2m(ns.time),card('#4dffb4','ETA',AngaLiveCore.t2m(ns.time),null,'','Day before (D-1) · '+(f.flightIn?esc(f.flightIn)+' for '+esc(f.flight)+' · ':'')+'night stop')]:[t.eta,card('#4dffb4','ETA',t.eta,sc.eta,etaB,etaSub)];
-  const cardList=[etaCard,[t.seal,card('#ffaa44','Sealing',t.seal,sc.seal,L&&L.sealAuto?autoB:'')],[boxKey,card('#c8aaff','Box Time',box?box.m:null,null,box&&box.hold?' <span class="st-chip st-cancelled">Hold</span>':box&&box.auto?autoB:box&&box.flagged?' <span class="gap-badge">Check</span>':'',box?(box.hold?'Hold production · ':'')+(boxOff<0?'Day before ('+box.day+')':boxOff>0?'Day after ('+box.day+')':'Same day (D)')+(box.haul?' · '+box.haul+' haul':'')+(box.auto?' · scheduled '+m2t(box.base):'')+(box.rule?' · rule':' · override'):'No slot')],[t.truck,card('#ff6b6b',truckLbl(f),t.truck,sc.truck,L&&L.truckAuto?autoB:'',t.stripSc!==null?'Scheduled '+(sc.truck===null?'-':m2t(sc.truck))+' · brings the meals · kept if late':undefined)],[t.etd,card('#66aaff','ETD',t.etd,sc.etd,(level==='sim'?(L.etdAuto?autoB:''):L&&L.departedAt!==undefined?liveB:L&&L.airline&&L.airline.etd!==undefined?alB:L&&L.etd!==undefined?(level==='lost'?estB:liveB):'')+projB,(L&&L.departedAt!==undefined?'Took off (live) · scheduled '+(sc.etd===null?'-':m2t(sc.etd)):etdSub!==undefined?etdSub:'Scheduled '+(sc.etd===null?'-':m2t(sc.etd)))+nd)]];
+  const cardList=[etaCard,[t.seal,card('#ffaa44','Sealing',t.seal,sc.seal,L&&L.sealAuto?autoB:'')],[boxKey,card('#c8aaff','Box Time',box?box.m:null,null,box&&box.hold?' <span class="st-chip st-cancelled">Hold</span>':box&&box.auto?autoB:box&&box.flagged?' <span class="gap-badge">Check</span>':'',box?(box.hold?'Hold production · ':'')+(boxOff<0?'Day before ('+box.day+')':boxOff>0?'Day after ('+box.day+')':'Same day (D)')+(box.haul?' · '+box.haul+' haul':'')+(box.auto?' · scheduled '+m2t(box.base):'')+(box.rule?' · rule':' · override'):'No slot')],[t.truck,card('#ff6b6b',truckLbl(f)+truckAllocTag(f.trucks),t.truck,sc.truck,L&&L.truckAuto?autoB:'',t.stripSc!==null?'Scheduled '+(sc.truck===null?'-':m2t(sc.truck))+' · brings the meals · kept if late':undefined)],[t.etd,card('#66aaff','ETD',t.etd,sc.etd,(level==='sim'?(L.etdAuto?autoB:''):L&&L.departedAt!==undefined?liveB:L&&L.airline&&L.airline.etd!==undefined?alB:L&&L.etd!==undefined?(level==='lost'?estB:liveB):'')+projB,(L&&L.departedAt!==undefined?'Took off (live) · scheduled '+(sc.etd===null?'-':m2t(sc.etd)):etdSub!==undefined?etdSub:'Scheduled '+(sc.etd===null?'-':m2t(sc.etd)))+nd)]];
   // Day stop: the Strip truck (empties the aircraft) follows the arrival; the Load truck keeps the sealing.
-  if(t.stripSc!==null)cardList.push([t.strip,card('#ff6b6b','Truck Strip',t.strip,t.stripSc,L&&L.stripAuto?autoB:'','Scheduled '+m2t(t.stripSc)+' · empties the aircraft · follows the arrival')]);
+  if(t.stripSc!==null)cardList.push([t.strip,card('#ff6b6b','Truck Strip'+truckAllocTag(f.trucks),t.strip,t.stripSc,L&&L.stripAuto?autoB:'','Scheduled '+m2t(t.stripSc)+' · empties the aircraft · follows the arrival')]);
   if(f.tsu)cardList.push([f.tsu.dayOff*1440+f.tsu.m,card('#b388ff','TSU end',f.tsu.m,null,'',(f.tsu.day==='D'?'Same day (D)':'Day '+f.tsu.day)+' · '+esc(f.tsu.rule)+((f.deadhead||[]).length?' · deadhead '+esc(f.deadhead.join(', ')):''))]);
   const keyOf=(k,i)=>k===null||k===undefined?1e6+i:k;
   const cards=`<div class="fv-cards${cx?' fv-cancelled':''}">
