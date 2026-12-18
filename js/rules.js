@@ -367,9 +367,11 @@
   /* ---------- unit clock ---------- */
 
   // Minutes the time zone is ahead of UTC at a given instant (Intl, no library).
+  // The formatter is kept per time zone: building one is slow, and the clock is read many times per redraw.
+  const tzFormats = {};
   function tzOffsetMin(tz, at) {
     try {
-      const d = new Date(at), f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const d = new Date(at), f = tzFormats[tz] || (tzFormats[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, x.value]));
       const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
       return Math.round((asUtc - (d.getTime() - d.getMilliseconds())) / 60000);

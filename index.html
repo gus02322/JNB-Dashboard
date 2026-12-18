@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <script src="config.js?v=20261214g"></script>
-<script src="js/rules.js?v=20261215b"></script>
+<script src="js/rules.js?v=20261218a"></script>
 <script src="js/data-source.js?v=20261214g"></script>
 <script src="js/live-core.js?v=20261217a"></script>
 <script src="js/live.js?v=20261216a"></script>
@@ -1455,11 +1455,16 @@ function shiftDate(delta){viewDate=new Date(viewDate.getTime()+delta*86400000);v
 function resetToToday(){viewDate=nowDate();viewDate.setHours(0,0,0,0);updateDateDisplay();updateClock();refreshCurrentView();}
 function openNativeDatePicker(){const inp=document.getElementById('native-date-input');const y=viewDate.getFullYear(),m=String(viewDate.getMonth()+1).padStart(2,'0'),d=String(viewDate.getDate()).padStart(2,'0');inp.value=`${y}-${m}-${d}`;inp.style.pointerEvents='auto';inp.showPicker?inp.showPicker():inp.click();inp.style.pointerEvents='none';}
 function onNativeDateChange(val){if(!val)return;const[y,m,d]=val.split('-').map(Number);viewDate=new Date(y,m-1,d,0,0,0,0);updateDateDisplay();refreshCurrentView();}
-function refreshCurrentView(){
+// Flight card open: the board behind it is not redrawn (it froze the card); it is redrawn once when the card closes.
+let boardStale=false;
+function cardOpen(){try{return !!fvId;}catch(e){return false;}}
+function refreshCurrentView(noFlip){
+  if(cardOpen()){boardStale=true;return;}
+  boardStale=false;
   const tv=document.getElementById('timeline-view'),av=document.getElementById('airline-view'),pv=document.getElementById('production-view');
-  if(tv&&tv.classList.contains('active'))buildTimeline();
+  if(tv&&tv.classList.contains('active'))buildTimeline(noFlip);
   if(av&&av.classList.contains('active'))buildAirlineView();
-  if(pv&&pv.classList.contains('active'))buildProductionView();
+  if(pv&&pv.classList.contains('active'))buildProductionView(noFlip);
   const wv=document.getElementById('week-view');
   if(wv&&wv.classList.contains('active'))buildWeekView();
 }
@@ -1516,7 +1521,7 @@ function flightTimeMin(f){
 }
 function haulOf(f){const t=flightTimeMin(f);if(t===null)return null;const lim=AngaData.setting('LONG_HAUL_MIN',0)||AngaData.setting('HAUL_FILTER_MIN',360);return t>=lim?'long':'short';}
 function haulVisible(f){const h=activeFilters.haul||'all';return h==='all'||haulOf(f)===h;}
-function setHaul(v){activeFilters.haul=v;document.querySelectorAll('.haul-sel').forEach(el=>{el.value=v;});saveData();buildTimeline();const on=id=>{const el=document.getElementById(id);return el&&el.classList.contains('active');};if(on('airline-view'))buildAirlineView();if(on('production-view'))buildProductionView();if(on('week-view'))buildWeekView();}
+function setHaul(v){activeFilters.haul=v;document.querySelectorAll('.haul-sel').forEach(el=>{el.value=v;});saveData();buildTimeline(true);const on=id=>{const el=document.getElementById(id);return el&&el.classList.contains('active');};if(on('airline-view'))buildAirlineView();if(on('production-view'))buildProductionView();if(on('week-view'))buildWeekView();}
 function mealTypeVisible(f){
   const mt=(f.mealType||'').toLowerCase();
   if(mt==='halal') return activeFilters.halal;
@@ -1713,7 +1718,9 @@ function makeTrackerBtns(flight,type){
 function flipCapture(el){const m={};if(el&&el.offsetParent!==null)el.querySelectorAll('[data-key]').forEach(b=>{m[b.dataset.key]={left:b.offsetLeft,top:b.offsetTop,t:b.dataset.t};});return m;}
 function flipPlay(el,before){
   if(!el||!before||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  el.querySelectorAll('[data-key]').forEach(b=>{const r0=before[b.dataset.key];if(!r0)return;const dx=r0.left-b.offsetLeft,dy=r0.top-b.offsetTop;
+  // All positions are read first, then the blocks are moved: reading after each move made the browser lay out the page once per block.
+  const blocks=[...el.querySelectorAll('[data-key]')],pos=blocks.map(b=>[b.offsetLeft,b.offsetTop]);
+  blocks.forEach((b,i)=>{const r0=before[b.dataset.key];if(!r0)return;const dx=r0.left-pos[i][0],dy=r0.top-pos[i][1];
     if(Math.abs(dx)<2&&Math.abs(dy)<2)return;b.style.transition='none';b.style.transform=`translate(${dx}px,${dy}px)`;
     if(r0.t!==b.dataset.t){b.classList.add('flip-moved');
       const a=AngaRules.t2m(String(r0.t).slice(0,5)),c=AngaRules.t2m(String(b.dataset.t).slice(0,5));
@@ -1721,14 +1728,15 @@ function flipPlay(el,before){
     requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.transition='transform 1.4s cubic-bezier(.2,.8,.2,1)';b.style.transform='';}));
     setTimeout(()=>b.classList.remove('flip-moved'),4200);});
 }
-function buildTimeline(){
+// noFlip: redraw without the sliding animation (filters, zoom: every block would move for nothing).
+function buildTimeline(noFlip){
   const inner=document.getElementById('tl-inner');
-  const before=flipCapture(inner);
+  const before=noFlip?null:flipCapture(inner);
   inner.innerHTML='';
   const evs=todayEvents(),nm=isToday(viewDate)?nowMins():-1;
   if(isMobile())buildTimelineMobile(inner,evs,nm);
   else buildTimelineDesktop(inner,evs,nm);
-  flipPlay(inner,before);
+  if(before)flipPlay(inner,before);
   updateStatus(evs);updateProg(evs);updateLeg();
 }
 
@@ -1868,7 +1876,7 @@ function toggleFilter(type,checked){
   // sync dropdown filters
   const df=document.getElementById('drop-fchk-'+type);
   if(df) df.classList.toggle('active',checked);
-  saveData();buildTimeline();
+  saveData();buildTimeline(true);
 }
 
 function updateClock(){
@@ -1954,15 +1962,15 @@ document.addEventListener('DOMContentLoaded',function(){
   const zsl=document.getElementById('zoom-sl');
   if(zsl) zsl.addEventListener('input',function(){
     const zv=document.getElementById('zoom-v');if(zv)zv.textContent=this.value+'x';
-    ds.zoom=parseFloat(this.value);saveData();buildTimeline();
+    ds.zoom=parseFloat(this.value);saveData();buildTimeline(true);
   });
   const hsl=document.getElementById('ht-sl');
   if(hsl) hsl.addEventListener('input',function(){
     const hv=document.getElementById('ht-v');if(hv)hv.textContent=this.value;
-    ds.blockH=parseInt(this.value);saveData();buildTimeline();
+    ds.blockH=parseInt(this.value);saveData();buildTimeline(true);
   });
   const sal=document.getElementById('show-al');
-  if(sal) sal.addEventListener('change',function(){ds.showAl=this.checked;saveData();buildTimeline();});
+  if(sal) sal.addEventListener('change',function(){ds.showAl=this.checked;saveData();buildTimeline(true);});
 });
 
 function cfgApply(){
@@ -2250,9 +2258,9 @@ function prodSlots(){
 }
 
 let prodScrolled=false;
-function buildProductionView(){
+function buildProductionView(noFlip){
   const inner=document.getElementById('prod-inner-main'),scroll=document.getElementById('prod-tl-main');
-  if(!inner)return;const before=flipCapture(inner);inner.innerHTML='';
+  if(!inner)return;const before=noFlip?null:flipCapture(inner);inner.innerHTML='';
   const pxpm=pxPerMin(),bh=ds.blockH*uiScale(),total=24*60*pxpm,mobile=isMobile();
   // Phone: a list of cards with hour and NOW separators, like the Ops view (cards are not positioned on a phone).
   inner.style.height=mobile?'auto':total+'px';inner.style.position='relative';
@@ -2329,7 +2337,7 @@ function buildProductionView(){
   }
   if(mobile&&nm>=0&&!nowInserted&&slots.length)mobSep('mob-now-sep');
   inner.style.minWidth='unset'; inner.style.width='100%';
-  flipPlay(inner,before);
+  if(before)flipPlay(inner,before);
   if(nm>=0)setTimeout(()=>{if(!prodScrolled)prodScrollToNow();prodScrolled=true;},50);
 }
 function prodScrollToNow(){
@@ -2631,7 +2639,7 @@ function initBgSwatches(){document.querySelectorAll('.bg-sw').forEach(sw=>{sw.ad
 let fvId=null,fvTimer=null;
 function fmtDur(m){m=Math.round(m);const h=Math.floor(Math.abs(m)/60),mm=Math.abs(m)%60;return h?`${h}h${String(mm).padStart(2,'0')}`:`${mm} min`;}
 function openFlightView(id){fvId=id;{const pv=document.getElementById('production-view'),bx=document.getElementById('fv-box');if(bx)bx.classList.toggle('fv-from-prod',!!(pv&&pv.classList.contains('active')));}if(liveOn()){const f=flights.find(x=>x.id===id);if(f&&isToday(viewDate))AngaLive.focus(f);}renderFlightView();document.getElementById('fv-overlay').classList.add('show');clearInterval(fvTimer);fvTimer=setInterval(tickFlightView,1000);}
-function closeFlightView(){if(liveOn())AngaLive.focus(null);document.getElementById('fv-overlay').classList.remove('show');clearInterval(fvTimer);fvId=null;playPendingFlip();}
+function closeFlightView(){if(liveOn())AngaLive.focus(null);document.getElementById('fv-overlay').classList.remove('show');clearInterval(fvTimer);fvId=null;if(boardStale)refreshCurrentView(!!pendingFlip);playPendingFlip();}
 function fvModel(f){
   const C=AngaLiveCore,sc=C.schedule(f),L=liveFor(f),st=liveOn()?AngaLive.status():null;
   // Arrival estimate level: live (fresh position), lost (seen then lost: estimated), landed (detected),
@@ -2962,7 +2970,8 @@ function simFlight(id,kind,min){
   // Card open: the times roll to their new value in the card, and the card STAYS OPEN (Augustin, 18/12):
   // the blocks of the view slide to their new place when the user closes the card.
   const cont=document.querySelector('.view.active #tl-inner, .view.active #prod-inner-main');
-  const blocksBefore=flipCapture(cont),cardsBefore={};
+  // Only the first "before" is kept (below): later captures would only force a layout of the whole page.
+  const blocksBefore=pendingFlip?null:flipCapture(cont),cardsBefore={};
   document.querySelectorAll('#fv-box .fv-card').forEach(c=>{cardsBefore[c.dataset.lbl]=(c.querySelector('.fv-card-time')||{}).textContent;});
   simFlightRun(f,kind,m);
   animateCards(cardsBefore);
