@@ -794,6 +794,15 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 @keyframes flipglow { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.45); } }
 .flip-delta { position: absolute; top: 6px; right: 8px; font: 700 12px var(--font-mono); color: #000; background: #00d4ff; border-radius: 10px; padding: 2px 8px; animation: deltain 0.4s ease-out; z-index: 2; }
 .type-truck .flip-delta { background: #ff6b6b; }
+/* demo: the flight changed by the demo stands out on every board until it is reset */
+.eblock.is-demo, .tl-row.is-demo { outline: 3px solid #ffcc00; outline-offset: -1px; background: rgba(255,204,0,0.13) !important; box-shadow: 0 0 22px rgba(255,204,0,0.45) !important; z-index: 25; }
+.eblock.is-demo .eb-flight, .eblock.is-demo .eb-time, .tl-row.is-demo .tlr-flight, .tl-row.is-demo .tlr-time { font-weight: 800 !important; color: #fff !important; }
+.eblock.is-demo .eb-flight { font-size: 1.15em; }
+.eblock.is-demo.past, .tl-row.is-demo.past { opacity: 0.85; }
+.demo-tag { position: absolute; right: 6px; bottom: 5px; font: 800 10px var(--font-mono); letter-spacing: 0.04em; color: #13161e; background: #ffcc00; border-radius: 8px; padding: 2px 7px; z-index: 3; white-space: nowrap; text-transform: uppercase; }
+.demo-tag.cx { background: #d64545; color: #fff; }
+.tl-row .demo-tag, .eb-top-row .demo-tag { position: static; margin-left: 6px; }
+@media (max-width: 768px) { .eblock .demo-tag { position: static; display: inline-block; margin: 4px 0 0; } }
 @keyframes deltain { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 /* flight card: times rolling to their new value in the demo */
 .fv-card.fv-changed { animation: cardflash 0.9s ease-in-out 3; }
@@ -1511,6 +1520,14 @@ function mealTypeVisible(f){
 
 function liveOn(){return CFG.flag('LIVE_ADSB');}
 // Live view of a flight: live tracking on today's board, demo simulations on any date.
+// Demo: label of a flight changed by the demo (delay, early, cancellation), '' when untouched.
+function demoTagOf(f){
+  if(!CFG.flag('DEMO_MODE')||!AngaLive.simulated().includes(f.id))return null;
+  const L=AngaLive.forFlight(f);if(!L||!L.simulated)return null;
+  if(L.cancelled)return{txt:'Demo · cancelled',cx:true};
+  const d=Math.round(L.delay||0);return{txt:'Demo · '+(d>=0?'delayed +'+d:'early '+d)+' min',cx:false};
+}
+function demoTagHtml(t){return t?`<span class="demo-tag${t.cx?' cx':''}">${esc(t.txt)}</span>`:'';}
 function liveFor(f){if(liveOn()||CFG.flag('DEMO_MODE')){const sim=AngaLive.simulated().includes(f.id);if(sim)return AngaLive.forFlight(f);}return liveOn()&&isToday(viewDate)?AngaLive.forFlight(f):null;}
 // Status of a flight for the legend: cancelled, delayed, live, estimated, scheduled.
 function flightStatus(f,L){
@@ -1574,7 +1591,7 @@ function todayEvents(){
     const sc=AngaLiveCore.schedule(f),base={flight:f.flight,airline:f.airline,flightId:f.id};
     if(f.days.includes(day)){
       const L=liveFor(f),cx=!!(f.cancelled||(L&&L.cancelled)),stt=flightStatus(f,L),sim=!!(L&&L.simulated);
-      const b={...base,status:stt,cancelled:cx,sim};
+      const b={...base,status:stt,cancelled:cx,sim,demo:sim?demoTagOf(f):null};
       if(f.sealing&&activeFilters.seal){const a=!cx&&L&&L.sealAuto;evs.push({...b,key:f.id+'_sl',time:a?m2t(L.seal):f.sealing,sched:f.sealing,auto:a,type:'seal',lbl:'Sealing',tc:'type-seal'});}
       if(f.truck&&activeFilters.truck){const a=!cx&&L&&L.truckAuto;evs.push({...b,key:f.id+'_tr',time:a?m2t(L.truck):f.truck,sched:f.truck,auto:a,type:'truck',lbl:truckLbl(f,true),tc:'type-truck'});}
       // Day stop: a second truck, Strip (empties the aircraft after landing), follows the arrival.
@@ -1725,12 +1742,12 @@ function buildTimelineDesktop(inner,evs,nm){
     const y=mins*pxpm,color=getColor(ev.airline);
     const isPast=nm>=0&&mins<nm;
     const b=document.createElement('div');
-    b.className=`eblock ${ev.tc}${isPast?' past':''}${ev.cancelled?' is-cancelled':''}${ev.auto||ev.status==='delayed'?' is-moved':''}${ev.late?' is-late':''}`;b.dataset.key=ev.key;b.dataset.t=ev.time+(ev.cancelled?'x':'');
+    b.className=`eblock ${ev.tc}${isPast?' past':''}${ev.cancelled?' is-cancelled':''}${ev.auto||ev.status==='delayed'?' is-moved':''}${ev.late?' is-late':''}${ev.demo?' is-demo':''}`;b.dataset.key=ev.key;b.dataset.t=ev.time+(ev.cancelled?'x':'');
     b.style.cssText=`left:${LANE+col*(BW+GAP)}px;top:${y}px;width:${BW}px;height:${bh}px;border-left-color:${color};`;
     const trkBtns=makeTrackerBtns(ev.flight,ev.type);
     // The incoming flight line replaces the airline name on ETA blocks (the airline is in the flight view).
     const alPart=ev.sub?`<div class="eb-sub">${ev.sub}</div>`:ds.showAl?`<div class="eb-airline">${ev.airline}</div>`:'';
-    b.innerHTML=`<div class="eb"><div class="eb-time">${evTimeHtml(ev)}</div><div class="eb-type">${evLabel(ev)}</div><div class="eb-flight">${ev.flight}</div>${alPart}<div class="eb-acts">${trkBtns}</div></div>`;
+    b.innerHTML=`<div class="eb"><div class="eb-time">${evTimeHtml(ev)}</div><div class="eb-type">${evLabel(ev)}</div><div class="eb-flight">${ev.flight}</div>${alPart}<div class="eb-acts">${trkBtns}</div></div>${demoTagHtml(ev.demo)}`;
     b.addEventListener('click',function(e){if(e.target.closest('a'))return;openFlightSheet(ev.flightId);});
     inner.appendChild(b);
   }
@@ -1749,9 +1766,9 @@ function buildTimelineList(inner,evs,nm){
     const hour=Math.floor(mins/60);
     if(hour!==lastHour){lastHour=hour;const sep=document.createElement('div');sep.className='tl-hour-sep';sep.textContent=String(hour).padStart(2,'0')+':00';inner.appendChild(sep);}
     const r=document.createElement('div');
-    r.className=`tl-row ${ev.tc}${isPast?' past':''}${ev.cancelled?' is-cancelled':''}`;r.dataset.key=ev.key;r.dataset.t=ev.time+(ev.cancelled?'x':'');
+    r.className=`tl-row ${ev.tc}${isPast?' past':''}${ev.cancelled?' is-cancelled':''}${ev.demo?' is-demo':''}`;r.dataset.key=ev.key;r.dataset.t=ev.time+(ev.cancelled?'x':'');
     r.style.borderLeftColor=getColor(ev.airline);
-    r.innerHTML=`<span class="tlr-time">${evTimeHtml(ev)}</span><span class="tlr-type">${evLabel(ev)}</span><span class="tlr-flight">${ev.flight}</span><span class="tlr-al">${ev.airline}</span><span class="tlr-sub">${ev.sub||''}</span>`;
+    r.innerHTML=`<span class="tlr-time">${evTimeHtml(ev)}</span><span class="tlr-type">${evLabel(ev)}</span><span class="tlr-flight">${ev.flight}</span><span class="tlr-al">${ev.airline}</span><span class="tlr-sub">${ev.sub||''}${demoTagHtml(ev.demo)}</span>`;
     r.addEventListener('click',()=>openFlightSheet(ev.flightId));
     inner.appendChild(r);
   }
@@ -1770,10 +1787,10 @@ function buildTimelineMobile(inner,evs,nm){
     if(hour!==lastHour){lastHour=hour;const sep=document.createElement('div');sep.className='mob-hour-sep';sep.textContent=String(hour).padStart(2,'0')+':00';inner.appendChild(sep);}
     const color=getColor(ev.airline);
     const b=document.createElement('div');
-    b.className=`eblock ${ev.tc}${isPast?' past':''}${ev.cancelled?' is-cancelled':''}${ev.auto||ev.status==='delayed'?' is-moved':''}${ev.late?' is-late':''}`;b.dataset.key=ev.key;b.dataset.t=ev.time+(ev.cancelled?'x':'');
+    b.className=`eblock ${ev.tc}${isPast?' past':''}${ev.cancelled?' is-cancelled':''}${ev.auto||ev.status==='delayed'?' is-moved':''}${ev.late?' is-late':''}${ev.demo?' is-demo':''}`;b.dataset.key=ev.key;b.dataset.t=ev.time+(ev.cancelled?'x':'');
     b.style.borderLeftColor=color;
     const trkBtns=makeTrackerBtns(ev.flight,ev.type);
-    b.innerHTML=`<div class="eb"><div class="eb-top-row"><span class="eb-time">${evTimeHtml(ev)}</span><span class="eb-type-badge">${evLabel(ev)}</span><span class="eb-flight" style="color:${color}">${ev.flight}</span></div><div class="eb-airline">${ev.airline}${ev.sub?' <span class="eb-sub">'+ev.sub+'</span>':''}</div><div class="eb-acts">${trkBtns}</div></div>`;
+    b.innerHTML=`<div class="eb"><div class="eb-top-row"><span class="eb-time">${evTimeHtml(ev)}</span><span class="eb-type-badge">${evLabel(ev)}</span><span class="eb-flight" style="color:${color}">${ev.flight}</span>${demoTagHtml(ev.demo)}</div><div class="eb-airline">${ev.airline}${ev.sub?' <span class="eb-sub">'+ev.sub+'</span>':''}</div><div class="eb-acts">${trkBtns}</div></div>`;
     b.addEventListener('click',function(e){if(e.target.closest('a'))return;openFlightSheet(ev.flightId);});
     inner.appendChild(b);
   }
@@ -2189,7 +2206,7 @@ function prodSlots(){
       const off=-(f.box.dayOff!==undefined?f.box.dayOff:AngaRules.dayOffOf(f.box.day));
       if(!f.days.includes(dow(off)))continue;
       const r=boxFor(f,off);
-      out.push({flightId:f.id,si:f.si,flight:f.flight,day:f.box.day,time:C.m2t(r.m),sched:C.m2t(r.base),auto:r.auto,check:r.check,hold:r.hold,source:r.source,airline:f.airline,forDate:label(off)});
+      out.push({flightId:f.id,si:f.si,flight:f.flight,day:f.box.day,time:C.m2t(r.m),sched:C.m2t(r.base),auto:r.auto,check:r.check,hold:r.hold,source:r.source,airline:f.airline,forDate:label(off),demo:demoTagOf(f)});
       continue;
     }
     // TSU and deadhead: the slot of the flight operating "off" days after the viewed day (off = -dayOff)
@@ -2237,8 +2254,8 @@ function buildProductionView(){
       const h=Math.floor(mins/60);if(h!==lastH){lastH=h;const sep=document.createElement('div');sep.className='tl-hour-sep';sep.textContent=fmtMins(h*60);inner.appendChild(sep);}
       const c=accent||(isD?'#66aaff':'#ffaa44');
       const r=document.createElement('div');
-      r.className=`tl-row${isPast?' past':''}${s.hold?' is-cancelled':''}`;r.style.borderLeftColor=getColor(s.airline);
-      r.innerHTML=`<span class="tlr-time">${s.hold?'<s class="old-t">'+s.time+'</s>':s.time}${s.auto?' <s class="old-t">'+s.sched+'</s>':''}</span><span class="tlr-type" style="color:${c}">${PROD_MODES[prodMode].lbl} <span class="st-chip" style="color:${c};border-color:${c}66">${esc(s.day)}</span>${s.hold?' <span class="st-chip st-cancelled">Hold production</span>':''}</span><span class="tlr-flight">${esc(s.flight||'')}</span><span class="tlr-al">${esc(s.airline||'')}</span><span class="tlr-sub">${esc([s.forDate,(s.positions||[]).join(', ')].filter(Boolean).join(' · '))}</span>`;
+      r.className=`tl-row${isPast?' past':''}${s.hold?' is-cancelled':''}${s.demo?' is-demo':''}`;r.style.borderLeftColor=getColor(s.airline);
+      r.innerHTML=`<span class="tlr-time">${s.hold?'<s class="old-t">'+s.time+'</s>':s.time}${s.auto?' <s class="old-t">'+s.sched+'</s>':''}</span><span class="tlr-type" style="color:${c}">${PROD_MODES[prodMode].lbl} <span class="st-chip" style="color:${c};border-color:${c}66">${esc(s.day)}</span>${s.hold?' <span class="st-chip st-cancelled">Hold production</span>':''}</span><span class="tlr-flight">${esc(s.flight||'')}</span><span class="tlr-al">${esc(s.airline||'')}</span><span class="tlr-sub">${esc([s.forDate,(s.positions||[]).join(', ')].filter(Boolean).join(' · '))}${demoTagHtml(s.demo)}</span>`;
       r.addEventListener('click',()=>openFlightSheet(s.flightId));
       inner.appendChild(r);
     }
@@ -2270,12 +2287,12 @@ function buildProductionView(){
       const hour=Math.floor(mins/60);if(hour!==lastHour){lastHour=hour;mobSep('mob-hour-sep',String(hour).padStart(2,'0')+':00');}
     }
     const b=document.createElement('div');
-    b.className=`eblock${isPast?' past':''}${s.hold?' is-cancelled':''}${s.auto?' is-moved':''}`;b.dataset.key='bx_'+s.flightId;b.dataset.t=s.time+(s.hold?'x':'');
+    b.className=`eblock${isPast?' past':''}${s.hold?' is-cancelled':''}${s.auto?' is-moved':''}${s.demo?' is-demo':''}`;b.dataset.key='bx_'+s.flightId;b.dataset.t=s.time+(s.hold?'x':'');
     b.style.cssText=`left:${blockLeft}px;top:${yPx}px;width:${blockW}px;height:${bh}px;border-left:${mobile?4:3}px solid ${borderC};opacity:${!isD&&!s.check&&!s.hold?'0.75':'1'};`;
     const badge=`<span style="font-size:9px;font-weight:700;font-family:var(--font-mono);padding:1px 5px;border-radius:2px;background:${isD?'rgba(102,170,255,0.2)':'rgba(255,170,68,0.2)'};color:${accentC};border:1px solid ${accentC}44;letter-spacing:1px;">${s.day}</span>`;
     const alPart=ds.showAl&&s.airline?`<div class="eb-airline">${s.airline}</div>`:'';
     const hold=s.hold?' <span class="st-chip st-cancelled">Hold production</span>':'';
-    b.innerHTML=`<div class="eb"><div class="eb-time" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${s.hold?'<s class="old-t">'+s.time+'</s>':s.time} ${badge}${s.auto?' <s class="old-t">'+s.sched+'</s>':''}${s.forDate?' <span class="eb-sched">'+s.forDate+'</span>':''}</div><div class="eb-type" style="color:${accentC};">${PROD_MODES[prodMode].lbl}${s.positions&&s.positions.length?' · '+esc(s.positions.join(', ')):''}${hold}${s.auto?' <span class="auto-badge" title="Moved with the Sealing">Auto updated</span>':''}${s.check?' <span class="gap-badge" title="The flight moved. A D-1 slot is never moved: check it.">Check</span>':''}${s.source==='override'?' <span class="eb-sched" title="Value from the BoxTime tab (override)">override</span>':''}</div><div class="eb-flight">${s.flight}</div>${alPart}</div>`;
+    b.innerHTML=`<div class="eb"><div class="eb-time" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${s.hold?'<s class="old-t">'+s.time+'</s>':s.time} ${badge}${s.auto?' <s class="old-t">'+s.sched+'</s>':''}${s.forDate?' <span class="eb-sched">'+s.forDate+'</span>':''}</div><div class="eb-type" style="color:${accentC};">${PROD_MODES[prodMode].lbl}${s.positions&&s.positions.length?' · '+esc(s.positions.join(', ')):''}${hold}${s.auto?' <span class="auto-badge" title="Moved with the Sealing">Auto updated</span>':''}${s.check?' <span class="gap-badge" title="The flight moved. A D-1 slot is never moved: check it.">Check</span>':''}${s.source==='override'?' <span class="eb-sched" title="Value from the BoxTime tab (override)">override</span>':''}</div><div class="eb-flight">${s.flight}</div>${alPart}</div>${demoTagHtml(s.demo)}`;
     b.addEventListener('click',()=>openFlightSheet(s.flightId));
     inner.appendChild(b);
   }
@@ -2583,7 +2600,7 @@ function initBgSwatches(){document.querySelectorAll('.bg-sw').forEach(sw=>{sw.ad
 let fvId=null,fvTimer=null;
 function fmtDur(m){m=Math.round(m);const h=Math.floor(Math.abs(m)/60),mm=Math.abs(m)%60;return h?`${h}h${String(mm).padStart(2,'0')}`:`${mm} min`;}
 function openFlightView(id){fvId=id;{const pv=document.getElementById('production-view'),bx=document.getElementById('fv-box');if(bx)bx.classList.toggle('fv-from-prod',!!(pv&&pv.classList.contains('active')));}if(liveOn()){const f=flights.find(x=>x.id===id);if(f&&isToday(viewDate))AngaLive.focus(f);}renderFlightView();document.getElementById('fv-overlay').classList.add('show');clearInterval(fvTimer);fvTimer=setInterval(tickFlightView,1000);}
-function closeFlightView(){if(liveOn())AngaLive.focus(null);document.getElementById('fv-overlay').classList.remove('show');clearInterval(fvTimer);fvId=null;}
+function closeFlightView(){if(liveOn())AngaLive.focus(null);document.getElementById('fv-overlay').classList.remove('show');clearInterval(fvTimer);fvId=null;playPendingFlip();}
 function fvModel(f){
   const C=AngaLiveCore,sc=C.schedule(f),L=liveFor(f),st=liveOn()?AngaLive.status():null;
   // Arrival estimate level: live (fresh position), lost (seen then lost: estimated), landed (detected),
@@ -2900,15 +2917,24 @@ function simFlight(id,kind,min){
   if(kind==='delay'&&!Number.isFinite(m))return;
   if(kind==='early')m=-Math.abs(m||20);
   if(!fvId){simFlightRun(f,kind,m);return;}
-  // Card open: the times roll to their new value in the card (Truck departure first), then the card
-  // closes and the blocks of the view slide to their new place with the gap shown.
+  // Card open: the times roll to their new value in the card, and the card STAYS OPEN (Augustin, 18/12):
+  // the blocks of the view slide to their new place when the user closes the card.
   const cont=document.querySelector('.view.active #tl-inner, .view.active #prod-inner-main');
   const blocksBefore=flipCapture(cont),cardsBefore={};
   document.querySelectorAll('#fv-box .fv-card').forEach(c=>{cardsBefore[c.dataset.lbl]=(c.querySelector('.fv-card-time')||{}).textContent;});
   simFlightRun(f,kind,m);
   animateCards(cardsBefore);
   if(kind==='reset')return;
-  clearTimeout(simFlight.t);simFlight.t=setTimeout(()=>{if(fvId!==f.id)return;closeFlightView();setTimeout(()=>{const c=document.querySelector('.view.active #tl-inner, .view.active #prod-inner-main');if(c)flipPlay(c,blocksBefore);},80);},2600);
+  // Keep the first "before" when several simulations are made with the card open.
+  if(!pendingFlip)pendingFlip={id:f.id,before:blocksBefore};
+}
+// Played when the flight card is closed after a demo simulation: the moved blocks slide and glow.
+let pendingFlip=null;
+function playPendingFlip(){
+  const p=pendingFlip;pendingFlip=null;if(!p)return;
+  setTimeout(()=>{const c=document.querySelector('.view.active #tl-inner, .view.active #prod-inner-main');if(!c)return;flipPlay(c,p.before);
+    const b=[...c.querySelectorAll('[data-key]')].find(x=>x.dataset.key.startsWith(p.id+'_')||x.dataset.key==='bx_'+p.id);
+    if(b){const r=b.getBoundingClientRect();if(r.top<60||r.bottom>innerHeight-40)b.scrollIntoView({block:'center',behavior:'smooth'});}},80);
 }
 // Times of the flight card rolling from the old to the new value (minutes counted up or down).
 function animateCards(before){
