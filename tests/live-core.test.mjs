@@ -14,6 +14,32 @@ test('schedule puts an ETD earlier than the ETA on the next day', () => {
   assert.equal(C.schedule(row('', '09:00', '05:15', '06:15')).etd, 540); // departure only, no ETA
 });
 
+test('overnight turn: Sealing and Truck after midnight sit on the ETD day, in order after the ETA', () => {
+  // ETA 21:15, ETD 06:45 the next day (strip & load, 9h30 on the ground)
+  const s = C.schedule(row('21:15', '06:45', '03:15', '03:45'));
+  assert.equal(s.seal, 1440 + C.t2m('03:15'));
+  assert.equal(s.truck, 1440 + C.t2m('03:45'));
+  assert.equal(s.nextDaySeal, true);
+  assert.ok(s.eta < s.seal && s.seal < s.truck && s.truck < s.etd);
+  // Sealing before midnight stays on the arrival day
+  const e = C.schedule(row('21:15', '06:45', '23:30', '00:10'));
+  assert.equal(e.seal, C.t2m('23:30'));
+  assert.equal(e.truck, 1440 + 10);
+  // Late evening arrival, departure just after midnight: a Sealing before the ETA stays on the arrival day
+  const l = C.schedule(row('23:00', '00:30', '22:00', '22:30'));
+  assert.equal(l.seal, C.t2m('22:00')); assert.equal(l.truck, C.t2m('22:30'));
+  const m = C.schedule(row('23:00', '01:30', '23:50', '00:20'));
+  assert.equal(m.seal, C.t2m('23:50')); assert.equal(m.truck, 1440 + 20);
+  // Early departure: the truck the evening before (negative), never after the ETD
+  const x = C.schedule(row('', '00:30', '21:00', '21:30'));
+  assert.equal(x.truck, C.t2m('21:30') - 1440); assert.equal(x.seal, C.t2m('21:00') - 1440); assert.equal(x.prevDayTruck, true);
+  // The rule plan gives the day when the row carries it
+  assert.equal(C.schedule({ ...row('00:30', '04:30', '23:30', '01:30'), plan: { seal: -30, truck: 90 } }).seal, -30);
+  // Same-day turn: nothing moves
+  const d = C.schedule(row('10:00', '13:00', '09:30', '10:00'));
+  assert.equal(d.seal, 570); assert.equal(d.nextDaySeal, false);
+});
+
 test('Box Time rule: long haul ETD - 12h, short haul ETD - 4h, D-1 when it falls the day before', () => {
   const lg = (...a) => ({ ...row(...a), long: true });
   assert.deepEqual(C.boxSlotFormula(row('16:15', '19:10', '13:45', '15:45'), BOX), { day: 'D', m: C.t2m('15:10') });
