@@ -491,12 +491,23 @@
     // DAYSTOP with no STA: a delay simulates a later departure handling, nothing moves (rule)
     const res = dep ? RU.applyEtd(plan, plan.etd === null ? null : plan.etd + s.delta, rules)
       : eta === null ? { moved: false, etd: plan.etd, seal: plan.seal, truck: plan.truck, d1Check: false } : RU.applyEta(plan, eta, rules);
+    // Arrival delay (demo, Augustin 18/12): the truck departure moves by the whole delay, shown as a
+    // possible delay; the ETD stays until the airline confirms it (AeroDataBox corrected time).
+    let truckPossible = false;
+    if (!dep && plan.profile === 'TURN' && eta !== null && s.delta >= rules.threshold && plan.truck !== null) {
+      const own = plan.profile === 'DAYSTOP' ? res.strip : res.truck, base = plan.profile === 'DAYSTOP' ? plan.strip : plan.truck;
+      if (base !== null && base !== undefined) {
+        const want = Math.max(base + s.delta, plan.profile === 'DAYSTOP' || plan.seal === null ? -Infinity : plan.seal);
+        if (own === null || own === undefined || own < want) { if (plan.profile === 'DAYSTOP') res.strip = want; else res.truck = want; }
+        truckPossible = true;
+      }
+    }
     return {
       level: 'sim', simulated: true, sim: s, eta: eta, etd: res.etd, seal: res.seal, truck: res.truck, dayStop: plan.profile === 'DAYSTOP',
       strip: res.strip, stripAuto: res.strip !== null && res.strip !== undefined && res.strip !== plan.strip,
       sealAuto: res.seal !== plan.seal, truckAuto: res.truck !== plan.truck, etdAuto: res.etd !== plan.etd,
       boxShift: res.seal !== null && plan.seal !== null ? res.seal - plan.seal : 0, d1Check: !!res.d1Check, marginAlert: !!res.marginAlert,
-      delay: s.delta, side: dep ? 'dep' : 'arr', reason: res.reason || '',
+      delay: s.delta, side: dep ? 'dep' : 'arr', reason: res.reason || '', truckPossible, etdToConfirm: !dep && s.delta > 0,
     };
   }
   // kind: 'delay' (delta > 0), 'early' (delta < 0), 'cancel', or 'reset'.
