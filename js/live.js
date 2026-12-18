@@ -485,29 +485,32 @@
   function simView(f) {
     const s = sims[f.id], plan = f.plan, rules = data.get().rules;
     if (s.kind === 'cancel') return { level: 'sim', simulated: true, cancelled: true, sim: s, eta: plan.eta, boxShift: 0 };
-    const eta = plan.eta !== null ? plan.eta + s.delta : null;
+    // side 'dep': the aircraft is on time, the departure moves (everything tied to it slides by the same minutes).
+    const dep = s.side === 'dep';
+    const eta = dep ? plan.eta : plan.eta !== null ? plan.eta + s.delta : null;
     // DAYSTOP with no STA: a delay simulates a later departure handling, nothing moves (rule)
-    const res = eta === null ? { moved: false, etd: plan.etd, seal: plan.seal, truck: plan.truck, d1Check: false } : RU.applyEta(plan, eta, rules);
+    const res = dep ? RU.applyEtd(plan, plan.etd === null ? null : plan.etd + s.delta, rules)
+      : eta === null ? { moved: false, etd: plan.etd, seal: plan.seal, truck: plan.truck, d1Check: false } : RU.applyEta(plan, eta, rules);
     return {
       level: 'sim', simulated: true, sim: s, eta: eta, etd: res.etd, seal: res.seal, truck: res.truck, dayStop: plan.profile === 'DAYSTOP',
       strip: res.strip, stripAuto: res.strip !== null && res.strip !== undefined && res.strip !== plan.strip,
       sealAuto: res.seal !== plan.seal, truckAuto: res.truck !== plan.truck, etdAuto: res.etd !== plan.etd,
       boxShift: res.seal !== null && plan.seal !== null ? res.seal - plan.seal : 0, d1Check: !!res.d1Check, marginAlert: !!res.marginAlert,
-      delay: s.delta, reason: res.reason || '',
+      delay: s.delta, side: dep ? 'dep' : 'arr', reason: res.reason || '',
     };
   }
   // kind: 'delay' (delta > 0), 'early' (delta < 0), 'cancel', or 'reset'.
-  function simulate(f, kind, minutes) {
+  function simulate(f, kind, minutes, side) {
     if (!f || !f.plan) return null;
     const before = sims[f.id] ? simView(f) : null;
     if (kind === 'reset') { delete sims[f.id]; simLog.unshift({ at: new Date().toISOString(), flight: f.flight, field: 'All', old: '', new: 'reset', reason: 'demo reset', sim: true }); notify(); return null; }
     const delta = kind === 'cancel' ? 0 : Math.round(minutes || 0);
-    sims[f.id] = { kind, delta, at: Date.now() };
+    sims[f.id] = { kind, delta, side: side === 'dep' ? 'dep' : 'arr', at: Date.now() };
     const v = simView(f), plan = f.plan;
     const entry = (field, a, b) => simLog.unshift({ at: new Date().toISOString(), flight: f.flight, field, old: C.m2t(a), new: b, reason: kind === 'cancel' ? 'demo: cancellation' : 'demo: ' + (delta > 0 ? '+' : '') + delta + ' min' + (v.reason ? ' (' + v.reason + ')' : ''), sim: true });
     if (kind === 'cancel') entry('Flight', plan.etd, 'CANCELLED');
     else {
-      entry('ETA', plan.eta, C.m2t(v.eta));
+      if (v.side !== 'dep') entry('ETA', plan.eta, C.m2t(v.eta));
       [['strip', 'Truck Strip'], ['truck', plan.profile === 'DAYSTOP' ? 'Truck Load' : 'Truck Strip & Load'], ['seal', 'Sealing'], ['etd', 'ETD']].forEach(([k, lbl]) => { if (v[k] !== undefined && v[k] !== null && v[k] !== plan[k]) entry(lbl, plan[k], C.m2t(v[k])); });
     }
     if (simLog.length > LOG_MAX) simLog.length = LOG_MAX;
