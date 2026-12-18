@@ -27,12 +27,28 @@
     const eta = t2m(row.eta);
     let etd = t2m(row.etd), seal = t2m(row.sealing), truck = t2m(row.truck);
     if (etd !== null && eta !== null && etd < eta) etd += DAY;
-    // Overnight turn (ETD the next day): a Sealing or Truck earlier than the ETA in the day is after
-    // midnight, on the ETD's day (e.g. ETA 21:15, Sealing 03:15, ETD 06:45).
+    // A Sealing or Truck always comes before the ETD, at most a day before: placed in (ETD - 1 day, ETD].
+    // Overnight turn: ETA 21:15, Sealing 03:15, ETD 06:45 next day -> Sealing after midnight, on the ETD's day.
+    // Early departure: ETD 00:30, Truck 21:30 -> the evening before (negative). Late evening: ETA 23:00,
+    // Sealing 22:00, ETD 00:30 -> stays on the arrival day. The rule plan (row.plan) gives the exact day.
     const nextDayEtd = etd !== null && etd >= DAY;
-    if (nextDayEtd && seal !== null && seal < eta) seal += DAY;
-    if (nextDayEtd && truck !== null && truck < eta) truck += DAY;
-    return { eta, etd, seal, truck, nextDayEtd, nextDaySeal: seal !== null && seal >= DAY, nextDayTruck: truck !== null && truck >= DAY };
+    const place = (x, k) => {
+      if (x === null) return x;
+      const pl = row.plan && row.plan[k];
+      if (typeof pl === 'number' && Number.isFinite(pl) && ((pl % DAY) + DAY) % DAY === x) return pl;
+      if (etd === null) return x;
+      while (x > etd) x -= DAY;
+      while (x + DAY <= etd) x += DAY;
+      return x;
+    };
+    seal = place(seal, 'seal');
+    truck = place(truck, 'truck');
+    // Day stop Strip truck (ETA - 30): before midnight when the ETA is just after it. Day from the rule plan.
+    let strip = t2m(row.strip);
+    const ps = row.plan && row.plan.strip;
+    if (strip !== null && typeof ps === 'number' && Number.isFinite(ps) && ((ps % DAY) + DAY) % DAY === strip) strip = ps;
+    return { eta, etd, seal, truck, strip, nextDayEtd, nextDaySeal: seal !== null && seal >= DAY, nextDayTruck: truck !== null && truck >= DAY,
+      prevDaySeal: seal !== null && seal < 0, prevDayTruck: truck !== null && truck < 0, prevDayStrip: strip !== null && strip < 0 };
   }
 
   /* ---------- Box Time rule ---------- */
