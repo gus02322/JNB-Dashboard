@@ -18,7 +18,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <script src="config.js?v=20261214g"></script>
 <script src="js/rules.js?v=20261218a"></script>
-<script src="js/data-source.js?v=20261214g"></script>
+<script src="js/data-source.js?v=20261220b"></script>
+<script src="js/sandbox.js?v=20261220b"></script>
 <script src="js/live-core.js?v=20261217a"></script>
 <script src="js/live.js?v=20261216a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -858,6 +859,53 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 #demo-banner.show { display: flex; }
 #demo-banner button { font: inherit; font-size: 0.85em; letter-spacing: 0.5px; background: #13161e; color: #ffcc00; border: none; border-radius: 999px; padding: 3px 10px; cursor: pointer; }
 #demo-banner .db-auto { font-weight: 600; letter-spacing: 0.3px; text-transform: none; }
+#sandbox-banner { display: none; position: fixed; left: 50%; transform: translateX(-50%); top: calc(56px * var(--scale)); z-index: 900; background: #b06cff; color: #13161e; font-weight: 800; font-size: calc(12px * var(--scale)); letter-spacing: 1.5px; text-transform: uppercase; padding: 5px 14px; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); align-items: center; gap: 10px; white-space: nowrap; }
+#sandbox-banner.show { display: flex; }
+#sandbox-banner .sbb-note { font-weight: 600; letter-spacing: 0.3px; text-transform: none; }
+#sandbox-banner button { font: inherit; font-size: 0.85em; letter-spacing: 0.5px; background: #13161e; color: #d9b8ff; border: none; border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+#sandbox-banner button.armed { background: #d64545; color: #fff; }
+@media (max-width: 768px) { #sandbox-banner { top: 62px; font-size: 11px; gap: 6px; padding: 5px 10px; } #sandbox-banner .sbb-note { display: none; } }
+#sb-add { display: none; position: fixed; inset: 0; z-index: 1300; background: rgba(0,0,0,0.6); align-items: flex-start; justify-content: center; padding-top: 70px; }
+#sb-add.show { display: flex; }
+#sb-add-box { background: #1e2230; border: 1px solid var(--border); border-radius: 12px; width: 94%; max-width: 620px; max-height: 80vh; display: flex; flex-direction: column; padding: 16px 18px; color: var(--text); font-size: 13px; }
+#sb-add-box h3 { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #d9b8ff; margin: 0 0 8px; display: flex; align-items: center; }
+#sb-add-box h3 span { margin-left: auto; cursor: pointer; color: var(--text-dim); }
+.sb-hint { color: var(--text-dim); font-size: 12px; margin-bottom: 10px; }
+.sb-search { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid #b06cff; border-radius: 10px; padding: 8px 12px; }
+.sb-loupe { font-size: 20px; color: #d9b8ff; }
+.sb-search input { flex: 1; background: transparent; border: 0; outline: 0; color: var(--text); font: 600 15px var(--font-ui); }
+#sb-res { overflow-y: auto; margin-top: 8px; min-height: 60px; }
+.sb-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.sb-row:hover { background: rgba(176,108,255,0.08); }
+.sb-row b { font-family: var(--font-mono); min-width: 74px; }
+.sb-row .sb-meta { color: var(--text-dim); font-size: 12px; flex: 1; }
+.sb-row .sb-in { color: #b06cff; font-size: 11px; font-weight: 700; }
+.sb-row button, .sb-foot button, .sb-empty button, .fv-sbx button { font: inherit; font-size: 12px; font-weight: 600; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.sb-row button:hover, .sb-foot button:hover, .sb-empty button:hover, .fv-sbx button:hover { border-color: #b06cff; color: #d9b8ff; }
+.sb-foot { margin-top: 10px; display: flex; justify-content: flex-end; }
+.sb-empty { position: fixed; left: 50%; top: 38%; transform: translateX(-50%); text-align: center; color: var(--text-dim); font-size: 14px; z-index: 5; }
+.sb-empty .sb-big { font-size: 64px; color: #b06cff; cursor: pointer; display: block; line-height: 1.1; }
+.sb-empty button { margin-top: 12px; font-size: 14px; padding: 8px 16px; border-color: #b06cff; color: #d9b8ff; }
+.fv-sbx { padding: 12px 18px 4px; border-top: 1px solid #2c3442; }
+.fv-sbx-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.fv-sbx-lbl { font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #13161e; background: #b06cff; border-radius: 4px; padding: 2px 6px; }
+.fv-sbx-head .sbx-note { color: #8a93a6; font-size: 11px; }
+.fv-sbx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 10px; }
+.fv-sbx-f { display: flex; flex-direction: column; gap: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: #8a93a6; }
+.fv-sbx-f .sbx-src { font-weight: 600; text-transform: none; letter-spacing: 0; color: #6f788a; }
+.fv-sbx-f .sbx-src.set { color: #d9b8ff; }
+.fv-sbx-in { display: flex; gap: 4px; }
+.fv-sbx input, .fv-sbx select { min-width: 0; flex: 1; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 7px; font: 600 13px var(--font-ui); font-variant-numeric: tabular-nums; color-scheme: dark; }
+.fv-sbx input:focus, .fv-sbx select:focus { border-color: #b06cff; outline: 0; }
+.fv-sbx .sbx-undo { padding: 4px 7px; }
+.fv-sbx .sbx-t { font-family: var(--font-mono); font-size: 14px; }
+.fv-sbx #sbx-box-day { flex: none; width: 64px; }
+.fv-sbx-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 10px 0 6px; }
+.fv-sbx .fv-side { border-color: #b06cff; }
+.fv-sbx .fv-side button { border: 0; border-radius: 0; background: transparent; }
+.fv-sbx .fv-side button.on { background: #b06cff; color: #13161e; }
+.fv-sbx button.armed { border-color: #d64545; color: #ff8a8a; }
+.fv-pill.sbx { color: #d9b8ff; border-color: rgba(176,108,255,0.6); background: rgba(176,108,255,0.1); }
 #demo-panel { display: none; position: fixed; inset: 0; z-index: 1300; background: rgba(0,0,0,0.6); align-items: flex-start; justify-content: center; padding-top: 70px; }
 #demo-panel.show { display: flex; }
 #demo-box { background: #1e2230; border: 1px solid var(--border); border-radius: 12px; width: 94%; max-width: 560px; max-height: 80vh; overflow: auto; padding: 16px 18px; color: var(--text); font-size: 13px; }
@@ -1109,6 +1157,7 @@ function appLogout(){try{['oot_app_ok','oot_settings_ok'].forEach(function(k){se
       <div class="ndrop-item" data-view="week" onclick="switchView('week');closeHamburger()"><span class="ndrop-dot" style="background:#aa66ff"></span>Week</div>
       <div class="ndrop-item" data-view="assistant" onclick="switchView('assistant');closeHamburger()"><span class="ndrop-dot" style="background:#d4a5ff"></span>AI Assistant</div>
       <div class="ndrop-item" data-view="config" onclick="switchView('config');closeHamburger()"><span class="ndrop-dot" style="background:#5a6070"></span>Settings</div>
+      <div class="ndrop-item" data-view="sandbox" onclick="enterSandbox();closeHamburger()"><span class="ndrop-dot" style="background:#b06cff"></span>Sandbox</div>
       <div class="ndrop-sep"></div>
       <div class="ndrop-item" id="drop-live-log" style="display:none" onclick="openLiveLog();closeHamburger()"><span class="ndrop-dot" style="background:#4dffb4"></span>Live log</div>
       <div class="ndrop-item" onclick="togglePanel();closeHamburger()"><span class="ndrop-dot" style="background:var(--accent)"></span>Side panel</div>
@@ -1127,6 +1176,7 @@ function appLogout(){try{['oot_app_ok','oot_settings_ok'].forEach(function(k){se
   <div class="mob-ntab" onclick="switchView('airline')">Airlines</div>
   <div class="mob-ntab" onclick="showProd('box')">Prod</div>
   <div class="mob-ntab" onclick="switchView('config')">Settings</div>
+  <div class="mob-ntab" onclick="enterSandbox()">Sandbox</div>
 </div>
 
 <!-- TIMELINE VIEW -->
@@ -1369,6 +1419,16 @@ function appLogout(){try{['oot_app_ok','oot_settings_ok'].forEach(function(k){se
   </div>
 </div>
 
+<div id="sandbox-banner" role="status"><span>Sandbox</span><span class="sbb-note">real flights, your changes stay on this screen</span><button onclick="openSandboxAdd()">+ Add flight</button><button onclick="clearSandbox(this)">Clear</button><button onclick="exitSandbox()">Exit</button></div>
+<div id="sb-add" onclick="if(event.target===this)closeSandboxAdd()">
+  <div id="sb-add-box" role="dialog" aria-modal="true">
+    <h3>Add flights to the sandbox <span onclick="closeSandboxAdd()">✕</span></h3>
+    <div class="sb-hint">Real flights of this site's schedule. A copy is added: the real flight, the Sheet and the other screens do not change.</div>
+    <div class="sb-search"><span class="sb-loupe">⌕</span><input id="sb-q" autocomplete="off" placeholder="Flight number or airline, e.g. AC856" oninput="renderSandboxAdd()" onkeydown="if(event.key==='Enter')sbAddFirst()"></div>
+    <div id="sb-res"></div>
+    <div class="sb-foot"><button onclick="sbAddDay()">Add every flight of this day</button></div>
+  </div>
+</div>
 <div id="demo-banner" role="status"><span>Demo mode</span><span class="db-auto" id="db-auto"></span><button onclick="openDemoPanel()">Demo panel</button><button onclick="toggleDemo()">Exit</button></div>
 <div id="demo-panel" onclick="if(event.target===this)closeDemoPanel()">
   <div id="demo-box" role="dialog" aria-modal="true">
@@ -1426,7 +1486,7 @@ function appLogout(){try{['oot_app_ok','oot_settings_ok'].forEach(function(k){se
   </div>
 </div>
 
-<script src="js/settings-admin.js?v=20261214g"></script>
+<script src="js/settings-admin.js?v=20261220b"></script>
 <script src="js/assistant-demo.js?v=20261215a"></script>
 <script>
 const CFG=window.ANGA_CONFIG;
@@ -1544,8 +1604,9 @@ function liveOn(){return CFG.flag('LIVE_ADSB');}
 function demoTagOf(f){
   if(!CFG.flag('DEMO_MODE')||!AngaLive.simulated().includes(f.id))return null;
   const L=AngaLive.forFlight(f);if(!L||!L.simulated)return null;
-  if(L.cancelled)return{txt:'Demo · cancelled',cx:true};
-  const d=Math.round(L.delay||0);return{txt:'Demo · '+(L.side==='dep'?'dep. ':'arr. ')+(d>=0?'delayed +'+d:'early '+d)+' min',cx:false};
+  const w=f.sandbox?'Sandbox · ':'Demo · ';
+  if(L.cancelled)return{txt:w+'cancelled',cx:true};
+  const d=Math.round(L.delay||0);return{txt:w+(L.side==='dep'?'dep. ':'arr. ')+(d>=0?'delayed +'+d:'early '+d)+' min',cx:false};
 }
 function demoTagHtml(t){return t?`<span class="demo-tag${t.cx?' cx':''}">${esc(t.txt)}</span>`:'';}
 function liveFor(f){if(liveOn()||CFG.flag('DEMO_MODE')){const sim=AngaLive.simulated().includes(f.id);if(sim)return AngaLive.forFlight(f);}return liveOn()&&isToday(viewDate)?AngaLive.forFlight(f):null;}
@@ -1772,6 +1833,7 @@ function buildTimeline(noFlip){
   if(isMobile())buildTimelineMobile(inner,evs,nm);
   else buildTimelineDesktop(inner,evs,nm);
   if(before)flipPlay(inner,before);
+  if(sandboxOn&&!flights.length){if(!inner.style.position)inner.style.position='relative';inner.insertAdjacentHTML('beforeend',sbEmptyHtml());}
   updateStatus(evs);updateProg(evs);updateLeg();
 }
 
@@ -2139,7 +2201,7 @@ function showAlertModal(ev,minsLeft,badgeText){
   fill.style.transition='none';fill.style.width='100%';
   setTimeout(()=>{fill.style.transition='width 30s linear';fill.style.width='0%';},50);
   modal.classList.add('show');
-  playAlertSound(3000);
+  if(!sandboxOn)playAlertSound(3000); // sandbox: the alert shows, it never rings
   clearTimeout(_alertDismissTimer);
   _alertDismissTimer=setTimeout(dismissAlert,30000);
 }
@@ -2474,11 +2536,11 @@ function unitNames(){const m={};String(AngaData.setting('UNIT_NAMES','')).split(
 function unitName(u){const n=unitNames()[String(u||'').toUpperCase()];if(n)return n;const st=AngaData.get();return u===st.unit?(AngaData.setting('UNIT_LABEL','')||AngaData.setting('AIRPORT_IATA','')||u):u;}
 function applyDataState(st){
   AngaRules.clock.setZone(AngaData.setting('TIMEZONE',''));
-  flights=st.flights;
+  flights=sandboxOn?sbFlights(st):st.flights;
   document.title=CFG.PRODUCT_NAME+' · '+unitName(st.unit);
   const ln=document.getElementById('logo-name');if(ln)ln.textContent=CFG.PRODUCT_NAME;
   const cv=document.getElementById('config-view');if(cv&&cv.classList.contains('active'))renderUnitPanels();
-  demoInject();
+  if(!sandboxOn)demoInject();
   airlines=st.airlines;
   if(!localStorage.getItem('cop_alerts')){
     const v=AngaData.setting('ALERT_DEFAULT_MIN',alertSettings.min);
@@ -2582,6 +2644,7 @@ function closeFlightSheet(){
 
 /* FLIGHT SEARCH */
 function openSearch(){
+  if(sandboxOn){openSandboxAdd();return;} // sandbox: the magnifier adds real flights
   document.getElementById('search-overlay').classList.add('show');
   setTimeout(function(){document.getElementById('search-input').focus();},80);
   runSearch('');
@@ -2673,7 +2736,7 @@ function initBgSwatches(){document.querySelectorAll('.bg-sw').forEach(sw=>{sw.ad
 /* FLIGHT VIEW (new look) */
 let fvId=null,fvTimer=null;
 function fmtDur(m){m=Math.round(m);const h=Math.floor(Math.abs(m)/60),mm=Math.abs(m)%60;return h?`${h}h${String(mm).padStart(2,'0')}`:`${mm} min`;}
-function openFlightView(id){fvId=id;{const pv=document.getElementById('production-view'),bx=document.getElementById('fv-box');if(bx)bx.classList.toggle('fv-from-prod',!!(pv&&pv.classList.contains('active')));}if(liveOn()){const f=flights.find(x=>x.id===id);if(f&&isToday(viewDate))AngaLive.focus(f);}renderFlightView();document.getElementById('fv-overlay').classList.add('show');clearInterval(fvTimer);fvTimer=setInterval(tickFlightView,1000);}
+function openFlightView(id){fvId=id;{const pv=document.getElementById('production-view'),bx=document.getElementById('fv-box');if(bx)bx.classList.toggle('fv-from-prod',!!(pv&&pv.classList.contains('active')));}if(liveOn()){const f=flights.find(x=>x.id===id);if(f&&!f.sandbox&&isToday(viewDate))AngaLive.focus(f);}renderFlightView();document.getElementById('fv-overlay').classList.add('show');clearInterval(fvTimer);fvTimer=setInterval(tickFlightView,1000);}
 function closeFlightView(){if(liveOn())AngaLive.focus(null);document.getElementById('fv-overlay').classList.remove('show');clearInterval(fvTimer);fvId=null;if(boardStale)refreshCurrentView(!!pendingFlip);playPendingFlip();}
 function fvModel(f){
   const C=AngaLiveCore,sc=C.schedule(f),L=liveFor(f),st=liveOn()?AngaLive.status():null;
@@ -2699,7 +2762,7 @@ function renderFlightView(){
   const departed=!!(L&&L.departedAt!==undefined),inFlight=departed&&!!L.out;
   const fallback=status&&status.state!=='ok'&&liveOn()&&!f.demo&&!(L&&L.airline);
   const cx=!!(f.cancelled||(L&&L.cancelled)),simOn=!!(L&&L.simulated&&Number.isFinite(L.delay));
-  const pill=cx?'<span class="fv-pill cancelled">Cancelled</span>':simOn?'<span class="fv-pill sim">Demo · '+(L.side==='dep'?'departure ':'arrival ')+(L.delay>0?'delay +'+L.delay+' min':'early '+L.delay+' min')+'</span>':inFlight?(L.out.seenAt&&(Date.now()-L.out.seenAt)/60000>AngaData.setting('LIVE_STALE_MIN',10)?'<span class="fv-pill est">Live · estimated</span>':'<span class="fv-pill live"><span class="live-dot"></span>Live · in flight</span>'):departed?'<span class="fv-pill live">Departed · live</span>'
+  const pill=cx?'<span class="fv-pill cancelled">Cancelled</span>':simOn?'<span class="fv-pill sim">'+(f.sandbox?'Sandbox · ':'Demo · ')+(L.side==='dep'?'departure ':'arrival ')+(L.delay>0?'delay +'+L.delay+' min':'early '+L.delay+' min')+'</span>':f.sandbox?'<span class="fv-pill sbx">Sandbox</span>':inFlight?(L.out.seenAt&&(Date.now()-L.out.seenAt)/60000>AngaData.setting('LIVE_STALE_MIN',10)?'<span class="fv-pill est">Live · estimated</span>':'<span class="fv-pill live"><span class="live-dot"></span>Live · in flight</span>'):departed?'<span class="fv-pill live">Departed · live</span>'
     :level==='live'?'<span class="fv-pill live"><span class="live-dot"></span>Live</span>'
     :level==='lost'?'<span class="fv-pill est">Live · estimated</span>'
     :level==='landed'?'<span class="fv-pill live">Landed · live</span>'
@@ -2762,7 +2825,7 @@ function renderFlightView(){
       :trail(u,'#4a6274',2,0.9)+`<polyline points="${seg.join(' ')}" fill="none" stroke="#00d4ff" stroke-width="12" stroke-linecap="round" opacity="0.18"/>`+icon(u,'est');
     posTxt=(dr.arrived?'Live · estimated: probably arrived. ':'Live · estimated position. ')+`Last seen ${fmtAge(LL.ageMin)} ago`+(dr.arrived?'':` · about ${fmtKm(dr.distKm)} ± ${fmtKm(dr.uncKm)} · confidence ${dr.confidence}`);}
   else if(cx){waiting=false;posTxt='Flight cancelled: events struck, alerts off, Box Time on hold';}
-  else if(simOn){waiting=false;posTxt=L.side==='dep'?'Demo simulation: aircraft on time, departure '+m2t(L.etd)+' instead of '+m2t(sc.etd):'Demo simulation: ETA '+m2t(L.eta)+' instead of '+m2t(sc.eta)+(L.dayStop?' · day stop: plan kept':'');}
+  else if(simOn){waiting=false;posTxt=L.side==='dep'?(sandboxOn?'Sandbox: ':'Demo simulation: ')+'aircraft on time, departure '+m2t(L.etd)+' instead of '+m2t(sc.etd):(sandboxOn?'Sandbox: ':'Demo simulation: ')+'ETA '+m2t(L.eta)+' instead of '+m2t(sc.eta)+(L.dayStop?' · day stop: plan kept':'');}
   else if(!liveOn())posTxt='Live tracking is off: scheduled times shown';
   else if(sc.eta===null)posTxt='Departure only: no inbound aircraft to track';
   else if(isToday(viewDate)&&sc.etd!==null&&nowMins()>sc.etd+30&&!(L&&L.airline)){waiting=false;posTxt='Departure scheduled at '+m2t(sc.etd)+': not seen by live tracking yet (no coverage on this route, or the relay trigger has not run). Check the flight tracker link below.';}
@@ -2801,7 +2864,7 @@ function renderFlightView(){
   // headline: arrival (or departure for a departure-only flight or once the aircraft took off)
   const headKey=departed||sc.eta===null?'etd':'eta',headM=t[headKey];
   const headLbl=cx?(L&&L.airline&&L.airline.diverted?'Diverted':'Cancelled'):departed?'Took off (live)'
-    :headKey==='eta'?(level==='sim'?(L.side==='dep'?'ETA on time (demo: departure delayed)':'Simulated ETA (demo)'):level==='live'?'Live ETA':level==='lost'?'Live · estimated ETA (last seen '+fmtAge(L.ageMin)+' ago)':level==='landed'?'Landed (live)':level==='airline'?'Live ETA':level==='hist'?'Theoretical ETA (last '+hist.n+' days)':'Scheduled ETA')
+    :headKey==='eta'?(level==='sim'?(L.side==='dep'?'ETA on time ('+(sandboxOn?'sandbox':'demo')+': departure delayed)':'Simulated ETA ('+(sandboxOn?'sandbox':'demo')+')'):level==='live'?'Live ETA':level==='lost'?'Live · estimated ETA (last seen '+fmtAge(L.ageMin)+' ago)':level==='landed'?'Landed (live)':level==='airline'?'Live ETA':level==='hist'?'Theoretical ETA (last '+hist.n+' days)':'Scheduled ETA')
     :(L&&L.airline&&L.airline.etd!==undefined&&!L.simulated?'Live ETD':L&&L.etd!==undefined?(level==='lost'?'Live · estimated ETD':'Live ETD'):'Scheduled ETD');
   const lblCls=level==='live'||level==='landed'||departed||level==='airline'?'':level==='lost'||level==='hist'?' est':' sched';
   const eta=`<div class="fv-eta"><div><div class="fv-eta-lbl${lblCls}">${headLbl}</div><div class="fv-eta-time">${headM===null?'-':m2t(headM)}</div></div>
@@ -2811,7 +2874,7 @@ function renderFlightView(){
   const card=(c,lbl,m,sched,badge,sub)=>`<div class="fv-card${/truck/i.test(lbl)?' fv-key':''}" data-lbl="${esc(String(lbl).replace(/<[^>]*>/g,''))}" style="border-top-color:${c};--c:${c}"><div class="fv-card-lbl" style="color:${c}">${lbl}${badge||''}</div><div class="fv-card-time">${m===null||m===undefined?'-':m2t(m)}</div><div class="fv-card-sub">${sub!==undefined?sub:sched!==null&&sched!==undefined?'Scheduled '+m2t(sched):'Not planned'}</div></div>`;
   const liveB='<span class="fv-mini live"><span class="live-dot"></span>Live</span>',estB='<span class="fv-mini est">Live · estimated</span>',autoB=' <span class="auto-badge">Auto</span>';
   const alB=liveB,thB='<span class="fv-mini est">Theoretical</span>';
-  const etaB=level==='sim'?(L.side==='dep'?'':'<span class="fv-mini sim">Demo</span>'):level==='airline'?alB:level==='live'?liveB:level==='lost'?estB:level==='hist'?thB:level==='landed'?liveB:'';
+  const etaB=level==='sim'?(L.side==='dep'?'':'<span class="fv-mini sim">'+(sandboxOn?'Sandbox':'Demo')+'</span>'):level==='airline'?alB:level==='live'?liveB:level==='lost'?estB:level==='hist'?thB:level==='landed'?liveB:'';
   const nd=t.etd!==null&&t.etd>=1440?' · next day':'';
   // Sheet time against the airline's scheduled time (AeroDataBox): OK, or "No matching hours".
   const al=L&&!L.simulated?L.airline:null,thr=AngaData.setting('RECALC_THRESHOLD_MIN',5);
@@ -2874,10 +2937,10 @@ function renderFlightView(){
   const inTrk=sc.eta!==null?incomingNumber(f,L):'',legs=inTrk&&inTrk.toUpperCase()!==f.flight.toUpperCase()?[[inTrk,'arrival'],[f.flight,'departure']]:[[f.flight,'']];
   const trkLinks=legs.map(([n,w])=>`<a href="${trackerUrl(CFG.TRACKER_LIVE_URL,n)}" target="_blank" rel="noopener">Track ${esc(n)}${w?' ('+w+')':''} ↗</a><a href="${trackerUrl(CFG.TRACKER_HISTORY_URL,n)}" target="_blank" rel="noopener">${esc(n)} history ↗</a>`).join('');
   const inbStrip=cxTxt+acTxt+(lateM?`<div class="fv-inb late">Takeoff of ${esc(f.flightOut||f.flight)} not seen by live tracking, ${lateM} min after its departure time ${m2t(t.etd)}</div>`:'')+(inbTxt&&!departed?`<div class="fv-inb">${inbTxt}</div>`:'')+(adbInfo?`<div class="fv-inb">${adbInfo}</div>`:'');
-  const demoBanner=f.demo?'<div class="fv-demo">Demo: fictive flight with simulated observations, not real data.</div>':simOn||cx&&L&&L.simulated?'<div class="fv-demo">Demo simulation on this screen only: nothing is written to the Sheet.</div>':'';
-  const demoCtl=demoOn()?`<div class="fv-sim"><span class="fv-sim-lbl">Demo</span><span class="fv-side" role="group" title="Delay the arrival (ETA) or the departure (ETD)"><button class="${demoSide==='arr'?'on':''}" onclick="setDemoSide('arr')">Arrival</button><button class="${demoSide==='dep'?'on':''}" onclick="setDemoSide('dep')">Departure</button></span>${[15,30,60].map(m=>`<button onclick="simFlight('${f.id}','delay',${m})">Delay +${m}</button>`).join('')}<button onclick="simFlight('${f.id}','delay',prompt('Delay in minutes','45'))">Custom</button><button onclick="simFlight('${f.id}','early',20)">Early -20</button><button onclick="simFlight('${f.id}','cancel')">Cancel flight</button><button class="fv-sim-reset" onclick="simFlight('${f.id}','reset')">Reset</button></div>`:'';
+  const demoBanner=f.sandbox?'':f.demo?'<div class="fv-demo">Demo: fictive flight with simulated observations, not real data.</div>':simOn||cx&&L&&L.simulated?'<div class="fv-demo">Demo simulation on this screen only: nothing is written to the Sheet.</div>':'';
+  const demoCtl=demoOn()&&!f.sandbox?`<div class="fv-sim"><span class="fv-sim-lbl">Demo</span><span class="fv-side" role="group" title="Delay the arrival (ETA) or the departure (ETD)"><button class="${demoSide==='arr'?'on':''}" onclick="setDemoSide('arr')">Arrival</button><button class="${demoSide==='dep'?'on':''}" onclick="setDemoSide('dep')">Departure</button></span>${[15,30,60].map(m=>`<button onclick="simFlight('${f.id}','delay',${m})">Delay +${m}</button>`).join('')}<button onclick="simFlight('${f.id}','delay',prompt('Delay in minutes','45'))">Custom</button><button onclick="simFlight('${f.id}','early',20)">Early -20</button><button onclick="simFlight('${f.id}','cancel')">Cancel flight</button><button class="fv-sim-reset" onclick="simFlight('${f.id}','reset')">Reset</button></div>`:'';
   document.getElementById('fv-box').innerHTML=`<div class="fv-head"><span class="fv-dot" style="background:${color}"></span><span class="fv-flight">${esc(f.flight)}</span><span class="fv-sub">${esc(f.airline)} · ${dir}${meal}${profileTag(f)}</span>${pill}<span class="fv-close" onclick="closeFlightView()" title="Close">✕</span></div>
-    ${demoBanner}${inbStrip}${map}${eta}${cards}${readySec}${tl}${demoCtl}<div class="fv-links">${trkLinks}</div>`;
+    ${demoBanner}${inbStrip}${map}${eta}${cards}${readySec}${f.sandbox?sandboxCardHtml(f):''}${tl}${demoCtl}<div class="fv-links">${trkLinks}</div>`;
   tickFlightView();
 }
 // Name of a flight's main truck: one truck in a strip & load ("Truck Strip & Load"), the Load truck in a day or night stop.
@@ -2908,7 +2971,7 @@ function tickFlightView(){
     else if(level==='live')upd.textContent='Live · position updated '+age(L.seenAt)+' ago';
     else if(level==='lost')upd.textContent='Live · estimated position, last seen '+age(L.seenAt)+' ago';
     else if(level==='landed')upd.textContent='Landing seen live';
-    else if(level==='sim')upd.textContent='Demo simulation on this screen, not observed';
+    else if(level==='sim')upd.textContent=sandboxOn?'Sandbox: on this screen only, not observed':'Demo simulation on this screen, not observed';
     else if(level==='airline'){const ag=AngaRules.minutesSince(L.airline.checkedAt,nowDate()),stale=ag!==null&&ag>AngaData.setting('ADB_STALE_MIN',300);
       upd.textContent=(stale?'⚠ ':'')+'Updated '+L.airline.at+(ag!==null?' ('+fmtDur(Math.max(0,ag))+' ago)':'')+' · Live'+(L.airline.etaStatus?' · '+L.airline.etaStatus:'')+(L.adsb&&L.adsb.level==='live'?' · position '+age(L.adsb.seenAt)+' ago':'');
       upd.classList.toggle('fv-stale',stale);}
@@ -2944,7 +3007,7 @@ function onLiveUpdate(){
   if(fvId)renderFlightView();
   const tight=AngaLive.takeTightAlerts();
   const tightW=tight.filter(alertWanted);
-  if(tightW.length&&alertSettings.on){const t=tightW[0];showAlertModal(t,t.minsLeft,t.badge||'Slot too tight');}
+  if(tightW.length&&alertSettings.on&&!sandboxOn){const t=tightW[0];showAlertModal(t,t.minsLeft,t.badge||'Slot too tight');}
 }
 function esc(v){return String(v===undefined||v===null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function openLiveLog(){
@@ -2981,12 +3044,12 @@ function updateDemoUi(){
   ['drop-demo','dr-demo-btn'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=allowed?'':'none';});
   const l=document.getElementById('drop-demo-lbl');if(l)l.textContent=demoOn()?'Exit demo':'Demo';
   const db=document.getElementById('dr-demo-btn');if(db)db.textContent=demoOn()?'Exit demo':'Demo';
-  document.getElementById('demo-banner').classList.toggle('show',demoOn());
+  document.getElementById('demo-banner').classList.toggle('show',demoOn()&&!sandboxOn);
   const a=document.getElementById('db-auto');if(a)a.textContent=autoDemo?'Auto demo running':'';
 }
 function toggleDemo(){
   demoActive=!demoActive;try{localStorage.setItem('oot_demo',demoActive?'1':'0');}catch(e){}
-  if(!demoActive){stopAutoDemo();AngaLive.resetAll();closeDemoPanel();}
+  if(!demoActive){stopAutoDemo();AngaLive.resetAll();closeDemoPanel();if(sandboxOn)sbApply();}
   updateDemoUi();if(fvId)renderFlightView();
   showToast(demoActive?'Demo mode on: nothing is saved':'Demo mode off');
 }
@@ -3080,6 +3143,141 @@ function autoDemoStep(){
   if(step===0&&turn)simFlight(turn.id,'delay',30);
   else if(step===1&&other)simFlight(other.id,'cancel');
   else{AngaLive.resetAll();showToast('Auto demo: back to plan');}
+}
+
+/* SANDBOX (Augustin, 20/12/2026): real flights of the schedule copied to a private board where every time can
+   be changed; everything is recomputed by the real rules of the site and of the airline (js/sandbox.js).
+   Nothing is written to the Sheet, no API is called for these copies, alerts show but never ring. */
+let sandboxOn=(function(){try{return sessionStorage.getItem('oot_sandbox_on')==='1';}catch(e){return false;}})();
+let sandbox=AngaSandbox.load(localStorage),sbSide='arr';
+function sbSave(){AngaSandbox.save(localStorage,sandbox);}
+function sbFlights(st){
+  st=st||AngaData.get();
+  const list=AngaSandbox.build(sandbox,{unit:st.unit,defaultUnit:CFG.DEFAULT_UNIT,airlines:st.airlines,settings:st.settings,boxTime:st.boxTime,airports:st.airports});
+  // Delays and cancellations kept with each copy, played by the demo simulation engine (after a reload too).
+  const on=new Set(AngaLive.simulated());
+  list.forEach(f=>{const e=AngaSandbox.find(sandbox,f.sandbox);if(e&&e.sim&&!on.has(f.id))try{AngaLive.simulate(f,e.sim.kind,e.sim.min,e.sim.side);}catch(x){/* live engine not started yet: the delay is kept, it shows once it runs */}});
+  return list;
+}
+function sbApply(){if(!sandboxOn)return;flights=sbFlights();refreshCurrentView();if(fvId)renderFlightView();updateSandboxUi();}
+function updateSandboxUi(){
+  document.getElementById('sandbox-banner').classList.toggle('show',sandboxOn);
+  document.body.classList.toggle('in-sandbox',sandboxOn);
+  document.querySelectorAll('.ndrop-item[data-view="sandbox"]').forEach(el=>{el.classList.toggle('active',sandboxOn);el.lastChild.textContent=sandboxOn?'Exit sandbox':'Sandbox';el.onclick=()=>{sandboxOn?exitSandbox():enterSandbox();closeHamburger();};});
+  updateDemoUi();
+}
+function enterSandbox(){
+  if(fvId)closeFlightView();
+  sandboxOn=true;try{sessionStorage.setItem('oot_sandbox_on','1');}catch(e){}
+  flights=sbFlights();switchView('timeline');updateSandboxUi();
+  if(!sandbox.entries.length)openSandboxAdd();
+  showToast('Sandbox: real flights you can change. Nothing is saved to the Sheet');
+}
+function exitSandbox(){
+  if(fvId)closeFlightView();
+  closeSandboxAdd();
+  sandboxOn=false;try{sessionStorage.setItem('oot_sandbox_on','0');}catch(e){}
+  applyDataState(AngaData.get());updateSandboxUi();refreshCurrentView();
+  showToast('Back to the live board');
+}
+function clearSandbox(btn){
+  if(!armed(btn))return;
+  if(fvId)closeFlightView();
+  flights.filter(f=>f.sandbox).forEach(f=>AngaLive.simulate(f,'reset'));
+  AngaSandbox.clear(sandbox);sbSave();sbApply();showToast('Sandbox cleared');
+}
+function sbEmptyHtml(){return`<div class="sb-empty"><span class="sb-big" onclick="openSandboxAdd()">⌕</span>The sandbox is empty.<br>Add real flights of the schedule, then move them as you like.<br><button onclick="openSandboxAdd()">+ Add flights</button></div>`;}
+// Add panel: the magnifier searches the real schedule of the site (every row, inactive ones included).
+function openSandboxAdd(){document.getElementById('sb-add').classList.add('show');renderSandboxAdd();setTimeout(()=>document.getElementById('sb-q').focus(),60);}
+function closeSandboxAdd(){document.getElementById('sb-add').classList.remove('show');}
+function sbMatches(){return AngaSandbox.search(AngaData.get().flightRows||[],document.getElementById('sb-q').value).sort((a,b)=>t2m(a.eta||a.etd)-t2m(b.eta||b.etd));}
+function renderSandboxAdd(){
+  const rows=AngaData.get().flightRows||[],res=document.getElementById('sb-res');
+  if(!rows.length){res.innerHTML='<div class="sb-hint">The schedule is not loaded yet.</div>';return;}
+  const n={};sandbox.entries.forEach(e=>{n[e.src]=(n[e.src]||0)+1;});
+  const list=sbMatches();
+  res.innerHTML=list.slice(0,80).map(f=>`<div class="sb-row" onclick="sbAdd('${esc(f.id)}')"><b>${esc(f.flight)}</b><span class="sb-meta">${esc(f.airline)} · ETA ${esc(f.eta||(f.nightStop?'D-1 '+f.nightStop.time:'-'))} · ETD ${esc(f.etd||'-')} · ${esc(f.days.map(d=>d.slice(0,2)).join(' ')||'not active')}</span>${n[f.id]?`<span class="sb-in">${n[f.id]} in sandbox</span>`:''}<button>Add</button></div>`).join('')||'<div class="sb-hint">No flight of the schedule matches.</div>';
+}
+function sbAdd(id){
+  const real=(AngaData.get().flightRows||[]).find(f=>f.id===id);if(!real)return;
+  AngaSandbox.add(sandbox,real);sbSave();sbApply();renderSandboxAdd();showToast(real.flight+' added to the sandbox');
+}
+function sbAddFirst(){const m=sbMatches();if(m.length)sbAdd(m[0].id);}
+function sbAddDay(){
+  const d=viewDayOfWeek(),have=new Set(sandbox.entries.map(e=>e.src));
+  const list=(AngaData.get().flightRows||[]).filter(f=>f.days.includes(d)&&!have.has(f.id));
+  list.forEach(f=>AngaSandbox.add(sandbox,f));sbSave();sbApply();renderSandboxAdd();
+  showToast(list.length?list.length+' flights added':'Every flight of this day is already in the sandbox');
+  if(list.length)closeSandboxAdd();
+}
+// A change made from the flight card: the card stays open, its times roll to the new value, and the blocks
+// of the board slide to their new place when the card is closed (same as the demo, Augustin 18/12).
+function sbChange(f,fn){
+  const cont=document.querySelector('.view.active #tl-inner, .view.active #prod-inner-main');
+  const blocksBefore=pendingFlip?null:flipCapture(cont),cardsBefore={};
+  document.querySelectorAll('#fv-box .fv-card').forEach(c=>{cardsBefore[c.dataset.lbl]=(c.querySelector('.fv-card-time')||{}).textContent;});
+  if(fn()===false){if(fvId)renderFlightView();return;}
+  sbSave();flights=sbFlights();refreshCurrentView();
+  if(fvId){renderFlightView();animateCards(cardsBefore);if(!pendingFlip)pendingFlip={id:f.id,before:blocksBefore};}
+}
+function sbEntry(sid){return[flights.find(x=>x.sandbox===sid),AngaSandbox.find(sandbox,sid)];}
+function sbSet(sid,k,v){
+  const[f,e]=sbEntry(sid);if(!f||!e)return;
+  sbChange(f,()=>{if(AngaSandbox.setField(e,k,v))return true;showToast('Not understood: '+v);return false;});
+}
+function sbBox(sid,v,day){
+  const[f,e]=sbEntry(sid);if(!f||!e)return;
+  sbChange(f,()=>{if(AngaSandbox.setBox(e,v,day))return true;showToast('Not understood: '+v);return false;});
+}
+function sbSetSide(sd){sbSide=sd==='dep'?'dep':'arr';if(fvId)renderFlightView();}
+function sbDelay(sid,kind,min){
+  const[f,e]=sbEntry(sid);if(!f||!e)return;
+  let m=parseInt(min,10);
+  if(kind==='delay'&&!Number.isFinite(m))return;
+  if(kind==='early')m=-Math.abs(m||20);
+  sbChange(f,()=>{
+    if(kind==='reset'){AngaSandbox.setSim(e,null);AngaLive.simulate(f,'reset');}
+    else{AngaSandbox.setSim(e,{kind:kind==='cancel'?'cancel':'delay',min:m,side:sbSide});AngaLive.simulate(f,kind==='cancel'?'cancel':'delay',m,sbSide);}
+  });
+  showToast(kind==='reset'?f.flight+': delay removed':kind==='cancel'?f.flight+' cancelled (sandbox)':f.flight+(sbSide==='dep'?' departure':' arrival')+(m>0?' delayed +'+m:' early '+m)+' min (sandbox)');
+}
+function sbRestore(sid){const[f,e]=sbEntry(sid);if(!f||!e)return;sbChange(f,()=>{AngaSandbox.restore(e);AngaLive.simulate(f,'reset');});showToast(f.flight+': back to the real flight');}
+function sbDuplicate(sid){const[f]=sbEntry(sid);if(!f)return;const c=AngaSandbox.duplicate(sandbox,sid);sbSave();sbApply();if(c)showToast(f.flight+' duplicated');}
+function sbRemove(sid,btn){
+  if(!armed(btn))return;
+  const[f]=sbEntry(sid);if(f)AngaLive.simulate(f,'reset');
+  closeFlightView();AngaSandbox.remove(sandbox,sid);sbSave();sbApply();if(f)showToast(f.flight+' removed from the sandbox');
+}
+// Editing block of the flight card (sandbox copies only).
+function sandboxCardHtml(f){
+  const e=AngaSandbox.find(sandbox,f.sandbox);if(!e)return'';
+  const sid=esc(f.sandbox),m2t=AngaRules.m2t,set=f.setByHand||[],p=f.plan||{};
+  const changed=k=>String(e.raw[k]||'')!==String(e.orig[k]||'');
+  const ruleSrc=(col,src)=>src==='manual'?(set.includes(col)?['set by hand',1]:['typed in the Sheet',0]):['rule',0];
+  const time=(lbl,key,val,src,undoTitle)=>`<label class="fv-sbx-f"><span>${lbl} <span class="sbx-src${src[1]?' set':''}">${src[0]}</span></span><span class="fv-sbx-in"><input class="sbx-t" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="${esc(val||'')}" onchange="sbSet('${sid}','${key}',this.value)"><button class="sbx-undo" title="${undoTitle}" onclick="event.preventDefault();sbSet('${sid}','${key}','')">↺</button></span></label>`;
+  const sel=(lbl,key,cur,opts,note)=>`<label class="fv-sbx-f"><span>${lbl} <span class="sbx-src">${note||''}</span></span><span class="fv-sbx-in"><select onchange="sbSet('${sid}','${key}',this.value)">${opts.map(([v,t])=>`<option value="${v}"${String(cur||'')===v?' selected':''}>${t}</option>`).join('')}</select></span></label>`;
+  const txt=(lbl,key,cur,ph,note,type)=>`<label class="fv-sbx-f"><span>${lbl} <span class="sbx-src">${note||''}</span></span><span class="fv-sbx-in"><input type="${type||'text'}" value="${esc(cur||'')}" placeholder="${esc(ph||'')}" onchange="sbSet('${sid}','${key}',this.value)"></span></label>`;
+  const daystop=p.profile==='DAYSTOP';
+  const boxSrc=!f.box?['none',0]:f.box.source==='override'?(e.box&&e.box.set?['set by hand',1]:['BoxTime tab',0]):['rule',0];
+  const boxDay=f.box?f.box.day||'D':'D';
+  const fields=[
+    time('ETA','eta',f.eta,changed('ETA')?['changed',1]:['schedule',0],'Back to the schedule'),
+    time('ETD','etd',f.etd,changed('ETD')?['changed',1]:['schedule',0],'Back to the schedule'),
+    time('Sealing','sealing',f.sealing,ruleSrc('SEALING',f.src.sealing),'Back to the rule'),
+    time(daystop?'Truck Load':'Truck','truck',f.truck,ruleSrc('TRUCK',f.src.truck),'Back to the rule'),
+    daystop?time('Truck Strip','strip',f.strip,ruleSrc('STRIP',p.stripSource),'Back to the rule'):'',
+    `<label class="fv-sbx-f"><span>Box Time <span class="sbx-src${boxSrc[1]?' set':''}">${boxSrc[0]}</span></span><span class="fv-sbx-in"><select id="sbx-box-day" onchange="sbBox('${sid}',document.getElementById('sbx-box').value,this.value)">${['D-2','D-1','D'].map(d=>`<option${d===boxDay?' selected':''}>${d}</option>`).join('')}</select><input id="sbx-box" class="sbx-t" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="${f.box?m2t(f.box.m):''}" onchange="sbBox('${sid}',this.value,document.getElementById('sbx-box-day').value)"><button class="sbx-undo" title="Back to the rule" onclick="event.preventDefault();sbBox('${sid}','')">↺</button></span></label>`,
+    txt('TSU end','tsuEnd',e.raw.TSU_END,f.tsuRuleText||'HH:MM or minutes before Box',f.tsu?f.tsu.day+' '+m2t(f.tsu.m):''),
+    sel('Profile','profile',String(e.raw.RULE_PROFILE||'').toUpperCase(),[['','Auto (ground time)'],['TURN','Strip & load'],['DAYSTOP','Day stop']],p.profile==='DAYSTOP'?'now day stop':'now strip & load'),
+    sel('Trucks','trucks',e.raw.TRUCKS,[['','Auto (aircraft)'],['1','1'],['2','2'],['3','3'],['4','4']],f.trucks?f.trucks.n+' now':''),
+    txt('Flight time (min)','duration',e.raw.DURATION_MIN,f.haulMin?String(f.haulMin):'',p.wide?'long haul':'short haul','number'),
+    txt('Aircraft','aircraft',e.raw.AUTO_AIRCRAFT,'e.g. 787-9',''),
+  ].join('');
+  const side=`<span class="fv-side" role="group"><button class="${sbSide==='arr'?'on':''}" onclick="sbSetSide('arr')">Arrival</button><button class="${sbSide==='dep'?'on':''}" onclick="sbSetSide('dep')">Departure</button></span>`;
+  return`<div class="fv-sbx"><div class="fv-sbx-head"><span class="fv-sbx-lbl">Sandbox</span><span class="sbx-note">Copy of the real flight: change anything, every time follows the rules. Nothing is saved to the Sheet.</span></div>
+    <div class="fv-sbx-grid">${fields}</div>
+    <div class="fv-sbx-row">${side}${[15,30,60].map(m=>`<button onclick="sbDelay('${sid}','delay',${m})">Delay +${m}</button>`).join('')}<input id="sbx-min" type="number" value="45" style="width:70px;flex:none"><button onclick="sbDelay('${sid}','delay',document.getElementById('sbx-min').value)">Delay</button><button onclick="sbDelay('${sid}','early',20)">Early -20</button><button onclick="sbDelay('${sid}','cancel')">Cancel flight</button><button onclick="sbDelay('${sid}','reset')">No delay</button></div>
+    <div class="fv-sbx-row"><button onclick="sbRestore('${sid}')">Back to the real flight</button><button onclick="sbDuplicate('${sid}')">Duplicate</button><button onclick="sbRemove('${sid}',this)">Remove</button></div></div>`;
 }
 
 /* CONFIG PANEL: unit, sources, flights and status, rules (read only), data health, statistics */
@@ -3179,7 +3377,7 @@ setInterval(()=>{
 },5000);
 
 setInterval(checkAlerts,60000);
-updateDemoUi();
+updateDemoUi();updateSandboxUi();
 // Unattended screens: follow the new day at midnight, reload once a night to pick up updates.
 let lastDayKey=(function(){const n=nowDate();return n.getFullYear()+'-'+n.getMonth()+'-'+n.getDate();})();
 setInterval(()=>{

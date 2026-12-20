@@ -344,7 +344,7 @@ const DEVICE_HAUL=[['all','All'],['short','Short haul'],['long','Long haul']];
 const DEVICE_PROFILE=[['all','All'],['TURN','Strip & load'],['DAYSTOP','Day stop']];
 function devFilter(k,v){const d=devCurrent();if(!d)return;d[k]=v==='all'?'':v;devSave(d);}
 function deviceKeeps(d,f){
-  if(f.demo)return true;
+  if(f.demo||f.sandbox)return true;
   if(d.haul&&(haulOf(f)||'short')!==d.haul)return false;
   if(d.profile&&!(f.plan&&f.plan.profile===d.profile))return false;
   return true;
@@ -390,7 +390,7 @@ function applyDevice(){
   document.querySelectorAll('.ndrop-item[data-view]').forEach(el=>{el.style.display=d&&d.pages.length&&el.dataset.view!=='config'&&!d.pages.includes(el.dataset.view)?'none':'';});
   const badge=document.getElementById('device-badge');if(badge){badge.textContent=d?d.name||d.id:'';badge.style.display=d?'':'none';}
   if(!d)return;
-  if(d.airlines.length){const want=new Set(d.airlines.map(a=>a.toLowerCase()));flights=flights.filter(f=>f.demo||want.has(String(f.airline).toLowerCase()));}
+  if(d.airlines.length){const want=new Set(d.airlines.map(a=>a.toLowerCase()));flights=flights.filter(f=>f.demo||f.sandbox||want.has(String(f.airline).toLowerCase()));}
   if(d.haul||d.profile)flights=flights.filter(f=>deviceKeeps(d,f));
   if(d.min)alertSettings.min=Math.min(240,Math.max(1,d.min));
   if(d.pages.length&&!applyDevice.done){
