@@ -32,7 +32,9 @@ const BIZ_GROUPS=[
   ['Truck departure',['DAY_STOP_MIN_GROUND','TURN_TRUCK_ETD_OFFSET_MIN','TURN_TRUCK_OFFSET_MIN','DAYSTOP_STRIP_OFFSET_MIN','DAYSTOP_TRUCK_OFFSET_MIN']],
   ['Truck allocation',['TRUCKS_NARROWBODY','TRUCKS_WIDEBODY','TRUCKS_747','TRUCKS_A380']],
   ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','HAUL_FILTER_MIN']],
-  ['Box Time',['BOX_LONG_HAUL_MIN','BOX_SHORT_HAUL_MIN']],
+  ['Master production schedule',['CHECKER_TO_TRUCK_MIN','FOOD_TO_TRUCK_MIN']],
+  ['Box Time',['BOX_LONG_HAUL_MIN','BOX_SHORT_HAUL_MIN','PREP_D1_WINDOW','PREP_D1_BOX_TIME']],
+  ['Ready by department',['READY_DEPARTMENTS']],
   ['TSU and Deadhead',['TSU_END']],
   ['Live changes and alerts',['RECALC_THRESHOLD_MIN','TIGHT_SLOT_MIN','DAYSTOP_MARGIN_MIN','ALERT_DEFAULT_MIN']],
   ['Data checks',['HEALTH_GAP_MIN']],
@@ -56,6 +58,11 @@ const BIZ_LABELS={
   LONG_HAUL_MIN:['Flight time from which a flight is long haul','A flight of at least this many minutes is long haul and uses the long haul sealing time. Empty: the long / short haul filter value below is used. Flight time not known: short haul.'],
   BOX_LONG_HAUL_MIN:['Box Time before departure, long haul','The Box Time of a long haul flight is this many minutes before its departure time (ETD). Example: 720 = 12 h before. When it falls the day before, it is shown as D-1.'],
   BOX_SHORT_HAUL_MIN:['Box Time before departure, short haul','The Box Time of a short haul flight is this many minutes before its departure time (ETD). Example: 240 = 4 h before. When it falls the day before, it is shown as D-1.'],
+  CHECKER_TO_TRUCK_MIN:['Flight checker done before the truck','The flight checker has checked the trolleys this many minutes before the truck leaves (Load truck in a day stop). Example: 120 = 2 h before. With the truck at ETD - 3 h: checker at ETD - 5 h.'],
+  FOOD_TO_TRUCK_MIN:['Food ready before the truck','The food production is ready this many minutes before the truck leaves (Load truck in a day stop). Example: 120 = 2 h before.'],
+  PREP_D1_WINDOW:['Built the day before: departures in this window','Flights leaving in this time window (HH:MM-HH:MM, e.g. 06:00-13:00) are made and packed the day before: their Box Time is on D-1. Empty: off.'],
+  PREP_D1_BOX_TIME:['Built the day before: Box Time','Box Time on the day before (HH:MM) for the flights of the window above. A rule that already gives an earlier Box Time keeps it.'],
+  READY_DEPARTMENTS:['Departments that confirm "Ready"','Each department gets a Ready button on the flight card. Names separated by commas. Example: Food production, Make & pack, Bar, Equipment, Checker.'],
   TSU_END:['TSU end when the airline has none','When the TSU production must be finished: a time (HH:MM) or minutes before the Box Time. Used for airlines without their own TSU end.'],
   RECALC_THRESHOLD_MIN:['Smallest arrival change that moves the plan','A new arrival time moves the truck (quick turn) only when it differs by at least this many minutes. Avoids small jumps on screen.'],
   TIGHT_SLOT_MIN:['"Slot too tight" alert','When a new arrival moves a truck departure to less than this many minutes from now, a "Slot too tight" alert is shown.'],
@@ -65,13 +72,15 @@ const BIZ_LABELS={
 };
 function bizLabel(k){return BIZ_LABELS[k]||[k,bizDef(k)[1]];}
 const BIZ_EXTRA={ALERT_DEFAULT_MIN:['15','Default alert lead time on a new screen, minutes']};
-const BIZ_TIME=[];
+const BIZ_TIME=['PREP_D1_BOX_TIME'];
 let rulesTarget=null;
 function bizDef(k){const d=AngaRules.RULE_DEFS.find(r=>r[0]===k);return d?[d[1],d[2]]:BIZ_EXTRA[k]||['',''];}
 function bizCheck(k,v){
   if(v==='')return '';
   if(BIZ_TIME.includes(k))return AngaRules.t2m(v)===null?'Use HH:MM':'';
   if(k==='TSU_END')return AngaRules.parseTsuRule(v)?'':'Use HH:MM or minutes before the Box Time';
+  if(k==='PREP_D1_WINDOW')return AngaRules.parseWindow(v)?'':'Use HH:MM-HH:MM, e.g. 06:00-13:00';
+  if(k==='READY_DEPARTMENTS')return AngaRules.parseDepartments(v).length?'':'At least one department name';
   if(/_EXCEPTIONS$/.test(k))return v.split('|').every(p=>/^[A-Z0-9]{2,3}\d{1,5}[A-Z]?:/i.test(p.trim()))?'':'Use FLIGHT:value separated by |';
   if(/^WIDEBODY_/.test(k))return '';
   if(/^TRUCKS_/.test(k))return /^[1-4]$/.test(v)?'':'1 to 4 trucks';
@@ -109,7 +118,7 @@ function saveBizRule(k){
 /* ---------- flights ---------- */
 const FLIGHT_FIELDS=[
   ['FLIGHT','Flight','ZZ101'],['AIRLINE','Airline',''],['DAYS','Days','1234567 or daily'],['ETA','ETA','HH:MM'],['ETD','ETD','HH:MM'],
-  ['SEALING','Sealing','HH:MM'],['TRUCK','Truck (Strip & Load, or Load in a day stop)','HH:MM'],['TRUCKS','Truck allocation (trucks for this aircraft)','1 to 4'],['FLIGHT_IN','Inbound flight',''],['RULE_PROFILE','Ground profile',''],
+  ['SEALING','Sealing','HH:MM'],['TRUCK','Truck (Strip & Load, or Load in a day stop)','HH:MM'],['TRUCKS','Truck allocation (trucks for this aircraft)','1 to 4'],['TRUCK_GROUP','Shared truck (same code = same truck)','e.g. T1'],['FLIGHT_IN','Inbound flight',''],['RULE_PROFILE','Ground profile',''],
   ['DURATION_MIN','Flight time (min)','long / short haul'],['DEADHEAD','Deadhead positions (empty galley spaces for clean equipment)','G1, G4'],['ACTIVE','Active',''],['NOTES','Notes',''],
 ];
 let flightEditing=null;
@@ -122,6 +131,7 @@ function flightHint(f,k){
   if(k==='SEALING'&&f.src.sealing==='rule'&&f.sealing)return 'Rule: '+f.sealing;
   if(k==='TRUCK'&&f.src.truck==='rule'&&f.truck)return 'Rule: '+f.truck;
   if(k==='TRUCKS'&&f.trucks&&f.trucks.source!=='manual')return 'Auto: '+f.trucks.n+' ('+(f.aircraft||'')+')';
+  if(k==='TRUCK_GROUP'&&f.plan&&f.plan.truckShared)return 'With '+f.plan.truckShared.with.join(', ');
   if(k==='RULE_PROFILE'&&f.plan)return 'Auto: '+(PROFILE_LBL[f.plan.profile]||f.plan.profile)+(f.plan.ground!==null&&f.plan.ground!==undefined?' ('+Math.floor(f.plan.ground/60)+'h'+String(f.plan.ground%60).padStart(2,'0')+' on the ground)':'');
   return '';
 }
@@ -159,6 +169,7 @@ function saveFlightForm(){
     if(['ETA','ETD','SEALING','TRUCK'].includes(k)&&v){const m=AngaRules.t2m(v);if(m===null){showToast(k+': use HH:MM');return;}v=AngaRules.m2t(m);}
     if(k==='DAYS'&&v&&!/^(daily|[0-7]+)$/i.test(v.replace(/\s/g,''))){showToast('Days: 1 to 7, daily or 0');return;}
     if(k==='DURATION_MIN'&&v&&!/^\d{1,4}$/.test(v)){showToast('Flight time: whole minutes');return;}
+    if(k==='TRUCK_GROUP'){v=v.toUpperCase().replace(/\s+/g,'');if(v&&!/^[A-Z0-9_-]{1,12}$/.test(v)){showToast('Shared truck: a short code, letters and digits (e.g. T1)');return;}}
     if(String(o[k]||'')!==v&&(f||v))values[k]=v;
   }
   if(!f&&!values.FLIGHT){showToast('Flight number needed');return;}
@@ -201,6 +212,8 @@ const AL_RULES=[
   ['DAYSTOP_TRUCK_OFFSET_MIN','Day stop: Load truck vs departure (min)','num'],
   ['BOX_LONG_HAUL_MIN','Box Time before ETD, long haul (min)','num'],
   ['BOX_SHORT_HAUL_MIN','Box Time before ETD, short haul (min)','num'],
+  ['CHECKER_TO_TRUCK_MIN','Flight checker before truck (min)','num'],
+  ['FOOD_TO_TRUCK_MIN','Food ready before truck (min)','num'],
   ['TSU_END','TSU end (HH:MM or min before Box)','tsu'],
 ];
 function unitAirlinesList(){const st=AngaData.get(),used=new Set((st.flightRows||[]).map(f=>f.airline));return (st.airlines||[]).filter(a=>used.has(a.name)).sort((a,b)=>a.name.localeCompare(b.name));}
@@ -392,13 +405,13 @@ function applyDevice(){
 // [code, column title in the file]. Columns marked (info) are exported for reading and ignored on import.
 const XL_COLS=[
   ['REF','Row ref (do not change)'],['FLIGHT','Flight number'],['AIRLINE','Airline'],['DAYS','Days (1 = Monday ... 7 = Sunday, or daily)'],
-  ['ETA','Arrival time (ETA)'],['ETD','Departure time (ETD)'],['SEALING','Sealing time'],['TRUCK','Truck departure time'],['TRUCKS','Truck allocation (1 to 4, empty = by aircraft type)'],
+  ['ETA','Arrival time (ETA)'],['ETD','Departure time (ETD)'],['SEALING','Sealing time'],['TRUCK','Truck departure time'],['TRUCKS','Truck allocation (1 to 4, empty = by aircraft type)'],['TRUCK_GROUP','Shared truck code (flights with the same code share one truck)'],
   ['FLIGHT_IN','Inbound flight number'],['RULE_PROFILE','Ground profile (TURN = strip & load, DAYSTOP = day stop, empty = automatic)'],['DURATION_MIN','Flight time (minutes)'],
   ['DEADHEAD','Deadhead positions'],['ACTIVE','Active (yes / no / cancelled)'],['NOTES','Notes'],
   ['I_ETA','Arrival from the API (info)'],['I_ETD','Departure from the API (info)'],['I_SEAL','Sealing by the rule (info)'],['I_TRUCK','Truck by the rule (info)'],
 ];
 const XL_ALIASES={FLIGHT:['FLIGHT','FLIGHT_NO','FLIGHT_NUMBER','VOL'],AIRLINE:['AIRLINE','COMPAGNIE'],DAYS:['DAYS','JOURS'],ETA:['ETA','STA'],ETD:['ETD','STD'],
-  SEALING:['SEALING','SEAL'],TRUCK:['TRUCK','TRUCK_DEP','TRUCK_DEPARTURE'],TRUCKS:['TRUCKS','TRUCK_ALLOCATION','TRUCKS_ALLOCATION','NB_TRUCKS'],FLIGHT_IN:['FLIGHT_IN'],RULE_PROFILE:['RULE_PROFILE','PROFILE'],
+  SEALING:['SEALING','SEAL'],TRUCK:['TRUCK','TRUCK_DEP','TRUCK_DEPARTURE'],TRUCKS:['TRUCKS','TRUCK_ALLOCATION','TRUCKS_ALLOCATION','NB_TRUCKS'],TRUCK_GROUP:['TRUCK_GROUP','SHARED_TRUCK','TRUCK_PAIR'],FLIGHT_IN:['FLIGHT_IN'],RULE_PROFILE:['RULE_PROFILE','PROFILE'],
   DURATION_MIN:['DURATION_MIN'],DEADHEAD:['DEADHEAD','DEADHEAD_POSITIONS'],ACTIVE:['ACTIVE'],NOTES:['NOTES'],REF:['REF']};
 function xlCode(h){
   const t=String(h||'').trim();
@@ -473,6 +486,7 @@ async function importExcel(input){
       for(const k of ['ETA','ETD','SEALING','TRUCK'])if(v[k]!==undefined){const t=importTime(v[k]);if(t===null){errors.push('Line '+line+' '+v.FLIGHT+': time "'+v[k]+'" not understood');return;}v[k]=t;}
       if(v.DAYS!==undefined){v.DAYS=String(v.DAYS).replace(/\s/g,'');if(v.DAYS&&!/^(daily|[0-7]+)$/i.test(v.DAYS)){errors.push('Line '+line+' '+v.FLIGHT+': days "'+v.DAYS+'" not understood');return;}}
       if(v.ACTIVE!==undefined)v.ACTIVE=activeIn(v.ACTIVE);
+      if(v.TRUCK_GROUP!==undefined)v.TRUCK_GROUP=String(v.TRUCK_GROUP).toUpperCase().replace(/\s+/g,'');
       if(v.TRUCKS!==undefined){v.TRUCKS=String(v.TRUCKS).trim();if(v.TRUCKS&&!/^[1-4]$/.test(v.TRUCKS)){errors.push('Line '+line+' '+v.FLIGHT+': truck allocation "'+v.TRUCKS+'" (1 to 4)');return;}}
       if(v.RULE_PROFILE!==undefined){v.RULE_PROFILE=String(v.RULE_PROFILE).trim().toUpperCase();if(v.RULE_PROFILE&&!['TURN','DAYSTOP'].includes(v.RULE_PROFILE)){errors.push('Line '+line+' '+v.FLIGHT+': profile "'+v.RULE_PROFILE+'"');return;}}
       let old=null;
