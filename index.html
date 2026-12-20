@@ -19,7 +19,7 @@
 <script src="config.js?v=20261214g"></script>
 <script src="js/rules.js?v=20261218a"></script>
 <script src="js/data-source.js?v=20261220b"></script>
-<script src="js/sandbox.js?v=20261220c"></script>
+<script src="js/sandbox.js?v=20261220d"></script>
 <script src="js/live-core.js?v=20261217a"></script>
 <script src="js/live.js?v=20261216a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -910,6 +910,12 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .eblock.dragging { cursor: grabbing; z-index: 20; box-shadow: 0 0 0 2px #b06cff, 0 10px 30px rgba(0,0,0,0.5); user-select: none; }
 .eblock.sbx-preview { z-index: 15; outline: 1px dashed #b06cff; transition: transform .12s ease-out; }
 .sbx-bubble { position: absolute; right: 6px; top: 6px; background: #b06cff; color: #13161e; font: 800 13px var(--font-mono); padding: 3px 8px; border-radius: 8px; white-space: nowrap; pointer-events: none; z-index: 30; }
+.fv-tl-dia.sbx-dia { cursor: ew-resize; touch-action: none; width: 16px; height: 16px; top: 14px; z-index: 2; }
+.fv-tl-dia.sbx-dia::after { content: ''; position: absolute; inset: -5px; }
+.fv-tl-dia.sbx-dia:hover, .fv-tl-dia.sbx-dia.dragging { outline: 2px solid #b06cff; outline-offset: 2px; }
+.sbx-dia-bub { position: absolute; top: -14px; transform: translateX(-50%); background: #b06cff; color: #13161e; font: 800 12px var(--font-mono); padding: 2px 8px; border-radius: 8px; white-space: nowrap; pointer-events: none; z-index: 5; }
+.fv-tl-sbx { margin-top: 50px; }
+.fv-tl-hint { margin: 0 22px 6px; font-size: 11px; color: #b06cff; }
 .fv-pill.sbx { color: #d9b8ff; border-color: rgba(176,108,255,0.6); background: rgba(176,108,255,0.1); }
 #demo-panel { display: none; position: fixed; inset: 0; z-index: 1300; background: rgba(0,0,0,0.6); align-items: flex-start; justify-content: center; padding-top: 70px; }
 #demo-panel.show { display: flex; }
@@ -2917,14 +2923,18 @@ function renderFlightView(){
   const rd=readyOf(f.id),depts=readyDepts(),nRd=depts.filter(x=>rd[x]).length,sealPast=isToday(viewDate)&&t.seal!==null&&nowMins()>=t.seal;
   const readySec=cx?'':`<div class="fv-ready"><div class="fv-ready-h">Ready by department <b class="${nRd>=depts.length?'ok':sealPast?'late':''}">${nRd}/${depts.length}</b>${sealPast&&nRd<depts.length?' <span class="fv-ready-warn">Sealing time passed</span>':''}</div><div class="fv-ready-btns">${depts.map((d,i)=>`<button class="fv-rd${rd[d]?' on':sealPast?' late':''}" onclick="toggleReady('${esc(f.id)}',${i})" title="${rd[d]?'Click to undo':'Click when this department is ready'}"><span>${esc(d)}</span><em>${rd[d]?'Ready '+rd[d]:'Not ready'}</em></button>`).join('')}</div></div>`;
   // mini timeline
-  const pts=[['#4dffb4',t.eta,'ETA'],['#ffaa44',t.seal,'Sealing'],['#ff6b6b',t.truck,truckLbl(f)],...(t.stripSc!==null?[['#ff6b6b',t.strip,'Truck Strip']]:[]),['#66aaff',t.etd,'ETD']].filter(p=>p[1]!==null&&p[1]!==undefined);
+  const pts=[['#4dffb4',t.eta,'ETA','eta'],['#ffaa44',t.seal,'Sealing','sealing'],['#ff6b6b',t.truck,truckLbl(f),'truck'],...(t.stripSc!==null?[['#ff6b6b',t.strip,'Truck Strip','strip']]:[]),['#66aaff',t.etd,'ETD','etd']];
+  // Sandbox: Food ready and Flight checker on the timeline too, every point can be dragged.
+  if(f.sandbox&&!cx)[['#ffd166',pl0.food,'Food ready','food'],['#7ee0c3',pl0.checker,'Flight checker','checker']].forEach(q=>{if(q[1]!==null&&q[1]!==undefined)pts.push([q[0],q[1]+stepShift,q[2],q[3]]);});
+  for(let i=pts.length-1;i>=0;i--)if(pts[i][1]===null||pts[i][1]===undefined)pts.splice(i,1);
   // Box Time on the timeline when it is not before the arrival day (a D-1 slot would stretch the axis by a day).
-  if(box&&boxOff>=0)pts.push(['#c8aaff',boxKey,'Box Time']);
+  if(box&&boxOff>=0)pts.push(['#c8aaff',boxKey,'Box Time','box']);
   let tl='';
   if(pts.length){const ms=pts.map(p=>p[1]);const lo=Math.floor((Math.min(...ms)-30)/60)*60,hi=Math.ceil((Math.max(...ms)+30)/60)*60,span=hi-lo||60;
     const pos=m=>((m-lo)/span*100).toFixed(2)+'%';let ticks='';const step=span>480?120:60;for(let h=lo;h<=hi;h+=step)ticks+=`<div class="fv-tl-tick" style="left:${pos(h)}">${m2t(h)}</div>`;
     const now=nm>=0&&nm>=lo&&nm<=hi?`<div class="fv-tl-now" style="left:${pos(nm)}" title="Now"></div>`:'';
-    tl=`<div class="fv-tl"><div class="fv-tl-axis"></div>${ticks}${pts.map(p=>`<div class="fv-tl-dia" style="left:${pos(p[1])};background:${p[0]};box-shadow:0 0 8px ${p[0]}88" title="${p[2]} ${m2t(p[1])}"></div>`).join('')}${now}</div>`;}
+    const sbx=!!f.sandbox&&!cx;
+    tl=`<div class="fv-tl${sbx?' fv-tl-sbx':''}" data-lo="${lo}" data-span="${span}"><div class="fv-tl-axis"></div>${ticks}${pts.map((p,i)=>{const n=sbx?pts.slice(0,i).filter(q=>Math.abs(q[1]-p[1])<span*0.025).length:0;return`<div class="fv-tl-dia${sbx?' sbx-dia':''}" data-k="${p[3]||''}" data-m="${p[1]}" data-lbl="${esc(p[2])}" style="left:${pos(p[1])};${n?`top:${14-24*n}px;`:''}background:${p[0]};box-shadow:0 0 8px ${p[0]}88" title="${p[2]} ${m2t(p[1])}${sbx?' · drag to move':''}"></div>`;}).join('')}${now}</div>${sbx?'<div class="fv-tl-hint">Sandbox: drag a point left or right to move it (5 min steps)</div>':''}`;}
   // this flight's own rules, from the Sheet
   const rules=[],pl=f.plan;
   if(pl){rules.push('Profile '+pl.profile+' ('+pl.profileSource+(pl.ground!==null?', ground '+fmtDur(pl.ground):'')+')'+(pl.profile==='DAYSTOP'?': a late arrival moves the Strip truck only':': one truck, ETD rule, never before the ETA rule; the sealing stays fixed'));
@@ -2947,6 +2957,7 @@ function renderFlightView(){
   const demoCtl=demoOn()&&!f.sandbox?`<div class="fv-sim"><span class="fv-sim-lbl">Demo</span><span class="fv-side" role="group" title="Delay the arrival (ETA) or the departure (ETD)"><button class="${demoSide==='arr'?'on':''}" onclick="setDemoSide('arr')">Arrival</button><button class="${demoSide==='dep'?'on':''}" onclick="setDemoSide('dep')">Departure</button></span>${[15,30,60].map(m=>`<button onclick="simFlight('${f.id}','delay',${m})">Delay +${m}</button>`).join('')}<button onclick="simFlight('${f.id}','delay',prompt('Delay in minutes','45'))">Custom</button><button onclick="simFlight('${f.id}','early',20)">Early -20</button><button onclick="simFlight('${f.id}','cancel')">Cancel flight</button><button class="fv-sim-reset" onclick="simFlight('${f.id}','reset')">Reset</button></div>`:'';
   document.getElementById('fv-box').innerHTML=`<div class="fv-head"><span class="fv-dot" style="background:${color}"></span><span class="fv-flight">${esc(f.flight)}</span><span class="fv-sub">${esc(f.airline)} · ${dir}${meal}${profileTag(f)}</span>${pill}<span class="fv-close" onclick="closeFlightView()" title="Close">✕</span></div>
     ${demoBanner}${inbStrip}${map}${eta}${cards}${readySec}${f.sandbox?sandboxCardHtml(f):''}${tl}${demoCtl}<div class="fv-links">${trkLinks}</div>`;
+  if(f.sandbox)sbCardDrag(f);
   tickFlightView();
 }
 // Name of a flight's main truck: one truck in a strip & load ("Truck Strip & Load"), the Load truck in a day or night stop.
@@ -3229,7 +3240,8 @@ function sbChange(f,fn){
 function sbEntry(sid){return[flights.find(x=>x.sandbox===sid),AngaSandbox.find(sandbox,sid)];}
 function sbSet(sid,k,v){
   const[f,e]=sbEntry(sid);if(!f||!e)return;
-  sbChange(f,()=>{if(AngaSandbox.setField(e,k,v))return true;showToast('Not understood: '+v);return false;});
+  const ok=()=>AngaSandbox.BEFORE_TRUCK[k]?AngaSandbox.setBeforeTruck(e,k,v,(f.plan||{}).truck):AngaSandbox.setField(e,k,v);
+  sbChange(f,()=>{if(ok())return true;showToast('Not understood: '+v);return false;});
 }
 function sbBox(sid,v,day){
   const[f,e]=sbEntry(sid);if(!f||!e)return;
@@ -3297,6 +3309,31 @@ function sbDraggable(b,ev){
     b.addEventListener('pointermove',move);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',cancel);document.addEventListener('keydown',esc);
   });
 }
+// Drag on the flight card's timeline (sandbox): works on every view, phone included. A point moves by 5 min steps.
+function sbCardDrag(f){
+  const tl=document.querySelector('#fv-box .fv-tl');if(!tl)return;
+  const span=+tl.dataset.span,R=AngaRules;if(!span)return;
+  tl.querySelectorAll('.fv-tl-dia.sbx-dia').forEach(d=>{const k=d.dataset.k;if(!k)return;
+    d.addEventListener('pointerdown',e=>{
+      if(e.button!==0)return;e.preventDefault();
+      const x0=e.clientX,w=tl.getBoundingClientRect().width||1,left0=parseFloat(d.style.left),base=+d.dataset.m;
+      let delta=0;const bub=document.createElement('div');bub.className='sbx-dia-bub';
+      try{d.setPointerCapture(e.pointerId);}catch(x){}
+      d.classList.add('dragging');
+      const move=me=>{delta=Math.round((me.clientX-x0)/w*span/5)*5;const l=(left0+delta/span*100)+'%';d.style.left=l;bub.style.left=l;
+        if(!bub.parentNode)tl.appendChild(bub);bub.textContent=d.dataset.lbl+' '+R.m2t(base+delta)+' ('+(delta>0?'+':'')+delta+' min)';};
+      const end=commit=>{d.removeEventListener('pointermove',move);d.removeEventListener('pointerup',up);d.removeEventListener('pointercancel',cancel);
+        bub.remove();d.classList.remove('dragging');if(commit&&delta)sbCardDrop(f,k,delta);else d.style.left=left0+'%';};
+      const up=()=>end(true),cancel=()=>end(false);
+      d.addEventListener('pointermove',move);d.addEventListener('pointerup',up);d.addEventListener('pointercancel',cancel);
+    });});
+}
+function sbCardDrop(f,k,delta){
+  const sid=f.sandbox,p=f.plan||{},R=AngaRules;
+  if(k==='box'){if(f.box)sbBox(sid,R.m2t(f.box.m+delta),f.box.day||'D');return;}
+  if(k==='food'||k==='checker'){if(p[k]!==null&&p[k]!==undefined)sbSet(sid,k,R.m2t(p[k]+delta));return;}
+  const cur=R.t2m(f[k]);if(cur!==null)sbSet(sid,k,R.m2t(cur+delta));
+}
 // Editing block of the flight card (sandbox copies only).
 function sandboxCardHtml(f){
   const e=AngaSandbox.find(sandbox,f.sandbox);if(!e)return'';
@@ -3315,6 +3352,7 @@ function sandboxCardHtml(f){
     time('Sealing','sealing',f.sealing,ruleSrc('SEALING',f.src.sealing),'Back to the rule'),
     time(daystop?'Truck Load':'Truck','truck',f.truck,ruleSrc('TRUCK',f.src.truck),'Back to the rule'),
     daystop?time('Truck Strip','strip',f.strip,ruleSrc('STRIP',p.stripSource),'Back to the rule'):'',
+    ...[['food','Food ready','FOOD_TO_TRUCK_MIN','foodToTruck'],['checker','Flight checker','CHECKER_TO_TRUCK_MIN','checkerToTruck']].map(([k,lbl,col,rk])=>p[k]===null||p[k]===undefined?'':time(lbl,k,m2t(p[k]),set.includes(col)?['truck − '+e.raw[col]+' min, set',1]:['truck − '+((f.rowRules||{})[rk]||'')+' min, rule',0],'Back to the rule')),
     `<label class="fv-sbx-f"><span>Box Time <span class="sbx-src${boxSrc[1]?' set':''}">${boxSrc[0]}</span></span><span class="fv-sbx-in"><select id="sbx-box-day" onchange="sbBox('${sid}',document.getElementById('sbx-box').value,this.value)">${['D-2','D-1','D'].map(d=>`<option${d===boxDay?' selected':''}>${d}</option>`).join('')}</select><input id="sbx-box" class="sbx-t" inputmode="numeric" maxlength="5" placeholder="HH:MM" value="${f.box?m2t(f.box.m):''}" onchange="sbBox('${sid}',this.value,document.getElementById('sbx-box-day').value)"><button class="sbx-undo" title="Back to the rule" onclick="event.preventDefault();sbBox('${sid}','')">↺</button></span></label>`,
     txt('TSU end','tsuEnd',e.raw.TSU_END,f.tsuRuleText||'HH:MM or minutes before Box',f.tsu?f.tsu.day+' '+m2t(f.tsu.m):''),
     sel('Profile','profile',String(e.raw.RULE_PROFILE||'').toUpperCase(),[['','Auto (ground time)'],['TURN','Strip & load'],['DAYSTOP','Day stop']],p.profile==='DAYSTOP'?'now day stop':'now strip & load'),
@@ -3323,7 +3361,7 @@ function sandboxCardHtml(f){
     txt('Aircraft','aircraft',e.raw.AUTO_AIRCRAFT,'e.g. 787-9',''),
   ].join('');
   const side=`<span class="fv-side" role="group"><button class="${sbSide==='arr'?'on':''}" onclick="sbSetSide('arr')">Arrival</button><button class="${sbSide==='dep'?'on':''}" onclick="sbSetSide('dep')">Departure</button></span>`;
-  return`<div class="fv-sbx"><div class="fv-sbx-head"><span class="fv-sbx-lbl">Sandbox</span><span class="sbx-note">Copy of the real flight: change anything, every time follows the rules. Nothing is saved to the Sheet.</span></div>
+  return`<div class="fv-sbx"><div class="fv-sbx-head"><span class="fv-sbx-lbl">Sandbox</span><span class="sbx-note">Copy of the real flight: change anything, or drag the points of the timeline below. Every time follows the rules; nothing is saved to the Sheet.</span></div>
     <div class="fv-sbx-grid">${fields}</div>
     <div class="fv-sbx-row">${side}${[15,30,60].map(m=>`<button onclick="sbDelay('${sid}','delay',${m})">Delay +${m}</button>`).join('')}<input id="sbx-min" type="number" value="45" style="width:70px;flex:none"><button onclick="sbDelay('${sid}','delay',document.getElementById('sbx-min').value)">Delay</button><button onclick="sbDelay('${sid}','early',20)">Early -20</button><button onclick="sbDelay('${sid}','cancel')">Cancel flight</button><button onclick="sbDelay('${sid}','reset')">No delay</button></div>
     <div class="fv-sbx-row"><button onclick="sbRestore('${sid}')">Back to the real flight</button><button onclick="sbDuplicate('${sid}')">Duplicate</button><button onclick="sbRemove('${sid}',this)">Remove</button></div></div>`;
