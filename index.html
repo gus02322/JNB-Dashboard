@@ -19,7 +19,7 @@
 <script src="config.js?v=20261214g"></script>
 <script src="js/rules.js?v=20261218a"></script>
 <script src="js/data-source.js?v=20261220b"></script>
-<script src="js/sandbox.js?v=20261220b"></script>
+<script src="js/sandbox.js?v=20261220c"></script>
 <script src="js/live-core.js?v=20261217a"></script>
 <script src="js/live.js?v=20261216a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -905,6 +905,11 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .fv-sbx .fv-side button { border: 0; border-radius: 0; background: transparent; }
 .fv-sbx .fv-side button.on { background: #b06cff; color: #13161e; }
 .fv-sbx button.armed { border-color: #d64545; color: #ff8a8a; }
+.eblock.sbx-drag { cursor: grab; touch-action: none; }
+.eblock.sbx-drag:hover { box-shadow: 0 0 0 1px rgba(176,108,255,0.6); }
+.eblock.dragging { cursor: grabbing; z-index: 20; box-shadow: 0 0 0 2px #b06cff, 0 10px 30px rgba(0,0,0,0.5); user-select: none; }
+.eblock.sbx-preview { z-index: 15; outline: 1px dashed #b06cff; transition: transform .12s ease-out; }
+.sbx-bubble { position: absolute; right: 6px; top: 6px; background: #b06cff; color: #13161e; font: 800 13px var(--font-mono); padding: 3px 8px; border-radius: 8px; white-space: nowrap; pointer-events: none; z-index: 30; }
 .fv-pill.sbx { color: #d9b8ff; border-color: rgba(176,108,255,0.6); background: rgba(176,108,255,0.1); }
 #demo-panel { display: none; position: fixed; inset: 0; z-index: 1300; background: rgba(0,0,0,0.6); align-items: flex-start; justify-content: center; padding-top: 70px; }
 #demo-panel.show { display: flex; }
@@ -1878,7 +1883,8 @@ function buildTimelineDesktop(inner,evs,nm){
     // The incoming flight line replaces the airline name on ETA blocks (the airline is in the flight view).
     const alPart=ev.sub?`<div class="eb-sub">${ev.sub}</div>`:ds.showAl?`<div class="eb-airline">${ev.airline}</div>`:'';
     b.innerHTML=`<div class="eb"><div class="eb-time">${evTimeHtml(ev)}</div><div class="eb-type">${evLabel(ev)}</div><div class="eb-flight">${ev.flight}</div>${alPart}<div class="eb-acts">${trkBtns}</div></div>${demoTagHtml(ev.demo)}`;
-    b.addEventListener('click',function(e){if(e.target.closest('a'))return;openFlightSheet(ev.flightId);});
+    b.addEventListener('click',function(e){if(e.target.closest('a')||sbJustDragged)return;openFlightSheet(ev.flightId);});
+    if(sandboxOn&&ev.flightId.startsWith('sandbox:'))sbDraggable(b,ev);
     inner.appendChild(b);
   }
   inner.style.minWidth='unset'; inner.style.width='100%';
@@ -3151,9 +3157,9 @@ function autoDemoStep(){
 let sandboxOn=(function(){try{return sessionStorage.getItem('oot_sandbox_on')==='1';}catch(e){return false;}})();
 let sandbox=AngaSandbox.load(localStorage),sbSide='arr';
 function sbSave(){AngaSandbox.save(localStorage,sandbox);}
+function sbCtx(st){st=st||AngaData.get();return{unit:st.unit,defaultUnit:CFG.DEFAULT_UNIT,airlines:st.airlines,settings:st.settings,boxTime:st.boxTime,airports:st.airports};}
 function sbFlights(st){
-  st=st||AngaData.get();
-  const list=AngaSandbox.build(sandbox,{unit:st.unit,defaultUnit:CFG.DEFAULT_UNIT,airlines:st.airlines,settings:st.settings,boxTime:st.boxTime,airports:st.airports});
+  const list=AngaSandbox.build(sandbox,sbCtx(st));
   // Delays and cancellations kept with each copy, played by the demo simulation engine (after a reload too).
   const on=new Set(AngaLive.simulated());
   list.forEach(f=>{const e=AngaSandbox.find(sandbox,f.sandbox);if(e&&e.sim&&!on.has(f.id))try{AngaLive.simulate(f,e.sim.kind,e.sim.min,e.sim.side);}catch(x){/* live engine not started yet: the delay is kept, it shows once it runs */}});
@@ -3186,7 +3192,7 @@ function clearSandbox(btn){
   flights.filter(f=>f.sandbox).forEach(f=>AngaLive.simulate(f,'reset'));
   AngaSandbox.clear(sandbox);sbSave();sbApply();showToast('Sandbox cleared');
 }
-function sbEmptyHtml(){return`<div class="sb-empty"><span class="sb-big" onclick="openSandboxAdd()">⌕</span>The sandbox is empty.<br>Add real flights of the schedule, then move them as you like.<br><button onclick="openSandboxAdd()">+ Add flights</button></div>`;}
+function sbEmptyHtml(){return`<div class="sb-empty"><span class="sb-big" onclick="openSandboxAdd()">⌕</span>The sandbox is empty.<br>Add real flights of the schedule, then drag their blocks or open them to change anything.<br><button onclick="openSandboxAdd()">+ Add flights</button></div>`;}
 // Add panel: the magnifier searches the real schedule of the site (every row, inactive ones included).
 function openSandboxAdd(){document.getElementById('sb-add').classList.add('show');renderSandboxAdd();setTimeout(()=>document.getElementById('sb-q').focus(),60);}
 function closeSandboxAdd(){document.getElementById('sb-add').classList.remove('show');}
@@ -3247,6 +3253,49 @@ function sbRemove(sid,btn){
   if(!armed(btn))return;
   const[f]=sbEntry(sid);if(f)AngaLive.simulate(f,'reset');
   closeFlightView();AngaSandbox.remove(sandbox,sid);sbSave();sbApply();if(f)showToast(f.flight+' removed from the sandbox');
+}
+// Drag and drop on the Ops timeline (desktop cards, step 2, Augustin 20/12): a block moves by steps of 5 min.
+// ETA or ETD block: changes the schedule, every time follows the rules. Truck, Sealing or Strip block: sets that
+// time by hand. While dragging, the other blocks of the flight move too (preview); Escape cancels.
+let sbJustDragged=false; // the click that ends a drag does not open the flight card
+function sbDragField(key){const m=/_(et|ed|sl|tr|st)$/.exec(key||'');return m?{et:'eta',ed:'etd',sl:'sealing',tr:'truck',st:'strip'}[m[1]]:null;}
+function sbDraggable(b,ev){
+  const field=sbDragField(ev.key);if(!field||ev.cancelled)return;
+  b.classList.add('sbx-drag');b.title='Drag to change the time (Esc cancels)';
+  b.addEventListener('pointerdown',function(e){
+    if(e.button!==0||e.target.closest('a'))return;
+    const f=flights.find(x=>x.id===ev.flightId),en=f&&AngaSandbox.find(sandbox,f.sandbox);if(!en)return;
+    const base=AngaRules.t2m(f[field]);if(base===null)return;
+    const y0=e.clientY,pxpm=pxPerMin(),inner=b.parentElement,R=AngaRules;
+    const mine=[...inner.querySelectorAll('[data-key]')].filter(x=>x.dataset.key.startsWith(f.id+'_')&&sbDragField(x.dataset.key));
+    let val=base,moved=false,shift={};const bub=document.createElement('div');bub.className='sbx-bubble';
+    const reset=()=>mine.forEach(x=>{x.style.transform='';x.classList.remove('sbx-preview','dragging');});
+    const move=me=>{
+      const dy=me.clientY-y0;if(!moved&&Math.abs(dy)<5)return;
+      if(!moved){moved=true;try{b.setPointerCapture(e.pointerId);}catch(x){}b.classList.add('dragging');b.appendChild(bub);}
+      const d=Math.round(dy/pxpm/5)*5,nv=Math.min(1435,Math.max(0,base+d));
+      if(nv===val&&bub.textContent)return;val=nv;
+      const tmp=JSON.parse(JSON.stringify(en));R&&AngaSandbox.setField(tmp,field,R.m2t(nv));
+      const g=AngaSandbox.build({seq:0,entries:[tmp]},sbCtx())[0];shift={};
+      mine.forEach(x=>{const k=sbDragField(x.dataset.key),a=R.t2m(f[k]),c=g?R.t2m(g[k]):null;
+        const dd=a!==null&&c!==null?R.diff(c,a):0;shift[x.dataset.key]=dd;
+        x.style.transform=dd?`translateY(${dd*pxpm}px)`:'';x.classList.toggle('sbx-preview',!!dd&&x!==b);});
+      bub.textContent=R.m2t(nv)+' ('+(nv-base>0?'+':'')+(nv-base)+' min)';
+    };
+    const stop=commit=>{
+      b.removeEventListener('pointermove',move);b.removeEventListener('pointerup',up);b.removeEventListener('pointercancel',cancel);document.removeEventListener('keydown',esc);
+      bub.remove();
+      if(!moved)return;
+      sbJustDragged=true;setTimeout(()=>{sbJustDragged=false;},0);
+      if(!commit||val===base){reset();return;}
+      // The blocks keep their new place (no jump back): the board is redrawn from there.
+      mine.forEach(x=>{const dd=shift[x.dataset.key]||0;x.style.transform='';x.classList.remove('sbx-preview','dragging');if(dd)x.style.top=(x.offsetTop+dd*pxpm)+'px';});
+      sbSet(f.sandbox,field,R.m2t(val));
+      showToast(f.flight+' '+(field==='eta'?'ETA':field==='etd'?'ETD':field==='sealing'?'Sealing':field==='strip'?'Truck Strip':'Truck')+' '+R.m2t(val)+' ('+(val-base>0?'+':'')+(val-base)+' min)');
+    };
+    const up=()=>stop(true),cancel=()=>stop(false),esc=k=>{if(k.key==='Escape')stop(false);};
+    b.addEventListener('pointermove',move);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',cancel);document.addEventListener('keydown',esc);
+  });
 }
 // Editing block of the flight card (sandbox copies only).
 function sandboxCardHtml(f){
