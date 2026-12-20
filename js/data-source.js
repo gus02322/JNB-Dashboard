@@ -11,11 +11,11 @@
 (function (root, factory) {
   const api = factory(root.AngaRules || (typeof require === 'function' ? require('./rules.js') : null));
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.AngaData = api.create(root.ANGA_CONFIG, {
+  else { root.AngaDataSource = api; root.AngaData = api.create(root.ANGA_CONFIG, {
     fetch: (...a) => root.fetch(...a),
     storage: root.localStorage,
     search: root.location ? root.location.search : '',
-  });
+  }); }
 })(typeof window !== 'undefined' ? window : globalThis, function (R) {
   const DAY_NUM_MAP = { '1': 'MON', '2': 'TUE', '3': 'WED', '4': 'THU', '5': 'FRI', '6': 'SAT', '7': 'SUN' };
   const ALL_WEEK = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
