@@ -117,3 +117,20 @@ test('search by number or airline', () => {
   assert.equal(SB.search(real, 'demo air').length, 2);
   assert.equal(SB.search(real, '').length, 2);
 });
+
+test('Food ready and Flight checker typed by hand stay that far before the truck', () => {
+  const sb = { seq: 0, entries: [] }, e = SB.add(sb, real[0]);
+  let [f] = SB.build(sb, ctx);
+  assert.equal(SB.setBeforeTruck(e, 'food', '03:30', f.plan.truck), true); // truck 06:00 → 150 min before
+  assert.equal(SB.setBeforeTruck(e, 'checker', '0515', f.plan.truck), true);
+  [f] = SB.build(sb, ctx);
+  assert.equal(f.plan.food, 3 * 60 + 30);
+  assert.equal(f.plan.checker, 5 * 60 + 15);
+  SB.setField(e, 'truck', '07:00');
+  [f] = SB.build(sb, ctx);
+  assert.equal(f.plan.food, 4 * 60 + 30); // follows the truck
+  SB.setBeforeTruck(e, 'food', '');
+  [f] = SB.build(sb, ctx);
+  assert.equal(f.plan.food, 7 * 60 - 120); // back to the rule (120 min)
+  assert.equal(SB.setBeforeTruck(e, 'food', 'xx', 360), false);
+});

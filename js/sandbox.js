@@ -72,6 +72,24 @@
     e.raw[col] = v;
     return true;
   }
+  // Food ready and Flight checker (master production schedule) are counted back from the truck: a time typed
+  // here is kept as this flight's gap before the truck (FOOD_TO_TRUCK_MIN, CHECKER_TO_TRUCK_MIN on its row),
+  // so it moves with the truck like the rule does. '' back to the rule. truckM: truck of the copy, minutes.
+  const BEFORE_TRUCK = { food: 'FOOD_TO_TRUCK_MIN', checker: 'CHECKER_TO_TRUCK_MIN' };
+  function setBeforeTruck(e, field, value, truckM) {
+    const col = BEFORE_TRUCK[field];
+    if (!e || !col) return false;
+    const v = normTime(value);
+    if (!v) { e.raw[col] = ''; e.set = e.set.filter(k => k !== col); return true; }
+    const m = /^(\d{2}):(\d{2})$/.exec(v);
+    if (!m || !Number.isFinite(truckM)) return false;
+    const t = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    if (t >= 1440 || parseInt(m[2], 10) >= 60) return false;
+    const gap = ((((truckM - t) % 1440) + 1440) % 1440);
+    e.raw[col] = String(gap);
+    if (!e.set.includes(col)) e.set.push(col);
+    return true;
+  }
   // Box Time of a copy: 'HH:MM' set by hand (day D, D-1...), '' back to the rule (the BoxTime tab is ignored).
   function setBox(e, value, day) {
     const v = normTime(value);
@@ -111,5 +129,5 @@
     return (rows || []).filter(f => !q || String(f.flight).toUpperCase().replace(/\s+/g, '').includes(q) || String(f.airline).toUpperCase().replace(/\s+/g, '').includes(q) || String(f.flightIn || '').toUpperCase().includes(q));
   }
 
-  return { KEY, FIELDS, load, save, add, duplicate, remove, clear, find, setField, setBox, setSim, restore, build, search };
+  return { KEY, FIELDS, BEFORE_TRUCK, setBeforeTruck, load, save, add, duplicate, remove, clear, find, setField, setBox, setSim, restore, build, search };
 });
