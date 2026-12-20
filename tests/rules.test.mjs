@@ -424,30 +424,6 @@ test('master production schedule (Gate Gourmet 18/12): Food ready and Flight che
   assert.equal(t(dep.food), '07:30');
 });
 
-test('built the day before (Gate Gourmet 18/12): departures in PREP_D1_WINDOW get a D-1 Box Time', () => {
-  assert.deepEqual(R.parseWindow('06:00-13:00'), { from: 360, to: 780, text: '06:00-13:00' });
-  assert.equal(R.parseWindow(''), null);
-  assert.equal(R.parseWindow('6h'), null);
-  const off = R.readRules(() => undefined);
-  assert.equal(off.d1Window, null);
-  const on = R.readRules(k => ({ PREP_D1_WINDOW: '06:00-13:00' })[k]);
-  // 08:00 short haul: rule 04:00 D, built the day before at 20:00
-  const a = R.boxSlot(480, false, on);
-  assert.equal(a.day, 'D-1'); assert.equal(t(a.m), '20:00'); assert.equal(a.d1Prep, true);
-  // outside the window: unchanged
-  const b = R.boxSlot(14 * 60, false, on);
-  assert.equal(b.day, 'D'); assert.equal(t(b.m), '10:00'); assert.equal(b.d1Prep, undefined);
-  // long haul already earlier the day before (12:00 - 12h = 00:00 D... 07:00 - 12h = 19:00 D-1): kept
-  const c = R.boxSlot(7 * 60, true, on);
-  assert.equal(c.day, 'D-1'); assert.equal(t(c.m), '19:00'); assert.equal(c.d1Prep, undefined);
-  // overnight turn: departure 07:00 the next day (ETD + 1440): Box Time the evening of the arrival day (D)
-  const n = R.boxSlot(1440 + 420, false, on);
-  assert.equal(n.day, 'D'); assert.equal(t(n.m), '20:00');
-  // window across midnight
-  assert.equal(R.inWindow(R.parseWindow('22:00-02:00'), 60), true);
-  assert.equal(R.inWindow(R.parseWindow('22:00-02:00'), 600), false);
-});
-
 test('flights in one truck (Gate Gourmet 18/12): same TRUCK_GROUP on a common day share the earliest truck', () => {
   const d = R.readRules(() => undefined);
   const mk = (flight, eta, etd, group, days) => ({ id: flight, flight, truckGroup: group, days, plan: R.computeRow({ flight, eta, etd }, d) });

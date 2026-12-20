@@ -33,7 +33,7 @@ const BIZ_GROUPS=[
   ['Truck allocation',['TRUCKS_NARROWBODY','TRUCKS_WIDEBODY','TRUCKS_747','TRUCKS_A380']],
   ['Sealing',['SEAL_TO_TRUCK_MIN','SEAL_TO_TRUCK_WIDE_MIN','LONG_HAUL_MIN','HAUL_FILTER_MIN']],
   ['Master production schedule',['CHECKER_TO_TRUCK_MIN','FOOD_TO_TRUCK_MIN']],
-  ['Box Time',['BOX_LONG_HAUL_MIN','BOX_SHORT_HAUL_MIN','PREP_D1_WINDOW','PREP_D1_BOX_TIME']],
+  ['Box Time',['BOX_LONG_HAUL_MIN','BOX_SHORT_HAUL_MIN']],
   ['Ready by department',['READY_DEPARTMENTS']],
   ['TSU and Deadhead',['TSU_END']],
   ['Live changes and alerts',['RECALC_THRESHOLD_MIN','TIGHT_SLOT_MIN','DAYSTOP_MARGIN_MIN','ALERT_DEFAULT_MIN']],
@@ -60,8 +60,6 @@ const BIZ_LABELS={
   BOX_SHORT_HAUL_MIN:['Box Time before departure, short haul','The Box Time of a short haul flight is this many minutes before its departure time (ETD). Example: 240 = 4 h before. When it falls the day before, it is shown as D-1.'],
   CHECKER_TO_TRUCK_MIN:['Flight checker done before the truck','The flight checker has checked the trolleys this many minutes before the truck leaves (Load truck in a day stop). Example: 120 = 2 h before. With the truck at ETD - 3 h: checker at ETD - 5 h.'],
   FOOD_TO_TRUCK_MIN:['Food ready before the truck','The food production is ready this many minutes before the truck leaves (Load truck in a day stop). Example: 120 = 2 h before.'],
-  PREP_D1_WINDOW:['Built the day before: departures in this window','Flights leaving in this time window (HH:MM-HH:MM, e.g. 06:00-13:00) are made and packed the day before: their Box Time is on D-1. Empty: off.'],
-  PREP_D1_BOX_TIME:['Built the day before: Box Time','Box Time on the day before (HH:MM) for the flights of the window above. A rule that already gives an earlier Box Time keeps it.'],
   READY_DEPARTMENTS:['Departments that confirm "Ready"','Each department gets a Ready button on the flight card. Names separated by commas. Example: Food production, Make & pack, Bar, Equipment, Checker.'],
   TSU_END:['TSU end when the airline has none','When the TSU production must be finished: a time (HH:MM) or minutes before the Box Time. Used for airlines without their own TSU end.'],
   RECALC_THRESHOLD_MIN:['Smallest arrival change that moves the plan','A new arrival time moves the truck (quick turn) only when it differs by at least this many minutes. Avoids small jumps on screen.'],
@@ -72,14 +70,13 @@ const BIZ_LABELS={
 };
 function bizLabel(k){return BIZ_LABELS[k]||[k,bizDef(k)[1]];}
 const BIZ_EXTRA={ALERT_DEFAULT_MIN:['15','Default alert lead time on a new screen, minutes']};
-const BIZ_TIME=['PREP_D1_BOX_TIME'];
+const BIZ_TIME=[];
 let rulesTarget=null;
 function bizDef(k){const d=AngaRules.RULE_DEFS.find(r=>r[0]===k);return d?[d[1],d[2]]:BIZ_EXTRA[k]||['',''];}
 function bizCheck(k,v){
   if(v==='')return '';
   if(BIZ_TIME.includes(k))return AngaRules.t2m(v)===null?'Use HH:MM':'';
   if(k==='TSU_END')return AngaRules.parseTsuRule(v)?'':'Use HH:MM or minutes before the Box Time';
-  if(k==='PREP_D1_WINDOW')return AngaRules.parseWindow(v)?'':'Use HH:MM-HH:MM, e.g. 06:00-13:00';
   if(k==='READY_DEPARTMENTS')return AngaRules.parseDepartments(v).length?'':'At least one department name';
   if(/_EXCEPTIONS$/.test(k))return v.split('|').every(p=>/^[A-Z0-9]{2,3}\d{1,5}[A-Z]?:/i.test(p.trim()))?'':'Use FLIGHT:value separated by |';
   if(/^WIDEBODY_/.test(k))return '';
