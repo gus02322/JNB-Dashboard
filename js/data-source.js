@@ -62,6 +62,7 @@
     FLIGHT: ['FLIGHT', 'FLIGHT_NO', 'FLIGHT_NUMBER'], AIRLINE: ['AIRLINE'], MEAL: ['H_W', 'MEAL', 'MEAL_TYPE'],
     ETA: ['ETA', 'STA'], ETD: ['ETD', 'STD'], SEALING: ['SEALING', 'SEAL'], TRUCK: ['TRUCK_DEP', 'TRUCK', 'TRUCK_DEPARTURE'],
     TRUCKS: ['TRUCKS', 'TRUCK_ALLOCATION', 'TRUCKS_ALLOCATION', 'NB_TRUCKS'],
+    TRUCK_GROUP: ['TRUCK_GROUP', 'SHARED_TRUCK', 'TRUCK_PAIR'],
   };
   function canon(k) { for (const [c, list] of Object.entries(ALIASES)) if (list.includes(k)) return c; return k; }
 
@@ -81,7 +82,7 @@
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 
   // Timing rules an airline can set for its own flights (Airlines tab columns, empty = unit rule).
-  const AIRLINE_RULES = ['SEAL_TO_TRUCK_MIN', 'SEAL_TO_TRUCK_WIDE_MIN', 'TURN_TRUCK_OFFSET_MIN', 'TURN_TRUCK_ETD_OFFSET_MIN', 'DAYSTOP_TRUCK_OFFSET_MIN', 'DAYSTOP_STRIP_OFFSET_MIN', 'DAY_STOP_MIN_GROUND', 'BOX_LONG_HAUL_MIN', 'BOX_SHORT_HAUL_MIN'];
+  const AIRLINE_RULES = ['SEAL_TO_TRUCK_MIN', 'SEAL_TO_TRUCK_WIDE_MIN', 'TURN_TRUCK_OFFSET_MIN', 'TURN_TRUCK_ETD_OFFSET_MIN', 'DAYSTOP_TRUCK_OFFSET_MIN', 'DAYSTOP_STRIP_OFFSET_MIN', 'DAY_STOP_MIN_GROUND', 'BOX_LONG_HAUL_MIN', 'BOX_SHORT_HAUL_MIN', 'CHECKER_TO_TRUCK_MIN', 'FOOD_TO_TRUCK_MIN'];
   function parseAirlines(rows) {
     return parseTable(rows, 'NAME').filter(o => o.NAME).map(o => ({
       rules: Object.fromEntries(AIRLINE_RULES.filter(k => o[k] !== undefined && String(o[k]).trim() !== '').map(k => [k, String(o[k]).trim()])),
@@ -249,7 +250,7 @@
         eta, etd, sealing: time(o.SEALING) || R.m2t(plan.seal), truck: time(o.TRUCK) || R.m2t(plan.truck), strip: plan.strip === null ? '' : time(o.STRIP) || R.m2t(plan.strip), nightStop,
         days, flightOut: o.FLIGHT_OUT || '', flightIn, callsigns: [...new Set(inCalls.concat(extra))], inGuess, outCallsigns: R.callsigns(o.FLIGHT_OUT || flightRaw, prefixes),
         originIcao: (o.ORIGIN_ICAO || auto('ORIGIN') || '').toUpperCase(), durationMin: o.DURATION_MIN ? parseInt(o.DURATION_MIN, 10) || null : null, haulMin: row.haulMin,
-        status, notes: o.NOTES || '', cancelled, aircraft: row.aircraft, adb, trucks,
+        status, notes: o.NOTES || '', cancelled, aircraft: row.aircraft, adb, trucks, truckGroup: String(o.TRUCK_GROUP || '').trim().toUpperCase(),
         src: { eta: time(o.ETA) ? 'manual' : eta ? 'auto' : '', etd: time(o.ETD) ? 'manual' : etd ? 'auto' : '', sealing: plan.sealSource, truck: plan.truckSource,
           days: o.DAYS ? 'manual' : auto('DAYS') ? 'auto' : '', flightIn: o.FLIGHT_IN ? 'manual' : auto('FLIGHT_IN') ? 'auto' : '' },
         plan, input: row, raw: o, rulesFrom: hasOwn ? 'flight' : rowRules === rules ? 'unit' : 'airline', rowRules, ownRules: own,
@@ -260,6 +261,14 @@
       });
     });
 
+    // Flights in one truck (TRUCK_GROUP): the earliest truck of the group for all, Sealing by the rule follows.
+    R.shareTrucks(rows.filter(f => f.days.length));
+    rows.forEach(f => {
+      if (!f.plan.truckShared || !f.plan.truckShared.moved) return;
+      f.truck = R.m2t(f.plan.truck);
+      if (f.plan.sealSource !== 'manual') f.sealing = R.m2t(f.plan.seal);
+      health.push({ level: 'info', row: f.row, si: f.si || '', flight: f.flight, msg: 'Shared truck ' + f.plan.truckShared.group + ' with ' + f.plan.truckShared.with.join(', ') + ': truck ' + f.truck + ' (' + f.plan.truckShared.moved + ' min)' });
+    });
     // Box Time: rule for every flight, BoxTime tab as override (UNIT, then SI or FLIGHT).
     rows.forEach(f => {
       const b = (ctx.boxTime || []).find(x => (x.unit ? x.unit === ctx.unit : ctx.unit === ctx.defaultUnit) &&

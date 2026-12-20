@@ -18,8 +18,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <script src="config.js?v=20261214g"></script>
 <script src="js/rules.js?v=20261218a"></script>
-<script src="js/data-source.js?v=20261220a"></script>
-<script src="js/sandbox.js?v=20261220a"></script>
+<script src="js/data-source.js?v=20261220b"></script>
+<script src="js/sandbox.js?v=20261220b"></script>
 <script src="js/live-core.js?v=20261217a"></script>
 <script src="js/live.js?v=20261216a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;500;600;700;900&family=Barlow:wght@300;400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -463,6 +463,15 @@ body.panel-float.panel-collapsed #airline-view.active, body.panel-float.panel-co
 .fv-upd { font-size: 11px; color: #8a93a6; margin-top: 4px; }
 .fv-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; border-bottom: 1px solid #2c3442; }
 .fv-card { padding: 12px 14px; border-top: 2px solid; border-right: 1px solid #2c3442; min-width: 0; }
+.fv-ready { padding: 10px 14px; border-bottom: 1px solid #2c3442; }
+.fv-ready-h { font-size: 12px; color: #9aa3b5; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
+.fv-ready-h b { color: #e6e9f2; margin-left: 4px; } .fv-ready-h b.ok { color: #4dffb4; } .fv-ready-h b.late { color: #ff6b6b; }
+.fv-ready-warn { color: #ff6b6b; text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.fv-ready-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.fv-rd { flex: 1 1 120px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid #3a4352; background: #1b212c; color: #e6e9f2; cursor: pointer; font: inherit; text-align: left; }
+.fv-rd span { font-size: 13px; font-weight: 600; } .fv-rd em { font-style: normal; font-size: 11px; color: #9aa3b5; }
+.fv-rd.on { border-color: #4dffb4; background: rgba(77,255,180,.12); } .fv-rd.on em { color: #4dffb4; }
+.fv-rd.late { border-color: #ff6b6b66; } .fv-rd.late em { color: #ff8a8a; }
 .fv-card:last-child { border-right: none; }
 .fv-card-lbl { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; min-height: 17px; }
 .fv-card-time { font-size: 24px; font-weight: 700; margin: 6px 0 4px; }
@@ -1477,7 +1486,7 @@ function appLogout(){try{['oot_app_ok','oot_settings_ok'].forEach(function(k){se
   </div>
 </div>
 
-<script src="js/settings-admin.js?v=20261220a"></script>
+<script src="js/settings-admin.js?v=20261220b"></script>
 <script src="js/assistant-demo.js?v=20261215a"></script>
 <script>
 const CFG=window.ANGA_CONFIG;
@@ -1738,7 +1747,33 @@ function evTimeHtml(ev){
 }
 // Truck allocation (1 to 4 trucks for the aircraft), shown discreetly next to every truck (Augustin 18/12/2026).
 function truckAllocTag(t,short){if(!t||!t.n)return'';const tip=t.n+' truck'+(t.n>1?'s':'')+(t.source==='manual'?' set for this flight':' by aircraft type'+(t.family?' ('+({a380:'A380',b747:'747',wide:'wide body',narrow:'narrow body'})[t.family]+')':''));return' <span class="truck-alloc" title="'+tip+'">'+(short?'× '+t.n:'Truck allocation = '+t.n)+'</span>';}
-function evLabel(ev){return evLabel0(ev)+(ev.type==='truck'&&!ev.cancelled?truckAllocTag(ev.trucks):'');}
+function evLabel(ev){return evLabel0(ev)+(ev.type==='truck'&&!ev.cancelled?truckAllocTag(ev.trucks):'')+readyTag(ev);}
+// Ready by department (Gate Gourmet 18/12/2026): each department confirms "Ready" on the flight card. The times stay
+// automatic; only the confirmation is human. Kept in this browser (the site does not write to the Sheet for now).
+const READY_KEY='oot_ready_v1',READY_DEFAULT=['Food production','Make & pack','Bar','Equipment','Checker'];
+function readyDepts(){const r=AngaData.get().rules;return r&&r.departments&&r.departments.length?r.departments:READY_DEFAULT;}
+function readyDayKey(){const d=viewDate;return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function readyAll(){try{return JSON.parse(localStorage.getItem(READY_KEY)||'{}')||{};}catch(e){return{};}}
+function readyOf(id){const a=readyAll()[readyDayKey()];return(a&&a[id])||{};}
+function readyCount(id){const r=readyOf(id),d=readyDepts();return{n:d.filter(x=>r[x]).length,of:d.length};}
+function toggleReady(id,i){
+  const dept=readyDepts()[i];if(!dept)return;
+  const all=readyAll(),k=readyDayKey();
+  Object.keys(all).sort().slice(0,-7).forEach(x=>delete all[x]); // last 7 days kept
+  const day=all[k]||(all[k]={}),r=day[id]||(day[id]={});
+  if(r[dept])delete r[dept];else{const n=nowDate();r[dept]=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');}
+  try{localStorage.setItem(READY_KEY,JSON.stringify(all));}catch(e){}
+  renderFlightView();boardStale=true;
+}
+// Board chip on the Sealing block, once a department has confirmed: green when all are ready,
+// red when the block's time has passed and some are still not ready.
+function readyTag(ev){
+  if(!ev.flightId||ev.cancelled||ev.type!=='seal')return'';
+  const c=readyCount(ev.flightId);if(!c.n)return'';
+  const all=c.n>=c.of,late=!all&&isToday(viewDate)&&t2m(ev.time)>=0&&nowMins()>=t2m(ev.time);
+  return' <span class="st-chip '+(all?'st-live':late?'st-delayed':'st-scheduled')+'" title="Departments ready for this flight">'+(all?'Ready':late?'Not ready':'Ready')+' '+c.n+'/'+c.of+'</span>';
+}
+window.addEventListener('storage',e=>{if(e.key!==READY_KEY)return;if(fvId)renderFlightView();refreshCurrentView(true);});
 function evLabel0(ev){
   if(ev.cancelled)return ev.lbl+' <span class="st-chip st-cancelled">Cancelled</span>';
   if(ev.live==='eta')return'ETA <span class="st-chip st-live">Live</span>';
@@ -2858,14 +2893,23 @@ function renderFlightView(){
   const ndOf=m=>m===null||m===undefined?'':m>=1440&&sc.nextDayEtd?' · next day':m<0?' · day before':'';
   // Night stop: the inbound landed the day before, shown first (D-1), nothing is computed from it.
   const etaCard=ns?[-1440+AngaLiveCore.t2m(ns.time),card('#4dffb4','ETA',AngaLiveCore.t2m(ns.time),null,'','Day before (D-1) · '+(f.flightIn?esc(f.flightIn)+' for '+esc(f.flight)+' · ':'')+'night stop')]:[t.eta,card('#4dffb4','ETA',t.eta,sc.eta,etaB,etaSub)];
-  const cardList=[etaCard,[t.seal,card('#ffaa44','Sealing',t.seal,sc.seal,L&&L.sealAuto?autoB:'',sc.seal!==null?'Scheduled '+m2t(sc.seal)+ndOf(t.seal):undefined)],[boxKey,card('#c8aaff','Box Time',box?box.m:null,null,box&&box.hold?' <span class="st-chip st-cancelled">Hold</span>':box&&box.auto?autoB:box&&box.flagged?' <span class="gap-badge">Check</span>':'',box?(box.hold?'Hold production · ':'')+(boxDep<0?'Day before departure ('+boxDay+')':boxDep>0?'Day after ('+boxDay+')':'Departure day (D)')+(box.haul?' · '+box.haul+' haul':'')+(box.auto?' · scheduled '+m2t(box.base):'')+(box.rule?' · rule':' · override'):'No slot')],[t.truck,card('#ff6b6b',truckLbl(f)+truckAllocTag(f.trucks),t.truck,sc.truck,L&&L.truckAuto?autoB:'',t.stripSc!==null?'Scheduled '+(sc.truck===null?'-':m2t(sc.truck))+' · brings the meals · kept if late'+ndOf(t.truck):sc.truck!==null?(L&&L.truckPossible?'<b class="fv-possible">Possible delay +'+Math.round(L.delay)+' min (late arrival)</b> · ':'')+'Scheduled '+m2t(sc.truck)+ndOf(t.truck):undefined)],[t.etd,card('#66aaff','ETD',t.etd,sc.etd,(level==='sim'?(L.etdAuto?autoB:''):L&&L.departedAt!==undefined?liveB:L&&L.airline&&L.airline.etd!==undefined?alB:L&&L.etd!==undefined?(level==='lost'?estB:liveB):'')+projB,(L&&L.departedAt!==undefined?'Took off (live) · scheduled '+(sc.etd===null?'-':m2t(sc.etd)):etdSub!==undefined?etdSub:(L&&L.etdToConfirm?'<b class="fv-possible">To be confirmed by the airline</b> · ':'')+'Scheduled '+(sc.etd===null?'-':m2t(sc.etd)))+nd)]];
+  const cardList=[etaCard,[t.seal,card('#ffaa44','Sealing',t.seal,sc.seal,L&&L.sealAuto?autoB:'',sc.seal!==null?'Scheduled '+m2t(sc.seal)+ndOf(t.seal):undefined)],[boxKey,card('#c8aaff','Box Time',box?box.m:null,null,box&&box.hold?' <span class="st-chip st-cancelled">Hold</span>':box&&box.auto?autoB:box&&box.flagged?' <span class="gap-badge">Check</span>':'',box?(box.hold?'Hold production · ':'')+(boxDep<0?'Day before departure ('+boxDay+')':boxDep>0?'Day after ('+boxDay+')':'Departure day (D)')+(box.haul?' · '+box.haul+' haul':'')+(f.box&&f.box.d1Prep?' · built the day before':'')+(box.auto?' · scheduled '+m2t(box.base):'')+(box.rule?' · rule':' · override'):'No slot')],[t.truck,card('#ff6b6b',truckLbl(f)+truckAllocTag(f.trucks),t.truck,sc.truck,L&&L.truckAuto?autoB:'',f.plan&&f.plan.truckShared?'<b>Shared truck '+esc(f.plan.truckShared.group)+'</b> with '+esc(f.plan.truckShared.with.join(', '))+(sc.truck!==null?' · scheduled '+m2t(sc.truck):''):t.stripSc!==null?'Scheduled '+(sc.truck===null?'-':m2t(sc.truck))+' · brings the meals · kept if late'+ndOf(t.truck):sc.truck!==null?(L&&L.truckPossible?'<b class="fv-possible">Possible delay +'+Math.round(L.delay)+' min (late arrival)</b> · ':'')+'Scheduled '+m2t(sc.truck)+ndOf(t.truck):undefined)],[t.etd,card('#66aaff','ETD',t.etd,sc.etd,(level==='sim'?(L.etdAuto?autoB:''):L&&L.departedAt!==undefined?liveB:L&&L.airline&&L.airline.etd!==undefined?alB:L&&L.etd!==undefined?(level==='lost'?estB:liveB):'')+projB,(L&&L.departedAt!==undefined?'Took off (live) · scheduled '+(sc.etd===null?'-':m2t(sc.etd)):etdSub!==undefined?etdSub:(L&&L.etdToConfirm?'<b class="fv-possible">To be confirmed by the airline</b> · ':'')+'Scheduled '+(sc.etd===null?'-':m2t(sc.etd)))+nd)]];
   // Day stop: the Strip truck (empties the aircraft) follows the arrival; the Load truck keeps the sealing.
   if(t.stripSc!==null)cardList.push([t.strip,card('#ff6b6b','Truck Strip'+truckAllocTag(f.trucks),t.strip,t.stripSc,L&&L.stripAuto?autoB:'','Scheduled '+m2t(t.stripSc)+' · empties the aircraft · follows the arrival'+ndOf(t.strip))]);
+  // Master production schedule (Harish, Gate Gourmet 18/12): Food ready and Flight checker, backwards from the truck.
+  // They move like the Sealing (fixed on a late arrival, with the departure in the demo).
+  const pl0=f.plan||{},stepShift=t.seal!==null&&sc.seal!==null?t.seal-sc.seal:0;
+  [['food','Food ready','#ffd166',pl0.food,(R0=>'Truck - '+R0.foodToTruck+' min')],['checker','Flight checker','#7ee0c3',pl0.checker,(R0=>'Truck - '+R0.checkerToTruck+' min')]].forEach(([k,lbl,c,m,txt])=>{
+    if(m===null||m===undefined||cx)return;const R0=f.rowRules||AngaData.get().rules||{},v=m+stepShift;
+    cardList.push([v,card(c,lbl,v,null,stepShift?autoB:'',(stepShift?'Scheduled '+m2t(m)+' · ':'')+txt(R0)+ndOf(v))]);});
   if(f.tsu)cardList.push([f.tsu.dayOff*1440+f.tsu.m,card('#b388ff','TSU end',f.tsu.m,null,'',((o=>o===0?'Departure day (D)':o<0?'Day before departure (D'+o+')':'Day after (D+'+o+')')(f.tsu.dayOff-(sc.nextDayEtd?1:0)))+' · '+esc(f.tsu.rule)+((f.deadhead||[]).length?' · deadhead '+esc(f.deadhead.join(', ')):''))]);
   const keyOf=(k,i)=>k===null||k===undefined?1e6+i:k;
   const cards=`<div class="fv-cards${cx?' fv-cancelled':''}">
     ${cardList.map((c,i)=>[keyOf(c[0],i),i,c[1]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(c=>c[2]).join('\n    ')}
   </div>`;
+  // Ready by department
+  const rd=readyOf(f.id),depts=readyDepts(),nRd=depts.filter(x=>rd[x]).length,sealPast=isToday(viewDate)&&t.seal!==null&&nowMins()>=t.seal;
+  const readySec=cx?'':`<div class="fv-ready"><div class="fv-ready-h">Ready by department <b class="${nRd>=depts.length?'ok':sealPast?'late':''}">${nRd}/${depts.length}</b>${sealPast&&nRd<depts.length?' <span class="fv-ready-warn">Sealing time passed</span>':''}</div><div class="fv-ready-btns">${depts.map((d,i)=>`<button class="fv-rd${rd[d]?' on':sealPast?' late':''}" onclick="toggleReady('${esc(f.id)}',${i})" title="${rd[d]?'Click to undo':'Click when this department is ready'}"><span>${esc(d)}</span><em>${rd[d]?'Ready '+rd[d]:'Not ready'}</em></button>`).join('')}</div></div>`;
   // mini timeline
   const pts=[['#4dffb4',t.eta,'ETA'],['#ffaa44',t.seal,'Sealing'],['#ff6b6b',t.truck,truckLbl(f)],...(t.stripSc!==null?[['#ff6b6b',t.strip,'Truck Strip']]:[]),['#66aaff',t.etd,'ETD']].filter(p=>p[1]!==null&&p[1]!==undefined);
   // Box Time on the timeline when it is not before the arrival day (a D-1 slot would stretch the axis by a day).
@@ -2880,7 +2924,9 @@ function renderFlightView(){
   if(pl){rules.push('Profile '+pl.profile+' ('+pl.profileSource+(pl.ground!==null?', ground '+fmtDur(pl.ground):'')+')'+(pl.profile==='DAYSTOP'?': a late arrival moves the Strip truck only':': one truck, ETD rule, never before the ETA rule; the sealing stays fixed'));
     if(pl.strip!==null&&pl.strip!==undefined)rules.push('Truck Strip = '+pl.stripText);
     rules.push((pl.strip!==null&&pl.strip!==undefined?'Truck Load = ':'Truck = ')+pl.truckText+(f.src&&f.src.truck==='manual'?', Sheet value used':''));
-    rules.push('Sealing = '+pl.sealText+(f.src&&f.src.sealing==='manual'?', Sheet value used':''));}
+    rules.push('Sealing = '+pl.sealText+(f.src&&f.src.sealing==='manual'?', Sheet value used':''));
+    if(pl.food!==null&&pl.food!==undefined)rules.push('Food ready and Flight checker: backwards from the truck');
+    if(f.box&&f.box.d1Prep)rules.push('Built the day before: Box Time D-1');}
   if(f.status)rules.push('Status '+f.status);
   const meal=mt?` · ${mt==='halal'?'Halal':mt==='western'?'Western':esc(mt)}`:'';
   const inbTxt=sc.eta!==null&&!cx?inboundText(f,L,false):'',lateM=departed||cx?null:depLate(f,L);
@@ -2894,7 +2940,7 @@ function renderFlightView(){
   const demoBanner=f.sandbox?'':f.demo?'<div class="fv-demo">Demo: fictive flight with simulated observations, not real data.</div>':simOn||cx&&L&&L.simulated?'<div class="fv-demo">Demo simulation on this screen only: nothing is written to the Sheet.</div>':'';
   const demoCtl=demoOn()&&!f.sandbox?`<div class="fv-sim"><span class="fv-sim-lbl">Demo</span><span class="fv-side" role="group" title="Delay the arrival (ETA) or the departure (ETD)"><button class="${demoSide==='arr'?'on':''}" onclick="setDemoSide('arr')">Arrival</button><button class="${demoSide==='dep'?'on':''}" onclick="setDemoSide('dep')">Departure</button></span>${[15,30,60].map(m=>`<button onclick="simFlight('${f.id}','delay',${m})">Delay +${m}</button>`).join('')}<button onclick="simFlight('${f.id}','delay',prompt('Delay in minutes','45'))">Custom</button><button onclick="simFlight('${f.id}','early',20)">Early -20</button><button onclick="simFlight('${f.id}','cancel')">Cancel flight</button><button class="fv-sim-reset" onclick="simFlight('${f.id}','reset')">Reset</button></div>`:'';
   document.getElementById('fv-box').innerHTML=`<div class="fv-head"><span class="fv-dot" style="background:${color}"></span><span class="fv-flight">${esc(f.flight)}</span><span class="fv-sub">${esc(f.airline)} · ${dir}${meal}${profileTag(f)}</span>${pill}<span class="fv-close" onclick="closeFlightView()" title="Close">✕</span></div>
-    ${demoBanner}${inbStrip}${map}${eta}${cards}${f.sandbox?sandboxCardHtml(f):''}${tl}${demoCtl}<div class="fv-links">${trkLinks}</div>`;
+    ${demoBanner}${inbStrip}${map}${eta}${cards}${readySec}${f.sandbox?sandboxCardHtml(f):''}${tl}${demoCtl}<div class="fv-links">${trkLinks}</div>`;
   tickFlightView();
 }
 // Name of a flight's main truck: one truck in a strip & load ("Truck Strip & Load"), the Load truck in a day or night stop.

@@ -406,3 +406,67 @@ test('early departure (demo): a quick turn truck never leaves before the aircraf
   assert.ok(d.truck >= plan.eta + rules.turnTruck);
   assert.ok(d.truck >= d.seal);
 });
+
+test('master production schedule (Gate Gourmet 18/12): Food ready and Flight checker backwards from the truck', () => {
+  const d = R.readRules(() => undefined);
+  const p = R.computeRow({ flight: 'QQ768', eta: '05:39', etd: '12:00' }, d); // truck ETD - 3h = 09:00
+  assert.equal(t(p.truck), '09:00');
+  assert.equal(t(p.checker), '07:00');
+  assert.equal(t(p.food), '07:00');
+  const own = R.readRules(k => ({ CHECKER_TO_TRUCK_MIN: '90', FOOD_TO_TRUCK_MIN: '150' })[k]);
+  const q = R.computeRow({ flight: 'QQ768', eta: '05:39', etd: '12:00' }, own);
+  assert.equal(t(q.checker), '07:30');
+  assert.equal(t(q.food), '06:30');
+  // a late arrival keeps them (like the Sealing); a departure delay moves them
+  assert.equal(R.applyEta(p, p.eta + 45, d).checker, p.checker);
+  const dep = R.applyEtd(p, p.etd + 30, d);
+  assert.equal(t(dep.checker), '07:30');
+  assert.equal(t(dep.food), '07:30');
+});
+
+test('built the day before (Gate Gourmet 18/12): departures in PREP_D1_WINDOW get a D-1 Box Time', () => {
+  assert.deepEqual(R.parseWindow('06:00-13:00'), { from: 360, to: 780, text: '06:00-13:00' });
+  assert.equal(R.parseWindow(''), null);
+  assert.equal(R.parseWindow('6h'), null);
+  const off = R.readRules(() => undefined);
+  assert.equal(off.d1Window, null);
+  const on = R.readRules(k => ({ PREP_D1_WINDOW: '06:00-13:00' })[k]);
+  // 08:00 short haul: rule 04:00 D, built the day before at 20:00
+  const a = R.boxSlot(480, false, on);
+  assert.equal(a.day, 'D-1'); assert.equal(t(a.m), '20:00'); assert.equal(a.d1Prep, true);
+  // outside the window: unchanged
+  const b = R.boxSlot(14 * 60, false, on);
+  assert.equal(b.day, 'D'); assert.equal(t(b.m), '10:00'); assert.equal(b.d1Prep, undefined);
+  // long haul already earlier the day before (12:00 - 12h = 00:00 D... 07:00 - 12h = 19:00 D-1): kept
+  const c = R.boxSlot(7 * 60, true, on);
+  assert.equal(c.day, 'D-1'); assert.equal(t(c.m), '19:00'); assert.equal(c.d1Prep, undefined);
+  // overnight turn: departure 07:00 the next day (ETD + 1440): Box Time the evening of the arrival day (D)
+  const n = R.boxSlot(1440 + 420, false, on);
+  assert.equal(n.day, 'D'); assert.equal(t(n.m), '20:00');
+  // window across midnight
+  assert.equal(R.inWindow(R.parseWindow('22:00-02:00'), 60), true);
+  assert.equal(R.inWindow(R.parseWindow('22:00-02:00'), 600), false);
+});
+
+test('flights in one truck (Gate Gourmet 18/12): same TRUCK_GROUP on a common day share the earliest truck', () => {
+  const d = R.readRules(() => undefined);
+  const mk = (flight, eta, etd, group, days) => ({ id: flight, flight, truckGroup: group, days, plan: R.computeRow({ flight, eta, etd }, d) });
+  const a = mk('QQ1', '06:00', '10:00', 'T1', [1, 2]), b = mk('QQ2', '07:00', '11:00', 't1', [2]), c = mk('QQ3', '06:30', '09:30', 'T1', [5]), e = mk('QQ4', '07:00', '12:00', '', [1]);
+  R.shareTrucks([a, b, c, e]);
+  assert.equal(t(a.plan.truck), '07:00'); // the earliest of QQ1 / QQ2 (QQ3 never flies with them)
+  assert.equal(t(b.plan.truck), '07:00');
+  assert.equal(b.plan.truckShared.moved, -60);
+  assert.deepEqual(b.plan.truckShared.with, ['QQ1']);
+  assert.equal(t(b.plan.seal), '06:30'); // sealing by the rule comes earlier with the truck
+  assert.equal(t(b.plan.checker), '05:00');
+  assert.equal(c.plan.truckShared, undefined);
+  assert.equal(e.plan.truckShared, undefined);
+  // a late arrival of QQ2 keeps the shared truck until the aircraft itself needs a later one
+  assert.equal(t(R.applyEta(b.plan, b.plan.eta + 20, d).truck), '07:00');
+  assert.equal(t(R.applyEta(b.plan, b.plan.eta + 60, d).truck), '07:30');
+});
+
+test('ready departments: list from READY_DEPARTMENTS', () => {
+  assert.deepEqual(R.readRules(() => undefined).departments, ['Food production', 'Make & pack', 'Bar', 'Equipment', 'Checker']);
+  assert.deepEqual(R.parseDepartments('Hot kitchen; Cold kitchen, Hot kitchen'), ['Hot kitchen', 'Cold kitchen']);
+});
