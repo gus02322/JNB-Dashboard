@@ -32,8 +32,6 @@
     ['DAYSTOP_MARGIN_MIN', '60', 'DAYSTOP: alert when the live ETA leaves less than this many minutes before Truck'],
     ['BOX_LONG_HAUL_MIN', '720', 'Box Time = ETD minus this many minutes, long haul (D-1 when it falls the day before)'],
     ['BOX_SHORT_HAUL_MIN', '240', 'Box Time = ETD minus this many minutes, short haul (D-1 when it falls the day before)'],
-    ['PREP_D1_WINDOW', '', 'Departures in this window (HH:MM-HH:MM, e.g. 06:00-13:00) are built the day before: Box Time on D-1 at PREP_D1_BOX_TIME. Empty: off'],
-    ['PREP_D1_BOX_TIME', '20:00', 'Box Time on the day before (HH:MM) for the departures of PREP_D1_WINDOW'],
     ['CHECKER_TO_TRUCK_MIN', '120', 'Master production schedule: Flight checker done = Truck (Load) - this many minutes'],
     ['FOOD_TO_TRUCK_MIN', '120', 'Master production schedule: Food ready = Truck (Load) - this many minutes'],
     ['READY_DEPARTMENTS', 'Food production, Make & pack, Bar, Equipment, Checker', 'Departments that confirm a flight is ready (Ready buttons of the flight card), separated by commas'],
@@ -181,25 +179,12 @@
       dayStopMargin: num('DAYSTOP_MARGIN_MIN'), healthGap: num('HEALTH_GAP_MIN'),
       haulFilter: num('HAUL_FILTER_MIN'),
       box: { long: Math.abs(num('BOX_LONG_HAUL_MIN')), short: Math.abs(num('BOX_SHORT_HAUL_MIN')) },
-      d1Window: parseWindow(raw('PREP_D1_WINDOW')), d1Box: time('PREP_D1_BOX_TIME'),
       checkerToTruck: Math.abs(num('CHECKER_TO_TRUCK_MIN')), foodToTruck: Math.abs(num('FOOD_TO_TRUCK_MIN')),
       departments: parseDepartments(raw('READY_DEPARTMENTS')),
       trucks: { a380: trucksNum(num('TRUCKS_A380')), b747: trucksNum(num('TRUCKS_747')), wide: trucksNum(num('TRUCKS_WIDEBODY')), narrow: trucksNum(num('TRUCKS_NARROWBODY')) },
     };
   }
 
-  // "06:00-13:00" -> { from: 360, to: 780 } (both included; from > to wraps past midnight). null when empty or unreadable.
-  function parseWindow(v) {
-    const m = /^(\d{1,2}:\d{2})\s*[-–à]\s*(\d{1,2}:\d{2})$/.exec(String(v || '').trim());
-    if (!m) return null;
-    const from = t2m(m[1]), to = t2m(m[2]);
-    return from === null || to === null ? null : { from, to, text: m2t(from) + '-' + m2t(to) };
-  }
-  function inWindow(w, m) {
-    if (!w || m === null || m === undefined) return false;
-    const c = ((m % DAY) + DAY) % DAY;
-    return w.from <= w.to ? c >= w.from && c <= w.to : c >= w.from || c <= w.to;
-  }
   // "Food production, Make & pack" -> ['Food production', 'Make & pack'] (empty names dropped, duplicates once).
   function parseDepartments(v) {
     return [...new Set(String(v || '').split(/[,;|]+/).map(x => x.trim()).filter(Boolean))];
@@ -223,20 +208,10 @@
   // Box Time slot from the rule (decided 14/12): ETD - BOX_LONG_HAUL_MIN (720) for a long haul flight,
   // ETD - BOX_SHORT_HAUL_MIN (240, decided 14/12) for a short haul one. etd may be >= 1440 (next day).
   // Returns { day: 'D' | 'D-1' | 'D+1', dayOff, m, haul } or null; D = the flight's operating day.
-  // Built the day before (Harish, Gate Gourmet 18/12): a departure inside PREP_D1_WINDOW gets its Box Time
-  // on the day before its departure, at PREP_D1_BOX_TIME, unless the rule already puts it earlier.
   function boxSlot(etd, long, R) {
     if (etd === null || etd === undefined) return null;
-    const off = long ? R.box.long : R.box.short;
-    let abs = etd - off, d1 = false;
-    if (R.d1Window && inWindow(R.d1Window, etd) && R.d1Box !== null && R.d1Box !== undefined) {
-      const prep = (Math.floor(etd / DAY) - 1) * DAY + R.d1Box;
-      if (prep < abs) { abs = prep; d1 = true; }
-    }
-    const dayOff = Math.floor(abs / DAY);
-    const out = { day: dayLabel(dayOff), dayOff, m: abs - dayOff * DAY, haul: long ? 'long' : 'short' };
-    if (d1) out.d1Prep = true;
-    return out;
+    const off = long ? R.box.long : R.box.short, abs = etd - off, dayOff = Math.floor(abs / DAY);
+    return { day: dayLabel(dayOff), dayOff, m: abs - dayOff * DAY, haul: long ? 'long' : 'short' };
   }
   function dayLabel(off) { return off === 0 ? 'D' : off < 0 ? 'D' + off : 'D+' + off; }
   // 'D', 'D-1', 'D+1'... to a day offset (0 when unreadable).
@@ -506,7 +481,7 @@
   return {
     adbDay, schedMatch, minutesSince, dayMin,
     DAY, RULE_DEFS, DEFAULTS, t2m, m2t, diff, fmtOffset, normFlight, sameFlight, callsigns, neighbours, parseOffset, parseExceptions,
-    parseTsuRule, tsuSlot, aircraftFamily, truckAllocation, parseWindow, inWindow, parseDepartments, shareTrucks,
+    parseTsuRule, tsuSlot, aircraftFamily, truckAllocation, parseDepartments, shareTrucks,
     readRules, isLongHaul, profileOf, boxSlot, dayOffOf, computeRow, applyEta, applyEtd, cancelPlan, checkRow, tzOffsetMin, clock,
   };
 });
